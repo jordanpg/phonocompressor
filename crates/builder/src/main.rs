@@ -150,6 +150,13 @@ fn main() -> Result<(), String> {
         bytes.len() as f64 / 1e6,
         t0.elapsed().as_secs_f32()
     );
+    println!("size by part:");
+    for (part, size) in data.size_breakdown()? {
+        println!(
+            "  {part:<16} {size:>10} B {:>5.1}%",
+            100.0 * size as f64 / bytes.len() as f64
+        );
+    }
     Ok(())
 }
 

@@ -36,6 +36,35 @@ impl Data {
         }
         Ok(data)
     }
+
+    /// Serialized size of each part, in file order, named `features`, `g2p/grams/2` (n-grams
+    /// with 2 context units) and so on. `phono-build` prints it, so layout changes can be
+    /// measured. The parts add up to the file except for the level counts of `g2p/grams` and
+    /// `g2p/backoff` (a varint byte each).
+    pub fn size_breakdown(&self) -> Result<Vec<(String, usize)>, String> {
+        fn size<T: Serialize + ?Sized>(value: &T) -> Result<usize, String> {
+            postcard::to_allocvec(value)
+                .map(|bytes| bytes.len())
+                .map_err(|e| e.to_string())
+        }
+        let g2p = &self.g2p;
+        let mut parts = vec![
+            ("version".to_string(), size(&self.version)?),
+            ("features".to_string(), size(&self.features)?),
+            ("lexicon".to_string(), size(&self.lexicon)?),
+            ("g2p/units".to_string(), size(&g2p.units)?),
+            ("g2p/uni".to_string(), size(&g2p.uni)?),
+            ("g2p/order".to_string(), size(&g2p.order)?),
+            ("g2p/unigram".to_string(), size(&g2p.unigram)?),
+        ];
+        for (table, levels) in [("grams", &g2p.grams), ("backoff", &g2p.backoff)] {
+            for (k, level) in levels.iter().enumerate() {
+                parts.push((format!("g2p/{table}/{}", k + 1), size(level)?));
+            }
+        }
+        parts.push(("translit".to_string(), size(&self.translit)?));
+        Ok(parts)
+    }
 }
 
 /// `serialize_with` for `HashMap` fields: writes the entries in key order, so the same data
@@ -60,6 +89,7 @@ where
 #[cfg(test)]
 mod tests {
     use super::*;
+    use crate::g2p::{DEFAULT_ORDER, Unit};
     use crate::phone::parse_pron;
     use std::collections::BTreeMap;
 
@@ -107,6 +137,63 @@ mod tests {
             d.to_bytes().unwrap() == expected,
             "bytes differ from a sorted postcard map"
         );
+    }
+
+    fn unit(letters: &str, phones: &str) -> Unit {
+        Unit {
+            letters: letters.into(),
+            phones: parse_pron(phones).unwrap(),
+        }
+    }
+
+    /// `data()` plus a trained G2P model, so every table level is present.
+    fn data_with_g2p() -> Data {
+        let words = [
+            vec![unit("c", "K"), unit("a", "AE1"), unit("t", "T")],
+            vec![unit("k", "K"), unit("i", "IH1"), unit("t", "T")],
+            vec![unit("s", "S"), unit("a", "AE1"), unit("x", "K S")],
+            vec![unit("t", "T"), unit("a", "AE1"), unit("x", "K S")],
+        ];
+        let mut d = data(true);
+        d.g2p = G2pModel::train(words.iter().map(|w| w.as_slice()), DEFAULT_ORDER).unwrap();
+        d
+    }
+
+    #[test]
+    fn size_breakdown_lists_every_part_in_file_order() {
+        let d = data_with_g2p();
+        let names: Vec<String> = d
+            .size_breakdown()
+            .unwrap()
+            .into_iter()
+            .map(|(name, _)| name)
+            .collect();
+        let mut expected: Vec<String> = [
+            "version",
+            "features",
+            "lexicon",
+            "g2p/units",
+            "g2p/uni",
+            "g2p/order",
+            "g2p/unigram",
+        ]
+        .map(String::from)
+        .into();
+        for table in ["grams", "backoff"] {
+            for k in 1..DEFAULT_ORDER {
+                expected.push(format!("g2p/{table}/{k}"));
+            }
+        }
+        expected.push("translit".into());
+        assert_eq!(names, expected);
+    }
+
+    #[test]
+    fn size_breakdown_adds_up_to_the_file() {
+        let d = data_with_g2p();
+        let sum: usize = d.size_breakdown().unwrap().iter().map(|(_, n)| n).sum();
+        // Only the level counts of `grams` and `backoff` (one varint byte each) are in no part.
+        assert_eq!(d.to_bytes().unwrap().len() - sum, 2);
     }
 
     #[test]
