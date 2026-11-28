@@ -13,10 +13,10 @@ Make `phono.bin` smaller, since every browser that opens the web tool downloads 
 ## Context
 
 - **Size today** (built 2026-11-28 from `ff3c7df`): 12,642,247 bytes raw. `gzip -9` gives 6.97 MB and `xz -9` 5.07 MB. GitHub Pages already gzips it on the wire (`content-encoding: gzip`, 6.93 MB transferred), and releases ship `phono.bin.gz`. So the download that matters is the gzipped size. Both are reported.
-- **Where it goes** (estimate from entry counts; task 1.1 measures it). The G2P model has 1,676 units (11-bit ids), order 5, and 696,880 n-grams (22,094 / 106,088 / 233,671 / 333,351 by context length).
-  - `grams` is about 7.7 MB. Postcard writes each packed u64 key as a 4–8 byte varint, plus a fixed 4-byte f32.
-  - `backoff` is about 3.7 MB. Every context is also the prefix of an n-gram one level up, so its key bits are stored twice.
-  - The rest (lexicon, features, translit, units, unigram) is about 1.2 MB.
+- **Where it goes** (measured by `phono-build`'s size report, task 1.1). The G2P model has 1,676 units (11-bit ids), order 5, and 696,880 n-grams (22,094 / 106,088 / 233,671 / 333,351 by context length).
+  - `grams` is 6.92 MB (54.7%): 0.15 / 0.89 / 2.27 / 3.61 MB by context length. Postcard writes each packed u64 key as a 4–8 byte varint, plus a fixed 4-byte f32.
+  - `backoff` is 2.95 MB (23.4%): 0.01 / 0.15 / 0.83 / 1.97 MB. Every context is also the prefix of an n-gram one level up, so its key bits are stored twice.
+  - The lexicon is 2.19 MB (17.4%), larger than first estimated. Translit is 0.46 MB, features 0.09 MB, and units, counts and unigram 0.02 MB.
 - **G2P held-out baseline:** 66.0% word accuracy and 9.4% phone error rate on 2,499 words.
 - **Runtime:** `G2p::new` already loads the sorted `Vec<(u64, f32)>` tables into `KeyMap<f32>` hash maps, and `logp` treats a missing backoff context as ln γ = 0. So the file layout can change without touching lookups or search.
 - **Releases** (`docs/RELEASES.md`): the data major equals `FORMAT_VERSION` (2 now). The Pages workflow mirrors the newest release whose major equals the format the deployed engine reads. A format bump therefore needs a `phono-data/v3.0.0` release before Pages can deploy again. Builds must stay byte-reproducible (`//crates/builder:repro`).
