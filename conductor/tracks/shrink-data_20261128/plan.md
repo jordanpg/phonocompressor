@@ -1,0 +1,131 @@
+# Implementation Plan: Shrink phono.bin
+
+**Track ID:** shrink-data_20261128
+**Spec:** [spec.md](./spec.md)
+**Issue:** [#3](https://github.com/jordanpg/phonocompressor/issues/3)
+**Created:** 2026-11-28
+**Status:** [ ] Not Started
+
+## Overview
+
+Measure first, so every stage's gain is a number. Then replace the G2P tables' on-disk form with a lossless context trie. That is the format bump (v3), and it must load into exactly today's tables. Next, quantize the log-probs, then try entropy pruning. Each lossy stage is a builder option, swept and checked against the lossy gate in `spec.md`, and becomes the default only if it passes. Last, update the docs and, after merge and with the user's OK, release `phono-data/v3.0.0` and re-run Pages. Every task stops for the user to verify it (`workflow.md`).
+
+Setup in this worktree: `git submodule update --init` (already present), and `sample/library.json` for `phono eval`. Baseline outputs go to `target/shrink-data/` (gitignored), not the scratchpad, so they survive the track.
+
+## Issues
+
+- Track: [#3 Shrink phono.bin from 12.5 MB](https://github.com/jordanpg/phonocompressor/issues/3), the existing issue (part of #1).
+- Each task is a Task sub-issue of #3, titled `<phase>.<task> <description>`, all P1 like #3: [#72](https://github.com/jordanpg/phonocompressor/issues/72)–[#80](https://github.com/jordanpg/phonocompressor/issues/80). Sizes are on the board.
+
+## Phase 1: Measure and baseline
+
+Know where the bytes are, and freeze the outputs every later stage is compared with.
+
+### Tasks
+
+- [ ] Task 1.1: Make `phono-build` report the serialized size of each `Data` part (features, lexicon, translit, G2P units/unigram, and each `grams`/`backoff` level), in its output after "wrote …". Use postcard's serialized length per part, with no new dependency. A test checks that the parts sum to the file's size, within the struct's few bytes of framing. ([#72](https://github.com/jordanpg/phonocompressor/issues/72))
+- [ ] Task 1.2: Record the baseline from `ff3c7df`'s data in `target/shrink-data/baseline/`: ([#73](https://github.com/jordanpg/phonocompressor/issues/73))
+  - raw and `gzip -9 -n` size
+  - the size breakdown
+  - held-out accuracy (66.0% / 9.4%)
+  - `phono eval --export` for all 298 entries and for `--subset tools/library-keys.tsv`
+  - native load time (`phono read` wall time) and `Engine::new` time on the WASM test page
+
+  Note the library's content hash, and put the headline numbers in this plan.
+
+### Verification
+
+- [ ] The breakdown matches the file size, and the estimate in `spec.md` is corrected to the measured numbers.
+- [ ] Gates pass (`mise run ci:affected`).
+
+## Phase 2: Lossless trie layout (format v3)
+
+Store each context once, with its followers as unit ids. The values stay f32, and loading gives exactly today's tables.
+
+### Tasks
+
+- [ ] Task 2.1: Add a serialized form of the G2P n-gram and backoff tables (`crates/core/src/g2p.rs`), converted to and from the sorted `(u64, f32)` vectors: ([#74](https://github.com/jordanpg/phonocompressor/issues/74))
+  - Level k holds its contexts once, each with its backoff value and follower count, then the followers as (unit id, log-prob).
+  - Contexts are coded as a delta or an index into the level below, whichever is smaller after gzip.
+  - Bump `data::FORMAT_VERSION` to 3.
+  - Tests first:
+    - a toy and a randomized `G2pModel` round-trip exactly, including contexts with no followers or no backoff entry
+    - the same model always gives the same bytes
+    - a v2 header is rejected with the "rebuild it" error
+
+### Verification
+
+- [ ] The loaded tables equal the baseline's exactly. A one-off check in the task compares `G2pModel` from a v2 and a v3 build of the same commit.
+- [ ] Held-out accuracy is still 66.0% / 9.4%, and `phono eval --export` is byte-identical to the baseline (298 entries and the 34).
+- [ ] `mise run //crates/builder:repro` passes, and `//crates/cli:e2e`, `//crates/wasm:check` and `//crates/wasm:parity` pass.
+- [ ] Size (raw and gzip), the breakdown and load times are recorded here and in PLAN.md.
+
+## Phase 3: Quantized log-probs
+
+Shrink the 4-byte values. Lossy, so this stage is gated.
+
+### Tasks
+
+- [ ] Task 3.1: Add deterministic quantization of the trie's values: ([#75](https://github.com/jordanpg/phonocompressor/issues/75))
+  - a codebook per level and per kind (log-prob, backoff), using equal-population bins with no random seeds
+  - stored as codebook plus codes, and dequantized to f32 at load
+  - a `phono-build --g2p-quant-bits <n>` option (0 = f32, the Phase 2 layout)
+
+  Tests: with n = 16 the error is within half a bin; codes round-trip; the output is deterministic.
+- [ ] Task 3.2: Sweep the bits (16, 12, 8, and lower if 8 passes easily): ([#76](https://github.com/jordanpg/phonocompressor/issues/76))
+  - Record size, gzip size and held-out accuracy for each.
+  - For the smallest setting that passes the accuracy part of the gate, run `phono eval` (298 and 34) and list every changed top answer with its old and new scores.
+  - If it passes the lossy gate, make it the default. Write the results table up in PLAN.md.
+
+### Verification
+
+- [ ] The default setting passes the lossy gate in `spec.md` against the Phase 2 baseline, or quantization stays off with the reason recorded.
+- [ ] Repro, CLI e2e, WASM check and parity pass with the new default.
+
+## Phase 4: Entropy pruning
+
+Drop n-grams that barely change the model. The most lossy stage; it ships only if it passes the gate.
+
+### Tasks
+
+- [ ] Task 4.1: Implement relative-entropy (Stolcke 1998) pruning as a pass after training (`crates/core/src/g2p.rs`), with a `phono-build --g2p-prune <threshold>` option (0 = off): ([#77](https://github.com/jordanpg/phonocompressor/issues/77))
+  - Prune only n-grams that no kept higher-order n-gram extends.
+  - Recompute γ for every context that lost followers, and drop contexts left with nothing.
+  - Tests: threshold 0 is a no-op; on a toy model every pruned context's distribution still sums to 1 (within f32 error); kept n-grams keep their probabilities; the output is deterministic.
+- [ ] Task 4.2: Sweep a few thresholds on top of the Phase 3 default: ([#78](https://github.com/jordanpg/phonocompressor/issues/78))
+  - Record the n-gram counts, size, gzip size and held-out accuracy for each.
+  - For the largest threshold that passes the accuracy part of the gate, run `phono eval` and list the changed top answers.
+  - Make it the default only if it passes the lossy gate; otherwise leave pruning off. Either way, write the table up in PLAN.md.
+
+### Verification
+
+- [ ] The final default passes the lossy gate against the Phase 2 baseline. The combined quantization and pruning effect is what's checked, not each stage alone.
+- [ ] Repro, CLI e2e, WASM check and parity pass, and load times are recorded.
+
+## Phase 5: Docs and release
+
+### Tasks
+
+- [ ] Task 5.1: Update the sizes and descriptions: ([#79](https://github.com/jordanpg/phonocompressor/issues/79))
+  - PLAN.md: the v3 note, next-steps item 4 (done, with the final numbers), and the Phase 3 size table and download estimate
+  - `conductor/product.md` and `conductor/tech-stack.md`: the data file size and table layout
+  - `docs/RELEASES.md`, if anything in it depends on the format, and the README if it quotes sizes
+- [ ] Task 5.2: After the PR merges, and only with the user's explicit OK for the tag push: ([#80](https://github.com/jordanpg/phonocompressor/issues/80))
+  - Release `phono-data/v3.0.0` from `main`, and verify its `SHA256SUMS` and manifest (format 3, sizes).
+  - Re-run the Pages workflow, and check that `https://jordanpg.github.io/phonocompressor/phono.bin` serves the v3 file (size, `content-encoding`) and that the test page loads it.
+
+### Verification
+
+- [ ] The release exists and checks out, and Pages serves it.
+- [ ] #3 is closed with before/after numbers (raw, gzip, held-out accuracy, eval changes).
+
+## Final Verification
+
+- [ ] All acceptance criteria in `spec.md` met
+- [ ] Tests passing (`mise run ci`), and CLI e2e, WASM check and parity
+- [ ] Documentation updated
+- [ ] Ready for review
+
+---
+
+_Generated by Conductor. Tasks will be marked [~] in progress and [x] complete._

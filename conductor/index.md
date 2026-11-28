@@ -27,6 +27,7 @@ Each guide starts with a "phonocompressor overrides" section; the repo's tool co
 
 <!-- Auto-populated by /conductor:new-track -->
 
+- [ ] [Shrink phono.bin](./tracks/shrink-data_20261128/index.md) (`shrink-data_20261128`, [#3](https://github.com/jordanpg/phonocompressor/issues/3), part of [#1](https://github.com/jordanpg/phonocompressor/issues/1)): lossless context-trie layout for the G2P tables (format v3), then quantized log-probs and entropy pruning, each gated on held-out accuracy and `phono eval`; ends with `phono-data/v3.0.0`. 0/9 tasks.
 - [x] [Use the full community sample library](./tracks/community-library_20261126/index.md) (`community-library_20261126`, [#39](https://github.com/jordanpg/phonocompressor/issues/39)): fetch the full community library (298 entries) locally, baseline it offline, probe low-scoring scripts live, run the rest and refit (not adopted). 8/8 tasks.
 
 ## Archived Tracks
