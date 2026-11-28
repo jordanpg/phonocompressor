@@ -4,7 +4,7 @@
 **Spec:** [spec.md](./spec.md)
 **Issue:** [#3](https://github.com/jordanpg/phonocompressor/issues/3)
 **Created:** 2026-11-28
-**Status:** [ ] Not Started
+**Status:** [~] In Progress
 
 ## Overview
 
@@ -23,7 +23,7 @@ Know where the bytes are, and freeze the outputs every later stage is compared w
 
 ### Tasks
 
-- [ ] Task 1.1: Make `phono-build` report the serialized size of each `Data` part (features, lexicon, translit, G2P units/unigram, and each `grams`/`backoff` level), in its output after "wrote …". Use postcard's serialized length per part, with no new dependency. A test checks that the parts sum to the file's size, within the struct's few bytes of framing. ([#72](https://github.com/jordanpg/phonocompressor/issues/72))
+- [~] Task 1.1: Make `phono-build` report the serialized size of each `Data` part (features, lexicon, translit, G2P units/unigram, and each `grams`/`backoff` level), in its output after "wrote …". Use postcard's serialized length per part, with no new dependency. A test checks that the parts sum to the file's size, within the struct's few bytes of framing. ([#72](https://github.com/jordanpg/phonocompressor/issues/72))
 - [ ] Task 1.2: Record the baseline from `ff3c7df`'s data in `target/shrink-data/baseline/`: ([#73](https://github.com/jordanpg/phonocompressor/issues/73))
   - raw and `gzip -9 -n` size
   - the size breakdown
