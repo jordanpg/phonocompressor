@@ -39,12 +39,12 @@ The test page's Worker and request logic, typed, with no Svelte in it, so a late
 
 ### Tasks
 
-- [~] Task 2.1: Add `web/src/lib/engine/`: `protocol.ts` (typed `init`, request, `ready`, `failed`, `result` and `error` messages, using the generated `CompressOptions` and `Guess`), `worker.ts` (a port of `worker.js`: the data URL from `init`, the `.wasm` via `?url` and `initSync`, the same timings and sizes) and `client.ts` (start the Worker, a `ready` promise, `request(phrase, options)` resolving to guesses and time, a Worker load error with the build hint). No Svelte imports ([#91](https://github.com/jordanpg/phonocompressor/issues/91))
+- [x] Task 2.1: Add `web/src/lib/engine/`: `protocol.ts` (typed `init`, request, `ready`, `failed`, `result` and `error` messages, using the generated `CompressOptions` and `Guess`), `worker.ts` (a port of `worker.js`: the data URL from `init`, the `.wasm` via `?url` and `initSync`, the same timings and sizes) and `client.ts` (start the Worker, a `ready` promise, `request(phrase, options)` resolving to guesses and time, a Worker load error with the build hint). No Svelte imports ([#91](https://github.com/jordanpg/phonocompressor/issues/91))
   - `EngineClient` (`new EngineClient(dataUrl)`, `ready`, `request()`, `terminate()`) resolves the data URL against the page, since the Worker's own URL is under `assets/`. A start-up failure (`failed`, or the Worker's `error` event) rejects `ready`, every pending request and every later one. The worker answers a request sent before `init` with an `error` rather than ignoring it. The mise hints (`mise run data`, `//crates/wasm:build`) are added only under `import.meta.env.DEV`, so neither the production bundle nor a later package carries them. The worker declares the two global members it uses instead of the WebWorker lib, which conflicts with the DOM lib in one program. Until task 3.1, `main.ts` logs start-up and one `compress("bad dream")`. In headless Chrome it gave the CLI's top guess (`받d레암`, 1.0) in dev, built at `/` and built at `/phonocompressor/`: ready in 0.27–0.34 s, first search 1.7–2.0 s.
 
 ### Verification
 
-- [ ] svelte-check is clean; the placeholder page reaches `ready` and runs one `compress` call (logged), and the built `dist/` does the same under `vite preview`
+- [x] svelte-check is clean; the placeholder page reaches `ready` and runs one `compress` call (logged), and the built `dist/` does the same under `vite preview`
 
 ## Phase 3: Test-page parity UI
 
@@ -52,7 +52,7 @@ The Svelte port of `main.js` and `index.html`.
 
 ### Tasks
 
-- [ ] Task 3.1: Add the UI: `engine-state.svelte.ts` (a class with `$state` fields for status and start-up, wrapping the client), `App.svelte` (title, intro, start-up line, status, error, notices footer), `CompressForm.svelte` (phrase, budget and top N, `novalidate`, empty inputs left out so the binding's defaults apply, input kept on error, button disabled while searching) and `Results.svelte` (keyed table and caption, with the "no string scores well" note); the test page's styles ([#92](https://github.com/jordanpg/phonocompressor/issues/92))
+- [~] Task 3.1: Add the UI: `engine-state.svelte.ts` (a class with `$state` fields for status and start-up, wrapping the client), `App.svelte` (title, intro, start-up line, status, error, notices footer), `CompressForm.svelte` (phrase, budget and top N, `novalidate`, empty inputs left out so the binding's defaults apply, input kept on error, button disabled while searching) and `Results.svelte` (keyed table and caption, with the "no string scores well" note); the test page's styles ([#92](https://github.com/jordanpg/phonocompressor/issues/92))
 - [ ] Task 3.2: Add `?bench` mode: `Bench.svelte` (the four parity phrases × 3 runs at the defaults, the table, the JSON dump), `window.benchResult` set on completion or failure, and the form hidden in this mode ([#93](https://github.com/jordanpg/phonocompressor/issues/93))
 
 ### Verification
