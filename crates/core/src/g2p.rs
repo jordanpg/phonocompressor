@@ -42,7 +42,9 @@ const CACHE_MAX: usize = 100_000;
 
 type Pronunciations = Vec<(Vec<Phone>, f64)>;
 
-#[derive(Serialize, Deserialize, Default)]
+/// Serialized as a `ModelFile`: the n-gram tables are stored as a context trie, not as the
+/// `(key, value)` lists below.
+#[derive(Default)]
 pub struct G2pModel {
     pub units: Vec<Unit>,
     /// Raw unit counts (phone→spelling costs).
@@ -250,6 +252,256 @@ impl G2pModel {
 
     pub fn num_ngrams(&self) -> usize {
         self.unigram.len() + self.grams.iter().map(Vec::len).sum::<usize>()
+    }
+
+    /// Serialized size of the stored n-gram tables by column, summed over the levels:
+    /// `contexts` (follower counts and orphan contexts), `backoff`, `followers`, `logp`.
+    /// With the fields before them they make up the whole model, except for the level count.
+    pub(crate) fn table_sizes(&self) -> Result<Vec<(&'static str, usize)>, String> {
+        let mut sizes = [
+            ("contexts", 0),
+            ("backoff", 0),
+            ("followers", 0),
+            ("logp", 0),
+        ];
+        for level in encode_levels(self)? {
+            sizes[0].1 += crate::data::serialized_size(&level.counts)?
+                + crate::data::serialized_size(&level.orphans)?;
+            sizes[1].1 += crate::data::serialized_size(&level.backoff)?;
+            sizes[2].1 += crate::data::serialized_size(&level.followers)?;
+            sizes[3].1 += crate::data::serialized_size(&level.logp)?;
+        }
+        Ok(sizes.into())
+    }
+}
+
+/// The stored form of a [`G2pModel`] (data format 3). Each level of the n-gram tables is a
+/// [`Level`]; the other fields are as in the model.
+#[derive(Serialize, Deserialize)]
+struct ModelFile {
+    units: Vec<Unit>,
+    uni: Vec<u32>,
+    order: u32,
+    unigram: Vec<f32>,
+    levels: Vec<Level>,
+}
+
+/// One level of the n-gram tables: the contexts of k units, with their backoff weights and the
+/// n-grams that extend them. A context of k units is almost always an n-gram of the level below
+/// (k units, the last one predicted), so contexts are stored as follower counts against that
+/// level rather than as keys: a trie, as in KenLM. Stored column by column, so gzip finds like
+/// values together.
+#[derive(Serialize, Deserialize, Default)]
+struct Level {
+    /// Per n-gram of the level below, in key order (for 1-unit contexts, per unit id): how many
+    /// followers it has as a context, or 0 if it isn't a context.
+    counts: Vec<u32>,
+    /// Contexts that aren't n-grams of the level below (histories of word boundaries), as
+    /// (packed context, follower count), sorted.
+    orphans: Vec<(u64, u32)>,
+    /// ln γ(h) per context, in key order.
+    backoff: Vec<f32>,
+    /// Follower unit ids, context by context in key order; each is stored as the difference from
+    /// the previous follower of its context (ids ascend within a context).
+    followers: Vec<u32>,
+    /// ln P(w | h) per follower.
+    logp: Vec<f32>,
+}
+
+/// N-gram or backoff lists by level, as in [`G2pModel::grams`].
+type Tables = Vec<Vec<(u64, f32)>>;
+
+fn key_mask(k: usize, bits: u32) -> u64 {
+    if k == 0 {
+        0
+    } else {
+        u64::MAX >> (64 - k as u32 * bits)
+    }
+}
+
+/// The model's sorted `grams` / `backoff` lists as [`Level`]s. Every context must have a backoff
+/// weight and at least one follower, which training guarantees.
+fn encode_levels(model: &G2pModel) -> Result<Vec<Level>, String> {
+    if model.grams.len() != model.backoff.len() {
+        return Err(format!(
+            "g2p: {} n-gram levels but {} backoff levels",
+            model.grams.len(),
+            model.backoff.len()
+        ));
+    }
+    let bits = id_bits(model.units.len());
+    let mut levels = Vec::with_capacity(model.grams.len());
+    for (k, (grams, backoff)) in model.grams.iter().zip(&model.backoff).enumerate() {
+        let lower: Vec<u64> = if k == 0 {
+            (0..model.units.len() as u64).collect()
+        } else {
+            model.grams[k - 1].iter().map(|e| e.0).collect()
+        };
+        let mut level = Level {
+            counts: vec![0; lower.len()],
+            ..Level::default()
+        };
+        let (mut gi, mut li) = (0, 0);
+        let mut last: Option<u64> = None;
+        for &(h, gamma) in backoff {
+            if last.is_some_and(|l| l >= h) {
+                return Err(format!("g2p: level {} backoff keys not sorted", k + 1));
+            }
+            last = Some(h);
+            if gi < grams.len() && grams[gi].0 >> bits < h {
+                return Err(format!(
+                    "g2p: level {} n-gram whose context has no backoff weight",
+                    k + 1
+                ));
+            }
+            let (start, mut prev) = (gi, 0);
+            while gi < grams.len() && grams[gi].0 >> bits == h {
+                let w = (grams[gi].0 & key_mask(1, bits)) as u32;
+                let delta = w
+                    .checked_sub(prev)
+                    .filter(|&d| d > 0 || gi == start)
+                    .ok_or_else(|| format!("g2p: level {} n-grams not sorted", k + 1))?;
+                level.followers.push(delta);
+                level.logp.push(grams[gi].1);
+                prev = w;
+                gi += 1;
+            }
+            let n = (gi - start) as u32;
+            if n == 0 {
+                return Err(format!("g2p: level {} context without followers", k + 1));
+            }
+            level.backoff.push(gamma);
+            while li < lower.len() && lower[li] < h {
+                li += 1;
+            }
+            if lower.get(li) == Some(&h) {
+                level.counts[li] = n;
+            } else {
+                level.orphans.push((h, n));
+            }
+        }
+        if gi != grams.len() {
+            return Err(format!(
+                "g2p: level {} n-gram whose context has no backoff weight",
+                k + 1
+            ));
+        }
+        levels.push(level);
+    }
+    Ok(levels)
+}
+
+/// Rebuild the sorted `grams` / `backoff` lists from stored [`Level`]s, checking them as it
+/// goes: a corrupt file is an error, never a panic or a wrong table.
+fn decode_levels(
+    levels: Vec<Level>,
+    num_units: usize,
+    order: u32,
+) -> Result<(Tables, Tables), String> {
+    let bits = id_bits(num_units);
+    if levels.len() != (order as usize).saturating_sub(1) {
+        return Err(format!(
+            "g2p: {} table levels for order {order}",
+            levels.len()
+        ));
+    }
+    if (levels.len() as u32 + 1) * bits > 64 {
+        return Err(format!("g2p: order {order} keys don't fit 64 bits"));
+    }
+    let mut grams: Tables = Vec::with_capacity(levels.len());
+    let mut backoff: Tables = Vec::with_capacity(levels.len());
+    for (k, level) in levels.into_iter().enumerate() {
+        let bad = |what: &str| format!("g2p: level {} {what}", k + 1);
+        let lower_len = if k == 0 {
+            num_units
+        } else {
+            grams[k - 1].len()
+        };
+        if level.counts.len() != lower_len {
+            return Err(bad("follower counts don't match the level below"));
+        }
+        let lower_key = |i: usize| if k == 0 { i as u64 } else { grams[k - 1][i].0 };
+        // Contexts in key order: the counted n-grams below merged with the orphans.
+        let mut contexts: Vec<(u64, u32)> = Vec::with_capacity(level.backoff.len());
+        let mut orphans = level.orphans.iter().copied().peekable();
+        for (i, &n) in level.counts.iter().enumerate() {
+            if n == 0 {
+                continue;
+            }
+            let key = lower_key(i);
+            while let Some(o) = orphans.next_if(|o| o.0 < key) {
+                contexts.push(o);
+            }
+            contexts.push((key, n));
+        }
+        contexts.extend(orphans);
+        let ctx_max = key_mask(k + 1, bits);
+        if contexts.windows(2).any(|w| w[0].0 >= w[1].0)
+            || contexts.iter().any(|&(h, n)| n == 0 || h > ctx_max)
+        {
+            return Err(bad("contexts out of order or out of range"));
+        }
+        if contexts.len() != level.backoff.len() {
+            return Err(bad("backoff weights don't match the contexts"));
+        }
+        let total: u64 = contexts.iter().map(|c| c.1 as u64).sum();
+        if total != level.followers.len() as u64 || total != level.logp.len() as u64 {
+            return Err(bad("followers don't match the follower counts"));
+        }
+        let mut level_grams = Vec::with_capacity(total as usize);
+        let mut f = 0;
+        for &(h, n) in &contexts {
+            let mut w = 0u32;
+            for j in 0..n as usize {
+                let delta = level.followers[f];
+                if j > 0 && delta == 0 {
+                    return Err(bad("followers out of order"));
+                }
+                w = w
+                    .checked_add(delta)
+                    .filter(|&w| (w as usize) < num_units)
+                    .ok_or_else(|| bad("follower unit id out of range"))?;
+                level_grams.push((h << bits | w as u64, level.logp[f]));
+                f += 1;
+            }
+        }
+        backoff.push(contexts.iter().map(|c| c.0).zip(level.backoff).collect());
+        grams.push(level_grams);
+    }
+    Ok((grams, backoff))
+}
+
+impl Serialize for G2pModel {
+    fn serialize<S: serde::Serializer>(&self, serializer: S) -> Result<S::Ok, S::Error> {
+        ModelFile {
+            units: self.units.clone(),
+            uni: self.uni.clone(),
+            order: self.order,
+            unigram: self.unigram.clone(),
+            levels: encode_levels(self).map_err(serde::ser::Error::custom)?,
+        }
+        .serialize(serializer)
+    }
+}
+
+impl<'de> Deserialize<'de> for G2pModel {
+    fn deserialize<D: serde::Deserializer<'de>>(deserializer: D) -> Result<Self, D::Error> {
+        let file = ModelFile::deserialize(deserializer)?;
+        if file.uni.len() != file.units.len() || file.unigram.len() != file.units.len() {
+            return Err(serde::de::Error::custom(
+                "g2p: unit tables differ in length",
+            ));
+        }
+        let (grams, backoff) = decode_levels(file.levels, file.units.len(), file.order)
+            .map_err(serde::de::Error::custom)?;
+        Ok(G2pModel {
+            units: file.units,
+            uni: file.uni,
+            order: file.order,
+            unigram: file.unigram,
+            grams,
+            backoff,
+        })
     }
 }
 
@@ -524,7 +776,7 @@ mod tests {
         }
     }
 
-    fn toy() -> G2p {
+    fn toy_model() -> G2pModel {
         // "cat" K AE1 T, "kit" K IH1 T, "sax" S AE1 K S, "cake" K EY1 K, "tax" T AE1 K S
         let words = [
             vec![u("c", "K"), u("a", "AE1"), u("t", "T")],
@@ -533,7 +785,160 @@ mod tests {
             vec![u("c", "K"), u("a", "EY1"), u("k", "K"), u("e", "")],
             vec![u("t", "T"), u("a", "AE1"), u("x", "K S")],
         ];
-        G2p::new(G2pModel::train(words.iter().map(|w| w.as_slice()), DEFAULT_ORDER).unwrap())
+        G2pModel::train(words.iter().map(|w| w.as_slice()), DEFAULT_ORDER).unwrap()
+    }
+
+    fn toy() -> G2p {
+        G2p::new(toy_model())
+    }
+
+    /// A model over 300 pseudo-random words (fixed seed), large enough for every level to have
+    /// many contexts, and contexts that aren't n-grams of the level below.
+    fn random_model() -> G2pModel {
+        let inventory = [
+            u("a", "AE1"),
+            u("b", "B"),
+            u("c", "K"),
+            u("ch", "CH"),
+            u("e", ""),
+            u("e", "EH1"),
+            u("i", "IH1"),
+            u("k", "K"),
+            u("o", "OW1"),
+            u("s", "S"),
+            u("t", "T"),
+            u("x", "K S"),
+        ];
+        let mut state = 0x2545_f491_4f6c_dd1du64;
+        let mut next = |n: usize| {
+            state ^= state << 13;
+            state ^= state >> 7;
+            state ^= state << 17;
+            (state % n as u64) as usize
+        };
+        let words: Vec<Vec<Unit>> = (0..300)
+            .map(|_| {
+                let len = 1 + next(8);
+                (0..len)
+                    .map(|_| inventory[next(inventory.len())].clone())
+                    .collect()
+            })
+            .collect();
+        G2pModel::train(words.iter().map(|w| w.as_slice()), DEFAULT_ORDER).unwrap()
+    }
+
+    fn bits_of(table: &[(u64, f32)]) -> Vec<(u64, u32)> {
+        table.iter().map(|&(k, v)| (k, v.to_bits())).collect()
+    }
+
+    /// Every field equal, floats bit for bit.
+    fn assert_same(a: &G2pModel, b: &G2pModel) {
+        assert_eq!(a.units, b.units);
+        assert_eq!(a.uni, b.uni);
+        assert_eq!(a.order, b.order);
+        let unigram = |m: &G2pModel| m.unigram.iter().map(|v| v.to_bits()).collect::<Vec<_>>();
+        assert_eq!(unigram(a), unigram(b));
+        for (name, x, y) in [
+            ("grams", &a.grams, &b.grams),
+            ("backoff", &a.backoff, &b.backoff),
+        ] {
+            assert_eq!(x.len(), y.len(), "{name}: level count");
+            for (k, (x, y)) in x.iter().zip(y).enumerate() {
+                assert!(bits_of(x) == bits_of(y), "{name}: level {} differs", k + 1);
+            }
+        }
+    }
+
+    fn round_trip(model: &G2pModel) -> G2pModel {
+        postcard::from_bytes(&postcard::to_allocvec(model).unwrap()).unwrap()
+    }
+
+    #[test]
+    fn tables_round_trip_exactly() {
+        for model in [toy_model(), random_model()] {
+            assert_same(&round_trip(&model), &model);
+        }
+    }
+
+    #[test]
+    fn random_model_has_contexts_outside_the_level_below() {
+        // The round trip above only covers the orphan path if there are orphans.
+        let levels = encode_levels(&random_model()).unwrap();
+        assert!(levels[1..].iter().all(|l| !l.orphans.is_empty()));
+        assert!(
+            levels[0].orphans.is_empty(),
+            "every 1-unit context is a unit"
+        );
+    }
+
+    #[test]
+    fn same_model_gives_the_same_bytes() {
+        let (a, b) = (random_model(), random_model());
+        assert!(postcard::to_allocvec(&a).unwrap() == postcard::to_allocvec(&b).unwrap());
+    }
+
+    #[test]
+    fn empty_model_round_trips() {
+        assert_same(&round_trip(&G2pModel::default()), &G2pModel::default());
+    }
+
+    #[test]
+    fn context_without_backoff_weight_is_an_encoding_error() {
+        let mut model = toy_model();
+        model.backoff[2].remove(0);
+        let err = encode_levels(&model).err().unwrap();
+        assert!(err.contains("no backoff weight"), "{err}");
+        // Postcard keeps only the error's kind, not its message.
+        assert!(postcard::to_allocvec(&model).is_err());
+    }
+
+    /// Serialize `model`, change its stored tables with `edit`, and decode the result.
+    fn decode_edited(
+        model: &G2pModel,
+        edit: impl FnOnce(&mut ModelFile),
+    ) -> Result<G2pModel, String> {
+        let bytes = postcard::to_allocvec(model).unwrap();
+        let mut file: ModelFile = postcard::from_bytes(&bytes).unwrap();
+        edit(&mut file);
+        postcard::from_bytes(&postcard::to_allocvec(&file).unwrap()).map_err(|e| e.to_string())
+    }
+
+    #[test]
+    fn corrupt_tables_are_errors() {
+        let model = random_model();
+        assert!(
+            decode_edited(&model, |_| {}).is_ok(),
+            "unedited tables decode"
+        );
+        type Edit = Box<dyn FnOnce(&mut ModelFile)>;
+        let cases: [(&str, Edit); 6] = [
+            ("follower count", Box::new(|f| f.levels[1].counts[0] += 1)),
+            (
+                "missing backoff",
+                Box::new(|f| f.levels[2].backoff.truncate(1)),
+            ),
+            (
+                "missing log-prob",
+                Box::new(|f| f.levels[3].logp.truncate(1)),
+            ),
+            (
+                "unit id out of range",
+                Box::new(|f| f.levels[0].followers[0] = 1_000),
+            ),
+            ("level count", Box::new(|f| drop(f.levels.pop()))),
+            (
+                "duplicate follower",
+                Box::new(|f| {
+                    let level = &mut f.levels[0];
+                    let first = level.counts.iter().position(|&n| n >= 2).unwrap();
+                    let start: u32 = level.counts[..first].iter().sum();
+                    level.followers[start as usize + 1] = 0;
+                }),
+            ),
+        ];
+        for (what, edit) in cases {
+            assert!(decode_edited(&model, edit).is_err(), "{what}: decoded");
+        }
     }
 
     #[test]

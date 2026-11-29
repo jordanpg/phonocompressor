@@ -9,7 +9,7 @@ use std::collections::HashMap;
 use std::hash::BuildHasher;
 
 /// Bump whenever the layout changes; old files are rejected rather than misread.
-pub const FORMAT_VERSION: u32 = 2;
+pub const FORMAT_VERSION: u32 = 3;
 
 #[derive(Serialize, Deserialize, Default)]
 pub struct Data {
@@ -26,45 +26,46 @@ impl Data {
     }
 
     pub fn from_bytes(bytes: &[u8]) -> Result<Self, String> {
-        let data: Data =
-            postcard::from_bytes(bytes).map_err(|e| format!("corrupt data file: {e}"))?;
-        if data.version != FORMAT_VERSION {
+        // The version comes first, so a file of another format gets "rebuild it" rather than
+        // failing to decode as this one.
+        let (version, _) = postcard::take_from_bytes::<u32>(bytes)
+            .map_err(|e| format!("corrupt data file: {e}"))?;
+        if version != FORMAT_VERSION {
             return Err(format!(
-                "data file version {} != expected {FORMAT_VERSION}; rebuild it",
-                data.version
+                "data file version {version} != expected {FORMAT_VERSION}; rebuild it"
             ));
         }
-        Ok(data)
+        postcard::from_bytes(bytes).map_err(|e| format!("corrupt data file: {e}"))
     }
 
-    /// Serialized size of each part, in file order, named `features`, `g2p/grams/2` (n-grams
-    /// with 2 context units) and so on. `phono-build` prints it, so layout changes can be
-    /// measured. The parts add up to the file except for the level counts of `g2p/grams` and
-    /// `g2p/backoff` (a varint byte each).
+    /// Serialized size of each part, in file order, named `features`, `g2p/logp` and so on.
+    /// `phono-build` prints it, so layout changes can be measured. The G2P tables are split by
+    /// column (see `G2pModel::table_sizes`). The parts add up to the file except for the G2P
+    /// level count (a varint byte).
     pub fn size_breakdown(&self) -> Result<Vec<(String, usize)>, String> {
-        fn size<T: Serialize + ?Sized>(value: &T) -> Result<usize, String> {
-            postcard::to_allocvec(value)
-                .map(|bytes| bytes.len())
-                .map_err(|e| e.to_string())
-        }
         let g2p = &self.g2p;
         let mut parts = vec![
-            ("version".to_string(), size(&self.version)?),
-            ("features".to_string(), size(&self.features)?),
-            ("lexicon".to_string(), size(&self.lexicon)?),
-            ("g2p/units".to_string(), size(&g2p.units)?),
-            ("g2p/uni".to_string(), size(&g2p.uni)?),
-            ("g2p/order".to_string(), size(&g2p.order)?),
-            ("g2p/unigram".to_string(), size(&g2p.unigram)?),
+            ("version".to_string(), serialized_size(&self.version)?),
+            ("features".to_string(), serialized_size(&self.features)?),
+            ("lexicon".to_string(), serialized_size(&self.lexicon)?),
+            ("g2p/units".to_string(), serialized_size(&g2p.units)?),
+            ("g2p/uni".to_string(), serialized_size(&g2p.uni)?),
+            ("g2p/order".to_string(), serialized_size(&g2p.order)?),
+            ("g2p/unigram".to_string(), serialized_size(&g2p.unigram)?),
         ];
-        for (table, levels) in [("grams", &g2p.grams), ("backoff", &g2p.backoff)] {
-            for (k, level) in levels.iter().enumerate() {
-                parts.push((format!("g2p/{table}/{}", k + 1), size(level)?));
-            }
+        for (column, size) in g2p.table_sizes()? {
+            parts.push((format!("g2p/{column}"), size));
         }
-        parts.push(("translit".to_string(), size(&self.translit)?));
+        parts.push(("translit".to_string(), serialized_size(&self.translit)?));
         Ok(parts)
     }
+}
+
+/// Postcard-serialized length of `value`.
+pub(crate) fn serialized_size<T: Serialize + ?Sized>(value: &T) -> Result<usize, String> {
+    postcard::to_allocvec(value)
+        .map(|bytes| bytes.len())
+        .map_err(|e| e.to_string())
 }
 
 /// `serialize_with` for `HashMap` fields: writes the entries in key order, so the same data
@@ -179,10 +180,8 @@ mod tests {
         ]
         .map(String::from)
         .into();
-        for table in ["grams", "backoff"] {
-            for k in 1..DEFAULT_ORDER {
-                expected.push(format!("g2p/{table}/{k}"));
-            }
+        for column in ["contexts", "backoff", "followers", "logp"] {
+            expected.push(format!("g2p/{column}"));
         }
         expected.push("translit".into());
         assert_eq!(names, expected);
@@ -192,8 +191,18 @@ mod tests {
     fn size_breakdown_adds_up_to_the_file() {
         let d = data_with_g2p();
         let sum: usize = d.size_breakdown().unwrap().iter().map(|(_, n)| n).sum();
-        // Only the level counts of `grams` and `backoff` (one varint byte each) are in no part.
-        assert_eq!(d.to_bytes().unwrap().len() - sum, 2);
+        // Only the G2P level count (one varint byte) is in no part.
+        assert_eq!(d.to_bytes().unwrap().len() - sum, 1);
+    }
+
+    #[test]
+    fn other_format_versions_are_rejected_before_decoding() {
+        // A file of another format can't be decoded as this one, so the version is checked
+        // first: the error should say to rebuild it, not that it is corrupt.
+        let old = postcard::to_allocvec(&(FORMAT_VERSION - 1, [7u8; 16])).unwrap();
+        let err = Data::from_bytes(&old).err().unwrap();
+        assert!(err.contains("rebuild it"), "{err}");
+        assert!(Data::from_bytes(&[]).err().unwrap().contains("corrupt"));
     }
 
     #[test]
