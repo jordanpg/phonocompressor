@@ -42,6 +42,10 @@ struct Args {
     /// N-gram order of the G2P model.
     #[arg(long, default_value_t = phono_core::g2p::DEFAULT_ORDER)]
     g2p_order: usize,
+    /// Bits per stored G2P log-prob and backoff weight (1–16; a codebook per table), or 0 to
+    /// store them as f32. The held-out accuracy below is the quantized model's.
+    #[arg(long, default_value_t = 0)]
+    g2p_quant_bits: u32,
     /// Print the data format version (`FORMAT_VERSION`) and exit without building. A data
     /// release's major version must equal it.
     #[arg(long)]
@@ -118,7 +122,7 @@ fn main() -> Result<(), String> {
         t.elapsed().as_secs_f32()
     );
 
-    let model = G2pModel::train(aligned.iter().map(|w| w.as_slice()), args.g2p_order)?;
+    let mut model = G2pModel::train(aligned.iter().map(|w| w.as_slice()), args.g2p_order)?;
     let per_order: Vec<String> = model.grams.iter().map(|g| g.len().to_string()).collect();
     println!(
         "g2p: {} units, order-{} Kneser-Ney, {} n-grams ({} by context length)",
@@ -127,6 +131,16 @@ fn main() -> Result<(), String> {
         model.num_ngrams(),
         per_order.join("/")
     );
+
+    if args.g2p_quant_bits > 0 {
+        let t = Instant::now();
+        model.quantize(args.g2p_quant_bits)?;
+        println!(
+            "g2p: log-probs and backoff weights quantized to {} bits (a codebook per table) in {:.1}s",
+            args.g2p_quant_bits,
+            t.elapsed().as_secs_f32()
+        );
+    }
 
     let g2p = G2p::new(model);
     evaluate(&g2p, &held_out, &lexicon);

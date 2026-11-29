@@ -52,6 +52,10 @@ impl Data {
             ("g2p/uni".to_string(), serialized_size(&g2p.uni)?),
             ("g2p/order".to_string(), serialized_size(&g2p.order)?),
             ("g2p/unigram".to_string(), serialized_size(&g2p.unigram)?),
+            (
+                "g2p/quant_bits".to_string(),
+                serialized_size(&g2p.quant_bits)?,
+            ),
         ];
         for (column, size) in g2p.table_sizes()? {
             parts.push((format!("g2p/{column}"), size));
@@ -177,6 +181,7 @@ mod tests {
             "g2p/uni",
             "g2p/order",
             "g2p/unigram",
+            "g2p/quant_bits",
         ]
         .map(String::from)
         .into();
