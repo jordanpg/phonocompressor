@@ -170,7 +170,7 @@ This is the contract for the web tool ([#1](https://github.com/jordanpg/phonocom
 - the unauthenticated API allows 60 requests an hour per IP.
 
 So the site's deploy does the fetching:
-1. Pick the newest `phono-data` release whose major equals the format of the `.wasm` it deploys. The binding's `version()` reports it, e.g. `0.1.0 (data v2)`.
+1. Pick the newest `phono-data` release whose major equals the format of the `.wasm` it deploys. The binding's `version()` reports it, e.g. `0.1.0 (data v3)`.
 2. Download that release and check it with `sha256sum -c SHA256SUMS`.
 3. Serve it from the site's own origin, for example:
 

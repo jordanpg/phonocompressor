@@ -419,7 +419,8 @@ accuracy over a single discount. To stay as fast as v2, `pronounce` is
 memoized: one search made 1,430 calls for 372 distinct words. `rerank` also
 reads each candidate once instead of twice. Search time is now about the
 same as v2's (13.0 s vs 13.9 s for six phrases). `phono.bin` grows from 3.3 to 12.5 MB
-(unpruned f32 tables).
+(unpruned f32 tables). Data format 3 (2026-11-29) brings it down to 5.8 MB, 3.0 MB gzipped,
+with the same accuracy; see next steps, item 4.
 
 WikiPron's own English data wasn't adopted:
 - It is noisy: 153 distinct phones in the paper's UK English sample, and 37.4%
@@ -1834,7 +1835,36 @@ Known limitations / next steps (in priority order after exp2; status as of exp9)
 4. Speed is fine natively (about 2.4 s per phrase); WASM (Phase 3) may need
    a smaller beam or pruning. The data file is 12.5 MB since v3: the G2P
    tables are unpruned u64 keys + f32. Delta-coded keys, u16 log-probs, or
-   entropy pruning would shrink it.
+   entropy pruning would shrink it. **Done (#3, track
+   `shrink-data_20261128`, 2026-11-29): 12.64 → 5.81 MB raw, 6.97 → 3.03 MB
+   gzipped.** First, data format 3 stores the tables
+   as a context trie, KenLM-style: each context once, as a follower count
+   against the level below, then column by column. `phono.bin` goes from
+   12.64 to 7.96 MB (gzip 6.97 to 4.50 MB). It is lossless: the loaded tables,
+   held-out accuracy (66.0% / 9.4%) and `phono eval` output are identical.
+   Next, the log-probs and backoff weights are quantized with a codebook
+   per table: 1-D Lloyd from equal-population bins, deterministic; the
+   default is `phono-build --g2p-quant-bits 10`. Plain equal-population bins
+   lost 0.4 points of held-out accuracy at 8 bits.
+
+   | bits | raw | gzip | held-out | eval answers changed / 298 |
+   |---|---|---|---|---|
+   | f32 | 7.96 MB | 4.50 MB | 66.0 / 9.4 | — |
+   | **10** | 5.81 MB | **3.03 MB** | 66.0 / 9.4 | 4 (3 tied, 1 at −0.04) |
+   | 8 | 4.90 MB | 2.65 MB | 66.2 / 9.4 | 22, all slightly lower by the f32 model (mean −0.021) |
+   | 7 | 4.90 MB | 2.55 MB | 65.7 / 9.5 | — (fails the 0.2-point gate) |
+
+   8 bits saves 0.38 MB more but moves 22 answers. They're lower only by the
+   unquantized model's prediction, so only a live check could show whether
+   they sound worse.
+
+   Entropy (Stolcke) pruning was tried and not adopted (2026-11-29). No
+   threshold within the gate made the gzipped file smaller. At 1e-9,
+   recomputed backoff weights repeat less and gzip grew from 3.03 to 3.06 MB.
+   Thresholds that do save bytes cost 0.3+ points of held-out word accuracy
+   for 5–7% of gzip (1e-8: 65.63%, 2.82 MB; top order only: 65.67%,
+   2.87 MB). This is the known poor interaction of entropy pruning with
+   Kneser-Ney smoothing (Chelba et al. 2010). Full table in the track plan.
 
 ### Phase 2 — better re-ranking and native readings
 
@@ -1867,7 +1897,8 @@ which would let a typo like `maxCodepoint` pass silently.
 
 **Decision: fetch the data file at run time instead of embedding it.** The plan was to embed
 `phono.bin` in the `.wasm`. The page fetches it instead and passes the bytes to `new Engine`.
-The `.wasm` stays small (150 KB gzipped, against 7.5 MB for the data), the browser caches the
+The `.wasm` stays small (150 KB gzipped, against 7.5 MB for the data then and 3.0 MB since data
+format 3), the browser caches the
 two separately so a code change doesn't download the data again, and the raw bytes can be
 freed once decoded.
 
@@ -1922,7 +1953,9 @@ What this says:
   speed-tuning issue was opened. In absolute terms a first search still takes 2–6 s, and the
   Worker keeps the page responsive meanwhile.
 - The download is the data file: 7.5 MB gzipped against 0.15 MB of code. At 20 Mbit/s that is
-  about 3 s. Shrinking it is #3.
+  about 3 s. Shrinking it is #3. Since data format 3 (2026-11-29) it is 3.03 MB gzipped (5.81 MB
+  raw), about 1.2 s at 20 Mbit/s. Its decode time didn't change measurably in Node; the
+  browsers weren't re-timed.
 - Decoding `phono.bin` costs 0.3–0.4 s once per page load; compiling the `.wasm` is negligible.
 - Native search here took 1.5–3.2 s per phrase, slower than the "about 2.4 s" Phase 1 noted.
 

@@ -251,7 +251,7 @@ fn field<T: serde::de::DeserializeOwned>(
         .map_err(|_| format!("{name} must be {what}"))
 }
 
-/// The binding's crate version and the data file format it reads, e.g. `0.1.0 (data v2)`.
+/// The binding's crate version and the data file format it reads, e.g. `0.1.0 (data v3)`.
 #[wasm_bindgen]
 pub fn version() -> String {
     format!(
