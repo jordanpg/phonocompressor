@@ -27,10 +27,11 @@ Each guide starts with a "phonocompressor overrides" section; the repo's tool co
 
 <!-- Auto-populated by /conductor:new-track -->
 
-- [x] [Shrink phono.bin](./tracks/shrink-data_20261128/index.md) (`shrink-data_20261128`, [#3](https://github.com/jordanpg/phonocompressor/issues/3), part of [#1](https://github.com/jordanpg/phonocompressor/issues/1)): lossless context-trie layout for the G2P tables (format v3), then quantized log-probs and entropy pruning, each gated on held-out accuracy and `phono eval`; released as [`phono-data/v3.0.0`](https://github.com/jordanpg/phonocompressor/releases/tag/phono-data/v3.0.0). 8/9 tasks, 1 dropped (pruning not adopted); complete.
 - [x] [Use the full community sample library](./tracks/community-library_20261126/index.md) (`community-library_20261126`, [#39](https://github.com/jordanpg/phonocompressor/issues/39)): fetch the full community library (298 entries) locally, baseline it offline, probe low-scoring scripts live, run the rest and refit (not adopted). 8/8 tasks.
 
 ## Archived Tracks
+
+- [x] [Shrink phono.bin](./tracks/_archive/shrink-data_20261128/index.md) (`shrink-data_20261128`, [#3](https://github.com/jordanpg/phonocompressor/issues/3), part of [#1](https://github.com/jordanpg/phonocompressor/issues/1)): lossless context-trie layout for the G2P tables (format v3), then quantized log-probs and entropy pruning, each gated on held-out accuracy and `phono eval`; released as [`phono-data/v3.0.0`](https://github.com/jordanpg/phonocompressor/releases/tag/phono-data/v3.0.0). 8/9 tasks, 1 dropped (pruning not adopted); complete.
 
 - [x] [Publish the runtime data release](./tracks/_archive/data-release_20261127/index.md) (`data-release_20261127`, [#9](https://github.com/jordanpg/phonocompressor/issues/9)): byte-reproducible `phono.bin` published as `phono-data/vX.Y.Z` GitHub Releases (gzip, manifest, data notices, checksums), a tag ruleset, and `docs/RELEASES.md` as the contract for the web tool. 8/8 tasks, complete; first release [`phono-data/v2.0.0`](https://github.com/jordanpg/phonocompressor/releases/tag/phono-data/v2.0.0).
 
