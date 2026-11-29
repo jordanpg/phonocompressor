@@ -419,7 +419,8 @@ accuracy over a single discount. To stay as fast as v2, `pronounce` is
 memoized: one search made 1,430 calls for 372 distinct words. `rerank` also
 reads each candidate once instead of twice. Search time is now about the
 same as v2's (13.0 s vs 13.9 s for six phrases). `phono.bin` grows from 3.3 to 12.5 MB
-(unpruned f32 tables).
+(unpruned f32 tables). Data format 3 (2026-11-29) brings it down to 5.8 MB, 3.0 MB gzipped,
+with the same accuracy; see next steps, item 4.
 
 WikiPron's own English data wasn't adopted:
 - It is noisy: 153 distinct phones in the paper's UK English sample, and 37.4%
@@ -1834,8 +1835,9 @@ Known limitations / next steps (in priority order after exp2; status as of exp9)
 4. Speed is fine natively (about 2.4 s per phrase); WASM (Phase 3) may need
    a smaller beam or pruning. The data file is 12.5 MB since v3: the G2P
    tables are unpruned u64 keys + f32. Delta-coded keys, u16 log-probs, or
-   entropy pruning would shrink it. **In progress (#3, track
-   `shrink-data_20261128`):** data format 3 (2026-11-28) stores the tables
+   entropy pruning would shrink it. **Done (#3, track
+   `shrink-data_20261128`, 2026-11-29): 12.64 → 5.81 MB raw, 6.97 → 3.03 MB
+   gzipped.** First, data format 3 stores the tables
    as a context trie, KenLM-style: each context once, as a follower count
    against the level below, then column by column. `phono.bin` goes from
    12.64 to 7.96 MB (gzip 6.97 to 4.50 MB). It is lossless: the loaded tables,
@@ -1895,7 +1897,8 @@ which would let a typo like `maxCodepoint` pass silently.
 
 **Decision: fetch the data file at run time instead of embedding it.** The plan was to embed
 `phono.bin` in the `.wasm`. The page fetches it instead and passes the bytes to `new Engine`.
-The `.wasm` stays small (150 KB gzipped, against 7.5 MB for the data), the browser caches the
+The `.wasm` stays small (150 KB gzipped, against 7.5 MB for the data then and 3.0 MB since data
+format 3), the browser caches the
 two separately so a code change doesn't download the data again, and the raw bytes can be
 freed once decoded.
 
@@ -1950,7 +1953,9 @@ What this says:
   speed-tuning issue was opened. In absolute terms a first search still takes 2–6 s, and the
   Worker keeps the page responsive meanwhile.
 - The download is the data file: 7.5 MB gzipped against 0.15 MB of code. At 20 Mbit/s that is
-  about 3 s. Shrinking it is #3.
+  about 3 s. Shrinking it is #3. Since data format 3 (2026-11-29) it is 3.03 MB gzipped (5.81 MB
+  raw), about 1.2 s at 20 Mbit/s. Its decode time didn't change measurably in Node; the
+  browsers weren't re-timed.
 - Decoding `phono.bin` costs 0.3–0.4 s once per page load; compiling the `.wasm` is negligible.
 - Native search here took 1.5–3.2 s per phrase, slower than the "about 2.4 s" Phase 1 noted.
 

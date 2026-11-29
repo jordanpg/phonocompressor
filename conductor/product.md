@@ -57,7 +57,7 @@ Over the whole library the engine is only level with the community. Its lead on 
 
 **North star:** a viewer hears the intended phrase on the first try.
 
-Secondary measures: prediction quality of the scorer on unseen clips (Pearson/Spearman), within-phrase ranking accuracy, native time per phrase, and (for the web tool) data file and bundle size. The data file is currently 12.5 MB.
+Secondary measures: prediction quality of the scorer on unseen clips (Pearson/Spearman), within-phrase ranking accuracy, native time per phrase, and (for the web tool) data file and bundle size. The data file is 5.8 MB, 3.0 MB gzipped, since data format 3 (#3); it was 12.6 MB.
 
 ## Scope
 

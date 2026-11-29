@@ -210,6 +210,14 @@ Drop n-grams that barely change the model. The most lossy stage; it ships only i
   - PLAN.md: the v3 note, next-steps item 4 (done, with the final numbers), and the Phase 3 size table and download estimate
   - `conductor/product.md` and `conductor/tech-stack.md`: the data file size and table layout
   - `docs/RELEASES.md`, if anything in it depends on the format, and the README if it quotes sizes
+
+  **Done.** Updated:
+  - PLAN.md: the v3 note, next-steps item 4 (marked done), the WASM decision and the Phase 3 download estimate. The dated browser-measurement table is left as measured, with a note added below it.
+  - `conductor/product.md`, `conductor/tech-stack.md` and `conductor/index.md`.
+  - RELEASES.md's and `crates/wasm/src/lib.rs`'s `version()` example (`data v3`).
+  - The README quotes no sizes.
+  - RELEASES.md's `gh release download phono-data/v2.0.0` examples (lines 40 and 96) change to `v3.0.0` in task 5.2, once that release exists.
+
 - [ ] Task 5.2: After the PR merges, and only with the user's explicit OK for the tag push: ([#80](https://github.com/jordanpg/phonocompressor/issues/80))
   - Release `phono-data/v3.0.0` from `main`, and verify its `SHA256SUMS` and manifest (format 3, sizes).
   - Re-run the Pages workflow, and check that `https://jordanpg.github.io/phonocompressor/phono.bin` serves the v3 file (size, `content-encoding`) and that the test page loads it.

@@ -4,7 +4,7 @@
   "type": "chore",
   "status": "in_progress",
   "created": "2026-11-28T00:00:00Z",
-  "updated": "2026-11-29T10:00:00Z",
+  "updated": "2026-11-29T10:30:00Z",
   "issue": 3,
   "task_issues": {
     "1.1": 72,
@@ -55,7 +55,8 @@
     "cbf0282: feat(builder): quantize G2P tables to 10 bits by default (shrink-data_20261128)",
     "0e41151: docs: record the quantization sweep and 10-bit default (shrink-data_20261128)",
     "ac032a0: chore(conductor): mark task 3.2 and phase 3 complete (shrink-data_20261128)",
-    "e5d721c: docs: record the entropy pruning sweep, not adopted (shrink-data_20261128)"
+    "e5d721c: docs: record the entropy pruning sweep, not adopted (shrink-data_20261128)",
+    "e970e52: chore(conductor): mark task 4.2 and phase 4 complete (shrink-data_20261128)"
   ],
   "followups": [
     81
