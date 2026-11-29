@@ -63,7 +63,7 @@ Store each context once, with its followers as unit ids. The values stay f32, an
 
 ### Tasks
 
-- [~] Task 2.1: Add a serialized form of the G2P n-gram and backoff tables (`crates/core/src/g2p.rs`), converted to and from the sorted `(u64, f32)` vectors: ([#74](https://github.com/jordanpg/phonocompressor/issues/74))
+- [x] Task 2.1: Add a serialized form of the G2P n-gram and backoff tables (`crates/core/src/g2p.rs`), converted to and from the sorted `(u64, f32)` vectors: ([#74](https://github.com/jordanpg/phonocompressor/issues/74))
   - Level k holds its contexts once, each with its backoff value and follower count, then the followers as (unit id, log-prob).
   - Contexts are coded as a delta or an index into the level below, whichever is smaller after gzip.
   - Bump `data::FORMAT_VERSION` to 3.
