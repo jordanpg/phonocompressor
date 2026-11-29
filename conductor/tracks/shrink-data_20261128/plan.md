@@ -164,19 +164,43 @@ Drop n-grams that barely change the model. The most lossy stage; it ships only i
 
 ### Tasks
 
-- [ ] Task 4.1: Implement relative-entropy (Stolcke 1998) pruning as a pass after training (`crates/core/src/g2p.rs`), with a `phono-build --g2p-prune <threshold>` option (0 = off): ([#77](https://github.com/jordanpg/phonocompressor/issues/77))
+- [-] Task 4.1: Implement relative-entropy (Stolcke 1998) pruning as a pass after training (`crates/core/src/g2p.rs`), with a `phono-build --g2p-prune <threshold>` option (0 = off): ([#77](https://github.com/jordanpg/phonocompressor/issues/77))
   - Prune only n-grams that no kept higher-order n-gram extends.
   - Recompute γ for every context that lost followers, and drop contexts left with nothing.
   - Tests: threshold 0 is a no-op; on a toy model every pruned context's distribution still sums to 1 (within f32 error); kept n-grams keep their probabilities; the output is deterministic.
-- [ ] Task 4.2: Sweep a few thresholds on top of the Phase 3 default: ([#78](https://github.com/jordanpg/phonocompressor/issues/78))
+
+  **Dropped (2026-11-29, user's decision).** The research sweep in task 4.2 found no threshold that passes the gate and shrinks the gzipped file, so the option would never be used. `[-]` marks a dropped task.
+- [~] Task 4.2: Sweep a few thresholds on top of the Phase 3 default: ([#78](https://github.com/jordanpg/phonocompressor/issues/78))
   - Record the n-gram counts, size, gzip size and held-out accuracy for each.
   - For the largest threshold that passes the accuracy part of the gate, run `phono eval` and list the changed top answers.
   - Make it the default only if it passes the lossy gate; otherwise leave pruning off. Either way, write the table up in PLAN.md.
 
+  **Done as a scratch sweep; pruning stays off.**
+  - **Method:** Stolcke relative-entropy pruning of the f32 model, written outside the repo; the program is kept in `target/shrink-data/phase4/prune-sweep.rs`. An n-gram is pruned only if no kept higher-order n-gram extends it. Backoff weights are recomputed bottom-up from the kept n-grams. Then each model is quantized to 10 bits and written as a real `phono.bin`.
+  - **Sanity check:** on the unpruned model, the recomputed weights match the stored ones to within 8.9e-5 nats.
+  - **Gate:** ≥ 65.79% word accuracy and ≤ 9.52% phone error rate, against Phase 2's 65.99 / 9.42. All files are 10-bit.
+
+  | Pruned | θ | N-grams | Held-out | Raw | gzip -9 -n |
+  |---|---|---|---|---|---|
+  | none (default) | — | 695,204 | 65.99 / 9.42 | 5,809,689 B | 3,028,319 B |
+  | all orders | 1e-9 | 672,267 | 65.79 / 9.44 (at the limit) | 5,715,873 B | 3,063,473 B (larger) |
+  | all orders | 1e-8 | 575,717 | 65.63 / 9.44 ❌ | 5,316,021 B | 2,815,587 B |
+  | all orders | 1e-7 | 341,317 | 63.67 / 9.81 ❌ | 4,313,969 B | 2,219,040 B |
+  | all orders | 3e-7 | 226,620 | 60.82 / 10.47 ❌ | 3,805,801 B | |
+  | all orders | 1e-6 | 133,738 | 56.70 / 11.68 ❌ | 3,390,773 B | |
+  | all orders | 1e-5 | 37,272 | 43.54 / 15.95 ❌ | 2,962,801 B | |
+  | top order only | 1e-9 | 675,030 | 65.83 / 9.43 | 5,728,614 B | 3,066,558 B (larger) |
+  | top order only | 1e-8 | 597,912 | 65.67 / 9.43 ❌ | 5,417,395 B | 2,871,435 B |
+  | top order only | 1e-7 | 461,339 | 64.31 / 9.76 ❌ | 4,858,464 B | 2,500,771 B |
+
+  - **Results:** the only thresholds within the gate make the download larger, because recomputed backoff weights repeat less, so gzip packs them worse. Every threshold that saves bytes costs 0.3 points or more of word accuracy for a 5–7% gzip saving.
+  - **Why:** this is the known poor fit between entropy pruning and Kneser-Ney smoothing (Chelba et al. 2010). KN's lower orders are continuation distributions, which back off badly once higher n-grams are removed.
+  - **No `phono eval`:** no candidate passed the accuracy part of the gate, so there was nothing to run it on.
+
 ### Verification
 
-- [ ] The final default passes the lossy gate against the Phase 2 baseline. The combined quantization and pruning effect is what's checked, not each stage alone.
-- [ ] Repro, CLI e2e, WASM check and parity pass, and load times are recorded.
+- [x] The final default passes the lossy gate against the Phase 2 baseline. The combined quantization and pruning effect is what's checked, not each stage alone. With no pruning, the default is Phase 3's 10-bit model: 66.0% / 9.4% held-out, 4 of 298 eval answers changed.
+- [x] Repro, CLI e2e, WASM check and parity pass (task 3.2, unchanged since), and load times are recorded. On an idle machine (load average 0.5, 2026-11-29), back to back: native 0.20 s for both f32 and 10-bit; WASM medians 350–418 ms (f32) and 366–408 ms (10-bit). No measurable difference. Absolute times vary with the machine (0.13 s / 204 ms at the baseline), so only back-to-back runs are compared.
 
 ## Phase 5: Docs and release
 

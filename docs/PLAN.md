@@ -1854,7 +1854,15 @@ Known limitations / next steps (in priority order after exp2; status as of exp9)
 
    8 bits saves 0.38 MB more but moves 22 answers. They're lower only by the
    unquantized model's prediction, so only a live check could show whether
-   they sound worse. Entropy pruning comes next, gated on the combined result.
+   they sound worse.
+
+   Entropy (Stolcke) pruning was tried and not adopted (2026-11-29). No
+   threshold within the gate made the gzipped file smaller. At 1e-9,
+   recomputed backoff weights repeat less and gzip grew from 3.03 to 3.06 MB.
+   Thresholds that do save bytes cost 0.3+ points of held-out word accuracy
+   for 5–7% of gzip (1e-8: 65.63%, 2.82 MB; top order only: 65.67%,
+   2.87 MB). This is the known poor interaction of entropy pruning with
+   Kneser-Ney smoothing (Chelba et al. 2010). Full table in the track plan.
 
 ### Phase 2 — better re-ranking and native readings
 
