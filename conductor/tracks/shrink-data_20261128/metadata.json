@@ -4,7 +4,7 @@
   "type": "chore",
   "status": "in_progress",
   "created": "2026-11-28T00:00:00Z",
-  "updated": "2026-11-28T19:30:00Z",
+  "updated": "2026-11-28T20:00:00Z",
   "issue": 3,
   "task_issues": {
     "1.1": 72,
@@ -23,7 +23,7 @@
   },
   "tasks": {
     "total": 9,
-    "completed": 0
+    "completed": 1
   },
   "baseline": {
     "commit": "ff3c7df",
@@ -32,7 +32,7 @@
     "g2p_held_out": "66.0% word accuracy, 9.4% phone error rate"
   },
   "current_phase": 1,
-  "current_task": "1.1",
+  "current_task": "1.2",
   "commits": [
     "a192645: feat(builder): report phono.bin size by part (shrink-data_20261128)",
     "42a83ab: docs(conductor): record the measured phono.bin breakdown (shrink-data_20261128)"
