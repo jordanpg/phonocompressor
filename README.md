@@ -85,6 +85,8 @@ Without `--data`, the CLI loads `PHONO_DATA` if it is set and not empty, else th
 
 `eval` and `fit` show a progress bar with an ETA, and `compress` a spinner, when stderr is a terminal; `--no-progress` turns them off.
 
+`phono completions <shell>` prints a completion script for bash, zsh, fish, PowerShell or elvish; `phono completions --help` says where each shell loads it from.
+
 Evaluation commands (hidden from `phono --help`, since they need recorded clips or the community library; `phono <command> --help` still documents each):
 
 ```sh

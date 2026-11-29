@@ -116,14 +116,6 @@ fn bad_options_found_after_loading_are_errors() {
             "scripts it can use: latin, hangul",
         ],
     );
-    phono(&["--model", "eleven_v3", "phones", "x"]).fails(
-        1,
-        &[
-            "no calibrated profile for model `eleven_v3`",
-            "eleven_flash_v2_5",
-            "eleven_multilingual_v2",
-        ],
-    );
     phono(&["--g2p-nbest", "0", "phones", "x"]).fails(1, &["--g2p-nbest must be at least 1"]);
     phono(&["--g2p-temperature", "0", "phones", "x"])
         .fails(1, &["--g2p-temperature must be above 0"]);

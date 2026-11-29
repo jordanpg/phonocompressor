@@ -5,7 +5,8 @@ mod fit;
 mod progress;
 mod risks;
 
-use clap::{Parser, Subcommand};
+use clap::builder::PossibleValuesParser;
+use clap::{CommandFactory, Parser, Subcommand};
 use phono_core::Engine;
 use phono_core::chunks::{Script, Scripts};
 use phono_core::data::FORMAT_VERSION;
@@ -72,12 +73,15 @@ static DATA_HELP: LazyLock<String> = LazyLock::new(|| {
     )
 });
 
-static MODEL_HELP: LazyLock<String> = LazyLock::new(|| {
-    format!(
-        "ElevenLabs model to predict readings for.\n\nCalibrated models: {}.",
-        phono_core::model::known_model_ids().join(", ")
-    )
-});
+const COMPLETIONS_HELP: &str = "\
+Print a shell completion script.
+
+Save it where your shell loads completions, for example:
+  bash        phono completions bash > ~/.local/share/bash-completion/completions/phono
+  zsh         phono completions zsh > ~/.zfunc/_phono
+              (with ~/.zfunc in fpath before compinit runs)
+  fish        phono completions fish > ~/.config/fish/completions/phono.fish
+  PowerShell  phono completions powershell >> $PROFILE";
 
 // One description per line: CJK and combining characters make columns line up badly.
 const EXAMPLES: &str = "\
@@ -130,7 +134,7 @@ struct Cli {
         help_heading = "Global options",
         value_name = "ID",
         default_value = phono_core::model::DEFAULT.model_ids[0],
-        long_help = MODEL_HELP.as_str()
+        value_parser = PossibleValuesParser::new(phono_core::model::known_model_ids())
     )]
     model: String,
     /// Also search scripts the model's profile leaves off by default.
@@ -264,6 +268,12 @@ enum Command {
         /// search).
         #[arg(long, value_name = "TEXT", help_heading = "Search tuning")]
         want: Option<String>,
+    },
+    /// Print a shell completion script.
+    #[command(long_about = COMPLETIONS_HELP)]
+    Completions {
+        /// The shell to complete for.
+        shell: clap_complete::Shell,
     },
     /// Compare predicted fidelity with what the TTS actually produced in recorded clips.
     ///
@@ -496,6 +506,16 @@ fn main() -> ExitCode {
     }
 }
 
+/// The command tree for completion scripts. clap_complete lists hidden subcommands too, so this
+/// copies the CLI without them.
+fn completion_command() -> clap::Command {
+    let full = Cli::command();
+    clap::Command::new("phono")
+        .version(VERSION.as_str())
+        .args(full.get_arguments().cloned())
+        .subcommands(full.get_subcommands().filter(|c| !c.is_hide_set()).cloned())
+}
+
 /// The data file to load: `--data`, else `PHONO_DATA` unless it is empty, else the first of
 /// [`default_data_paths`] that exists.
 fn find_data(given: Option<&Path>) -> Result<PathBuf, String> {
@@ -518,6 +538,16 @@ fn find_data(given: Option<&Path>) -> Result<PathBuf, String> {
 }
 
 fn run(cli: Cli) -> Result<(), String> {
+    // Needs no data file.
+    if let Command::Completions { shell } = cli.command {
+        clap_complete::generate(
+            shell,
+            &mut completion_command(),
+            "phono",
+            &mut std::io::stdout(),
+        );
+        return Ok(());
+    }
     let progress = Progress {
         enabled: !cli.no_progress,
     };
@@ -545,6 +575,7 @@ fn run(cli: Cli) -> Result<(), String> {
     }
 
     match cli.command {
+        Command::Completions { .. } => unreachable!("handled before the data loads"),
         Command::Phones { phrase } => {
             for w in engine.target_words(&phrase) {
                 let kind = if w.lexical { "word" } else { "name" };

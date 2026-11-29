@@ -3,7 +3,14 @@
 use crate::common::{empty_cwd, out_dir, phono_env, phono_raw};
 use phono_core::data::FORMAT_VERSION;
 
-const COMMANDS: [&str; 5] = ["phones", "read", "spell", "score", "compress"];
+const COMMANDS: [&str; 6] = [
+    "phones",
+    "read",
+    "spell",
+    "score",
+    "compress",
+    "completions",
+];
 /// Commands for measuring the scorer, left out of the top-level command list.
 const RESEARCH: [&str; 3] = ["calibrate", "fit", "eval"];
 
@@ -69,6 +76,44 @@ fn conflicting_flags_are_rejected_before_loading() {
     ] {
         phono_raw(args).fails(2, &["error:"]);
     }
+}
+
+#[test]
+fn an_unknown_model_is_rejected_before_loading_with_the_calibrated_ones() {
+    phono_raw(&["--model", "eleven_v3", "phones", "x"]).fails(
+        2,
+        &[
+            "invalid value 'eleven_v3' for '--model <ID>'",
+            "eleven_flash_v2_5",
+            "eleven_multilingual_v2",
+        ],
+    );
+}
+
+#[test]
+fn completions_cover_the_listed_commands_but_not_the_research_ones() {
+    for shell in ["bash", "zsh", "fish", "powershell", "elvish"] {
+        let run = phono_raw(&["completions", shell]).ok();
+        // Whole words, flags without their dashes (fish writes `-l data`): a description may
+        // contain "fit" or "eval" inside another word.
+        let words: std::collections::HashSet<&str> = run
+            .stdout
+            .split(|c: char| !c.is_alphanumeric() && c != '_' && c != '-')
+            .map(|w| w.trim_start_matches('-'))
+            .collect();
+        for word in COMMANDS.iter().chain(&["data", "model", "no-progress"]) {
+            assert!(words.contains(word), "{shell}: no {word}");
+        }
+        for cmd in RESEARCH {
+            assert!(!words.contains(cmd), "{shell}: lists {cmd}");
+        }
+    }
+    // The shells that complete values offer the calibrated models.
+    for shell in ["bash", "zsh", "fish"] {
+        let run = phono_raw(&["completions", shell]).ok();
+        assert!(run.stdout.contains("eleven_multilingual_v2"), "{shell}");
+    }
+    phono_raw(&["completions", "tcsh"]).fails(2, &["invalid value 'tcsh'"]);
 }
 
 #[test]
