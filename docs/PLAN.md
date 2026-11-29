@@ -1834,7 +1834,14 @@ Known limitations / next steps (in priority order after exp2; status as of exp9)
 4. Speed is fine natively (about 2.4 s per phrase); WASM (Phase 3) may need
    a smaller beam or pruning. The data file is 12.5 MB since v3: the G2P
    tables are unpruned u64 keys + f32. Delta-coded keys, u16 log-probs, or
-   entropy pruning would shrink it.
+   entropy pruning would shrink it. **In progress (#3, track
+   `shrink-data_20261128`):** data format 3 (2026-11-28) stores the tables
+   as a context trie, KenLM-style: each context once, as a follower count
+   against the level below, then column by column. `phono.bin` goes from
+   12.64 to 7.96 MB (gzip 6.97 to 4.50 MB). It is lossless: the loaded tables,
+   held-out accuracy (66.0% / 9.4%) and `phono eval` output are identical.
+   Quantized log-probs (2.78 MB of f32) and entropy pruning come next, each
+   gated on held-out accuracy and `phono eval`.
 
 ### Phase 2 — better re-ranking and native readings
 

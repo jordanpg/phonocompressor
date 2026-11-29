@@ -59,11 +59,16 @@ The web tool (#1) downloads `phono.bin` on first visit: about 7 MB gzipped, agai
 ## Technical Notes
 
 - **On-disk vs in-memory.** Add a serialized form of the G2P tables, either a `G2pTables` struct or `serialize_with`/`deserialize_with` on `G2pModel`. It converts to and from the existing sorted `(u64, f32)` vectors, so `G2pModel`'s public shape, training and lookups stay as they are.
-- **Trie layout.** Level k holds the contexts of k units, sorted, so they align with level k−1's n-grams.
-  - For each context: its backoff code and a follower count.
-  - Then per follower: the unit id (an 11-bit value fits a 2-byte varint) and its log-prob code.
-  - A context is encoded as its index into the level below (delta- or varint-coded), or as a delta-coded packed key. Pick whichever is smaller after gzip.
-  - Contexts with followers but no backoff entry (if any) and backoff-only contexts must round-trip. A property test checks that `from(to(model)) == model`.
+- **Trie layout** (as built in task 2.1). Level k holds the contexts of k units, in key order, stored column by column:
+  - `counts`: one follower count per n-gram of the level below (per unit for k = 1), or 0 if it isn't a context. A k-unit context is nearly always a k-unit n-gram one level down, so most contexts need no key.
+  - `orphans`: (packed key, count) for the contexts that aren't. In the shipped model these are the 13 all-boundary histories.
+  - `backoff`: ln γ per context.
+  - `followers`: unit ids, each stored as the difference from the previous follower in its context.
+  - `logp`: one per follower.
+
+  Measured on the real model, this was the smallest of the candidates after gzip: 3.30 MB, against 3.73 MB for delta-coded context keys column by column, 4.15 MB for the same interleaved, and 4.21 MB for front-coded context units.
+  - **Deviation from the first draft:** a context with followers but no backoff weight, or with a weight but no followers, can't be stored. Training never makes one (checked on every level of the shipped model). The encoder returns an error instead of round-tripping it, and a test covers that.
+  - Decoding checks every count, length, order and id, so a corrupt file is an error, never a panic.
 - **Quantization.** Use deterministic bins per table level and per kind (probability vs backoff), for example equal-population quantiles over the sorted values. No random seeds, so repro holds. Dequantize to f32 at load.
 - **Pruning.** Use Stolcke 1998. Prune an n-gram only if no kept higher-order n-gram extends it, recompute γ for every context that lost followers, and drop contexts left with nothing. Record thresholds against size and accuracy in a table.
 - **Measuring.** Report raw and `gzip -9 -n` bytes for every stage. Run held-out accuracy from the builder output, and `phono eval --export` diffs before and after, for all 298 entries and `--subset tools/library-keys.tsv`.

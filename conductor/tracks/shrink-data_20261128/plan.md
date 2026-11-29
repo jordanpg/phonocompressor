@@ -63,7 +63,7 @@ Store each context once, with its followers as unit ids. The values stay f32, an
 
 ### Tasks
 
-- [ ] Task 2.1: Add a serialized form of the G2P n-gram and backoff tables (`crates/core/src/g2p.rs`), converted to and from the sorted `(u64, f32)` vectors: ([#74](https://github.com/jordanpg/phonocompressor/issues/74))
+- [~] Task 2.1: Add a serialized form of the G2P n-gram and backoff tables (`crates/core/src/g2p.rs`), converted to and from the sorted `(u64, f32)` vectors: ([#74](https://github.com/jordanpg/phonocompressor/issues/74))
   - Level k holds its contexts once, each with its backoff value and follower count, then the followers as (unit id, log-prob).
   - Contexts are coded as a delta or an index into the level below, whichever is smaller after gzip.
   - Bump `data::FORMAT_VERSION` to 3.
@@ -72,12 +72,34 @@ Store each context once, with its followers as unit ids. The values stay f32, an
     - the same model always gives the same bytes
     - a v2 header is rejected with the "rebuild it" error
 
+  **Done** (`9d8c0a8`). As built:
+  - Contexts are implied by the level below: one follower count per lower n-gram, plus a short list of orphan contexts. This is layout C in `spec.md`'s technical notes.
+  - Contexts with no followers or no backoff weight are an encoding error, not round-tripped, since training never makes them (spec deviation).
+  - `from_bytes` checks the version before decoding.
+  - `phono-build`'s size report now splits the G2P tables by column.
+
+  **Phase 2 results (format 3)**, against the baseline:
+
+  | Measure | Baseline (format 2) | Format 3 |
+  |---|---|---|
+  | `phono.bin` raw | 12,642,247 B | 7,960,418 B (−37.0%) |
+  | `gzip -9 -n` | 6,972,927 B | 4,503,729 B (−35.4%) |
+  | G2P tables raw | 9,875,978 B | 5,194,150 B (contexts 0.36, backoff 1.30, followers 0.75, logp 2.78 MB) |
+  | G2P held-out | 66.0% / 9.4% | 66.0% / 9.4% |
+  | `eval --export` and full report | `60cc74dd…` / `3c899839…` | identical |
+  | Native load | 0.13 s | 0.12–0.14 s (median 0.13) |
+  | WASM `new Engine` (Node) | median 204 ms | median 189 ms |
+
+  - The loaded model equals the baseline's: every unit, count, key and float bit. Checked by dumping both files with a scratch program, built against the pre-change core for the v2 file.
+  - Release SHA-256 of the v3 `phono.bin`: `988e712d…7b31`. `release-data 3.0.0` passes as a local dry run, and `2.1.0` is refused (major ≠ format).
+  - What's left is mostly `logp` (2.78 MB of f32, which gzip barely shrinks) and the lexicon (2.19 MB, [#81](https://github.com/jordanpg/phonocompressor/issues/81)). Phase 3 goes after `logp`.
+
 ### Verification
 
-- [ ] The loaded tables equal the baseline's exactly. A one-off check in the task compares `G2pModel` from a v2 and a v3 build of the same commit.
-- [ ] Held-out accuracy is still 66.0% / 9.4%, and `phono eval --export` is byte-identical to the baseline (298 entries and the 34).
-- [ ] `mise run //crates/builder:repro` passes, and `//crates/cli:e2e`, `//crates/wasm:check` and `//crates/wasm:parity` pass.
-- [ ] Size (raw and gzip), the breakdown and load times are recorded here and in PLAN.md.
+- [x] The loaded tables equal the baseline's exactly. A one-off check in the task compares `G2pModel` from a v2 and a v3 build of the same commit.
+- [x] Held-out accuracy is still 66.0% / 9.4%, and `phono eval --export` is byte-identical to the baseline (298 entries and the 34).
+- [x] `mise run //crates/builder:repro` passes, and `//crates/cli:e2e`, `//crates/wasm:check` and `//crates/wasm:parity` pass.
+- [x] Size (raw and gzip), the breakdown and load times are recorded here and in PLAN.md.
 
 ## Phase 3: Quantized log-probs
 
