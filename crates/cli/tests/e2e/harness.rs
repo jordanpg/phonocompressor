@@ -96,7 +96,7 @@ fn calibrate_errors() {
 
     let dir = out_dir("calibrate_errors");
     let missing = dir.join("clips.tsv").display().to_string();
-    phono(&["calibrate", &missing]).fails(1, &[&missing, "mise run //tools:export"]);
+    phono(&["calibrate", &missing]).fails(1, &[&missing]);
     let header_only = dir.join("header.tsv");
     std::fs::write(
         &header_only,

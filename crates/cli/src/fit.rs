@@ -17,6 +17,7 @@
 //! ([`crate::risks`], least squares of over-prediction), then fits the weights with those risks
 //! held, so the held-out numbers test the whole procedure.
 
+use crate::progress::Progress;
 use crate::risks;
 use crate::{Clip, RANK_MARGIN, clip_truth, load_clips};
 use phono_core::chunks::Script;
@@ -295,7 +296,7 @@ pub struct FitOpts {
 /// Starting point and regularization centre of a fit.
 #[derive(Clone, Copy, Debug, PartialEq, Eq, clap::ValueEnum)]
 pub enum Prior {
-    /// v1–v5's hand-set weights (`Weights::HAND`, `Predict::HAND`), as v6 was fitted.
+    /// The original hand-set weights (`Weights::HAND`, `Predict::HAND`).
     Hand,
     /// The model profile's current weights, e.g. Flash v2.5's for a new model's first fit.
     Profile,
@@ -304,7 +305,7 @@ pub enum Prior {
 /// What a cross-validation fold keeps together.
 #[derive(Clone, Copy, Debug, PartialEq, Eq, clap::ValueEnum)]
 pub enum Grouping {
-    /// Each phrase on its own (v6's fit).
+    /// Each phrase on its own.
     Phrase,
     /// Phrases connected by a shared non-Latin chunk of two or more glyphs ([`chunk_keys`]).
     Chunk,
@@ -382,6 +383,7 @@ pub fn run(
     path: &PathBuf,
     heard: &Heard,
     opts: &FitOpts,
+    progress: Progress,
 ) -> Result<(), String> {
     let clips: Vec<Clip> = load_clips(path, engine.profile)?;
     let truth_scorer = Scorer::with_weights(&engine.dist, Weights::HAND);
@@ -586,7 +588,10 @@ pub fn run(
         loss(&hand_pred, &all)
     );
     let total_w: f32 = pairs.iter().map(|p| p.dt.abs()).sum();
+    // One step per fit: each fold of each repeat for every λ, then the two final fits.
+    let bar = progress.bar(opts.lambdas.len() * opts.repeats * opts.folds + 2, "fits");
     for &lambda in &opts.lambdas {
+        bar.set_message(format!("(λ {lambda})"));
         let (mut right, mut total, mut test_loss, mut evals) = (0, 0, 0.0, 0);
         let mut per_repeat = Vec::new();
         for fold_of in &fold_maps {
@@ -596,6 +601,7 @@ pub fn run(
                 let test: Vec<&Pair> = pairs.iter().filter(|p| fold_of[p.phrase] == k).collect();
                 let s = start(engine, &|i| fold_of[answers[i].phrase] != k);
                 let (fitted, e) = fit(engine, &answers, &train, &s, lambda, &free);
+                bar.inc(1);
                 evals += e;
                 let pred = predictions(engine, &answers, &fitted);
                 let (r, n) = ranking(&pred, &test);
@@ -614,16 +620,19 @@ pub fn run(
             .map(|v| format!("{v:.1}"))
             .collect::<Vec<_>>()
             .join(" ");
-        println!(
-            "  λ {lambda:<6} held-out ranking {:.1}% [{spread}], loss {test_loss:.4}  ({evals} evaluations)",
-            100.0 * right as f32 / total.max(1) as f32
-        );
+        bar.suspend(|| {
+            println!(
+                "  λ {lambda:<6} held-out ranking {:.1}% [{spread}], loss {test_loss:.4}  ({evals} evaluations)",
+                100.0 * right as f32 / total.max(1) as f32
+            )
+        });
         let held_out = right as f32 / total.max(1) as f32;
         if (held_out, -test_loss) > (best_lambda.1, -best_lambda.2) {
             best_lambda = (lambda, held_out, test_loss);
         }
     }
     let lambda = best_lambda.0;
+    bar.set_message(format!("(final fits, λ {lambda})"));
 
     let last_exp = answers
         .iter()
@@ -642,19 +651,23 @@ pub fn run(
         .collect();
     let s = start(engine, &|i| !is_new(i));
     let (fitted, _) = fit(engine, &answers, &train, &s, lambda, &free);
+    bar.inc(1);
     let pred = predictions(engine, &answers, &fitted);
     let (hr, hn) = ranking(&hand_pred, &test);
     let (fr, fn_) = ranking(&pred, &test);
-    println!(
-        "\nnew in {last_exp} (fit on the rest, λ {lambda}): {label} {hr}/{hn} ({:.1}%) loss {:.4}; fitted {fr}/{fn_} ({:.1}%) loss {:.4}",
-        100.0 * hr as f32 / hn.max(1) as f32,
-        loss(&hand_pred, &test),
-        100.0 * fr as f32 / fn_.max(1) as f32,
-        loss(&pred, &test)
-    );
+    bar.suspend(|| {
+        println!(
+            "\nnew in {last_exp} (fit on the rest, λ {lambda}): {label} {hr}/{hn} ({:.1}%) loss {:.4}; fitted {fr}/{fn_} ({:.1}%) loss {:.4}",
+            100.0 * hr as f32 / hn.max(1) as f32,
+            loss(&hand_pred, &test),
+            100.0 * fr as f32 / fn_.max(1) as f32,
+            loss(&pred, &test)
+        )
+    });
 
     let s = start(engine, &|_| true);
     let (fitted, _) = fit(engine, &answers, &all, &s, lambda, &free);
+    bar.finish_and_clear();
     let pred = predictions(engine, &answers, &fitted);
     let (r, n) = ranking(&pred, &all);
     println!(
