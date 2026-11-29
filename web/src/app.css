@@ -1,0 +1,30 @@
+/* Page-wide styles, from the wasm test page (crates/wasm/www/index.html). */
+body {
+  font:
+    16px/1.5 system-ui,
+    sans-serif;
+  margin: 2rem auto;
+  max-width: 70rem;
+  padding: 0 1rem;
+}
+
+table {
+  border-collapse: collapse;
+  width: 100%;
+}
+
+th,
+td {
+  text-align: left;
+  padding: 0.3rem 0.6rem;
+  border-bottom: 1px solid #ccc;
+}
+
+.muted {
+  color: #555;
+}
+
+.error {
+  color: #b00020;
+  font-weight: 600;
+}
