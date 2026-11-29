@@ -1,7 +1,7 @@
 //! `phones`, `read`, `score` and `spell`, the global options, and the errors found after the
 //! data file loads.
 
-use crate::common::{compress, phono};
+use crate::common::{compress, data, empty_cwd, phono, phono_env, phono_raw};
 use phono_core::phone::parse_pron;
 
 #[test]
@@ -116,15 +116,48 @@ fn bad_options_found_after_loading_are_errors() {
             "scripts it can use: latin, hangul",
         ],
     );
-    phono(&["--model", "eleven_v3", "phones", "x"]).fails(
-        1,
-        &[
-            "no calibrated profile for model `eleven_v3`",
-            "eleven_flash_v2_5",
-            "eleven_multilingual_v2",
-        ],
-    );
     phono(&["--g2p-nbest", "0", "phones", "x"]).fails(1, &["--g2p-nbest must be at least 1"]);
     phono(&["--g2p-temperature", "0", "phones", "x"])
         .fails(1, &["--g2p-temperature must be above 0"]);
+}
+
+#[test]
+#[ignore = "needs phono.bin: mise run //crates/cli:e2e"]
+fn the_data_file_is_found_through_phono_data() {
+    phono_env(&["phones", "x"], &[("PHONO_DATA", data())])
+        .ok()
+        .has_line("x …");
+}
+
+/// Without `--data` or `PHONO_DATA`, the user data directory's `phono/phono.bin` (under
+/// XDG_DATA_HOME on Linux).
+#[cfg(target_os = "linux")]
+#[test]
+#[ignore = "needs phono.bin: mise run //crates/cli:e2e"]
+fn the_data_file_is_found_in_the_user_data_directory() {
+    let home = crate::common::out_dir("user_data_home");
+    std::fs::create_dir_all(home.join("phono")).unwrap();
+    std::os::unix::fs::symlink(
+        std::fs::canonicalize(data()).unwrap(),
+        home.join("phono/phono.bin"),
+    )
+    .unwrap();
+    phono_env(&["phones", "x"], &[("XDG_DATA_HOME", &home)])
+        .ok()
+        .has_line("x …");
+    // The default run's own data home stays empty.
+    assert!(!empty_cwd().join("data-home/phono/phono.bin").exists());
+    phono_raw(&["phones", "x"]).fails(1, &["no data file"]);
+}
+
+/// stderr is for errors and progress: timings only with `--verbose`, and no bars when it isn't a
+/// terminal.
+#[test]
+#[ignore = "needs phono.bin: mise run //crates/cli:e2e"]
+fn stderr_is_quiet_unless_verbose() {
+    let run = phono(&["compress", "bad dream", "-n", "1"]).ok();
+    assert_eq!(run.stderr, "", "stderr not empty");
+    let run = phono(&["-v", "compress", "bad dream", "-n", "1"]).ok();
+    assert!(run.stderr.starts_with("loaded "), "{}", run.stderr);
+    assert!(run.stderr.contains("searched in "), "{}", run.stderr);
 }

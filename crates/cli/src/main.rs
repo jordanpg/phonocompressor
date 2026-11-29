@@ -2,42 +2,168 @@
 
 mod by_word;
 mod fit;
+mod progress;
 mod risks;
 
-use clap::{Parser, Subcommand};
+use clap::builder::PossibleValuesParser;
+use clap::{CommandFactory, Parser, Subcommand};
 use phono_core::Engine;
 use phono_core::chunks::{Script, Scripts};
+use phono_core::data::FORMAT_VERSION;
 use phono_core::phone::{fmt_phones, fmt_word_phones};
 use phono_core::reading::Word;
 use phono_core::score::Op;
 use phono_core::search::{Candidate, SearchConfig, Searcher};
+use progress::Progress;
 use serde::Serialize;
-use std::path::PathBuf;
+use std::path::{Path, PathBuf};
+use std::process::ExitCode;
+use std::sync::LazyLock;
 use std::time::Instant;
 
+/// `--version`: the build, and the data format it reads (the major of the `phono-data`
+/// releases it can load).
+static VERSION: LazyLock<String> = LazyLock::new(|| {
+    format!(
+        "{} (data format {FORMAT_VERSION})",
+        env!("CARGO_PKG_VERSION")
+    )
+});
+
+/// Where the data file is published.
+const RELEASES: &str = concat!(env!("CARGO_PKG_REPOSITORY"), "/releases");
+
+/// The repo-relative path the data build writes, the last place `phono` looks.
+const BUILD_OUTPUT: &str = "data/generated/phono.bin";
+
+/// Where `phono` looks for the data file when neither `--data` nor `PHONO_DATA` names one, in
+/// order: the user data directory (`~/.local/share/phono/phono.bin` on Linux), then the data
+/// build's output under the working directory.
+fn default_data_paths() -> Vec<PathBuf> {
+    let mut paths = Vec::new();
+    if let Some(dir) = dirs::data_dir() {
+        paths.push(dir.join("phono").join("phono.bin"));
+    }
+    paths.push(PathBuf::from(BUILD_OUTPUT));
+    paths
+}
+
+/// How to get the data file, for errors and `--data --help`.
+fn data_hint() -> String {
+    let home = default_data_paths()
+        .first()
+        .map(|p| format!("save it as {}", p.display()))
+        .unwrap_or_else(|| "save it".into());
+    format!(
+        "Download phono.bin.gz from a phono-data/v{FORMAT_VERSION}.x.y release at {RELEASES}, \
+         unpack it (`gunzip phono.bin.gz`) and {home}, or pass --data <FILE> or set PHONO_DATA."
+    )
+}
+
+static DATA_HELP: LazyLock<String> = LazyLock::new(|| {
+    let paths: Vec<String> = default_data_paths()
+        .iter()
+        .map(|p| format!("  {}", p.display()))
+        .collect();
+    format!(
+        "The data file (phono.bin) to load.\n\nWithout --data, phono uses PHONO_DATA if it is set \
+         and not empty, else the first of these that exists:\n{}\n\n{}",
+        paths.join("\n"),
+        data_hint()
+    )
+});
+
+const COMPLETIONS_HELP: &str = "\
+Print a shell completion script.
+
+Save it where your shell loads completions, for example:
+  bash        phono completions bash > ~/.local/share/bash-completion/completions/phono
+  zsh         phono completions zsh > ~/.zfunc/_phono
+              (with ~/.zfunc in fpath before compinit runs)
+  fish        phono completions fish > ~/.config/fish/completions/phono.fish
+  PowerShell  phono completions powershell >> $PROFILE";
+
+// One description per line: CJK and combining characters make columns line up badly.
+const EXAMPLES: &str = "\
+Examples:
+  Short strings that sound like the phrase:
+    phono compress 'hundred thousand apartments'
+  At most 4 codepoints, as JSON:
+    phono compress 'bad dream' --max 4 --json
+  How close one string sounds to the phrase, with the alignment:
+    phono score '҈㌀s' 'hundred thousand apartments'
+  How the TTS should read a string:
+    phono read 'ꀠddꏒꀊm'
+  The phrase's target pronunciation:
+    phono phones 'bad dream'";
+
+static AFTER_LONG_HELP: LazyLock<String> = LazyLock::new(|| {
+    format!(
+        "{EXAMPLES}\n\nResearch commands, not listed above: `calibrate`, `fit` and `eval` measure \
+         the scorer against recorded TTS clips or a library of messages. See `phono <COMMAND> \
+         --help`."
+    )
+});
+
 #[derive(Parser)]
-#[command(about = "Phonetic compression: phrases → a few Unicode characters a TTS reads back")]
+#[command(
+    name = "phono",
+    version = VERSION.as_str(),
+    about = "Phonetic compression: find a few Unicode characters a TTS voice reads as your phrase",
+    long_about = "Phonetic compression: find a few Unicode characters a TTS voice reads as your \
+                  phrase.\n\nphono predicts how an ElevenLabs model reads a string (transliterated \
+                  to Latin letters, then read as English) and searches for short strings whose \
+                  reading sounds like the phrase.",
+    after_help = EXAMPLES,
+    after_long_help = AFTER_LONG_HELP.as_str(),
+)]
 struct Cli {
-    /// Data file from `mise run data`.
-    #[arg(long, global = true, default_value = "data/generated/phono.bin")]
-    data: PathBuf,
-    /// ElevenLabs model to predict readings for. Calibration and fitting use only its clips.
-    #[arg(long, global = true, default_value = phono_core::model::DEFAULT.model_ids[0])]
-    model: String,
-    /// Also search scripts the model's profile leaves off by default (on Flash v2.5:
-    /// Ethiopic, Canadian syllabics, conjoining Hangul jamo, Runic, which exp0–exp4 found
-    /// unreliable).
-    #[arg(long, global = true)]
-    all_scripts: bool,
-    /// Search only these scripts (comma-separated names such as `latin,hangul,yi`). Naming
-    /// one the model doesn't read by transliteration is an error that lists the usable ones.
+    /// The data file (phono.bin) to load [env: PHONO_DATA].
     #[arg(
         long,
         global = true,
+        help_heading = "Global options",
+        value_name = "FILE",
+        long_help = DATA_HELP.as_str()
+    )]
+    data: Option<PathBuf>,
+    /// ElevenLabs model to predict readings for.
+    #[arg(
+        long,
+        global = true,
+        help_heading = "Global options",
+        value_name = "ID",
+        default_value = phono_core::model::DEFAULT.model_ids[0],
+        value_parser = PossibleValuesParser::new(phono_core::model::known_model_ids())
+    )]
+    model: String,
+    /// Also search scripts the model's profile leaves off by default.
+    ///
+    /// On Flash v2.5 these are Ethiopic, Canadian syllabics, conjoining Hangul jamo and Runic,
+    /// which it reads unreliably.
+    #[arg(long, global = true, help_heading = "Global options")]
+    all_scripts: bool,
+    /// Search only these scripts (comma-separated, e.g. `latin,hangul,yi`).
+    ///
+    /// Naming one the model doesn't read by transliteration is an error that lists the usable
+    /// ones.
+    #[arg(
+        long,
+        global = true,
+        help_heading = "Global options",
+        value_name = "NAMES",
         value_delimiter = ',',
         conflicts_with = "all_scripts"
     )]
     scripts: Option<Vec<String>>,
+    /// Don't show progress bars.
+    ///
+    /// They only show when stderr is a terminal, so piped output never has them.
+    #[arg(long, global = true, help_heading = "Global options")]
+    no_progress: bool,
+    /// Also print how long loading and searching took, to stderr.
+    #[arg(short, long, global = true, help_heading = "Global options")]
+    verbose: bool,
     #[command(flatten)]
     g2p: G2pArgs,
     #[command(subcommand)]
@@ -47,15 +173,18 @@ struct Cli {
 /// How far the reader trusts the G2P on unknown words ([`phono_core::reading::G2pConfidence`]).
 /// Each defaults to the model profile's.
 #[derive(clap::Args)]
+#[command(next_help_heading = "G2P tuning (for words not in the dictionary)")]
 struct G2pArgs {
-    /// G2P readings averaged over per unknown word.
-    #[arg(long, global = true)]
+    /// Readings averaged over per unknown word [default: the model profile's].
+    #[arg(long, global = true, value_name = "N")]
     g2p_nbest: Option<usize>,
-    /// Flatten the alternatives' weights: `(p / p_best)^(1 / t)`.
-    #[arg(long, global = true)]
+    /// Flatten the readings' weights: `(p / p_best)^(1 / t)` [default: the model profile's].
+    #[arg(long, global = true, value_name = "T")]
     g2p_temperature: Option<f32>,
-    /// Treat readings that differ only in stress as one, with their probabilities summed.
-    #[arg(long, global = true)]
+    /// Treat readings that differ only in stress as one [default: the model profile's].
+    ///
+    /// Their probabilities are summed.
+    #[arg(long, global = true, value_name = "BOOL")]
     g2p_merge_stress: Option<bool>,
 }
 
@@ -84,40 +213,74 @@ impl G2pArgs {
 #[derive(Subcommand)]
 enum Command {
     /// Target pronunciation of an English phrase.
-    Phones { phrase: String },
-    /// How the TTS reads a Unicode string (transliterate, then English).
-    Read { text: String },
-    /// Spelling options for ARPAbet phones (empty string = silent letters), cheapest first.
+    ///
+    /// One line per word: dictionary words come from CMUdict, others (names) from the G2P.
+    Phones {
+        /// An English phrase.
+        phrase: String,
+    },
+    /// How the TTS reads a Unicode string (transliterated, then read as English).
+    Read {
+        /// Any Unicode text.
+        text: String,
+    },
+    /// Spelling options for ARPAbet phones, cheapest first.
+    ///
+    /// An empty PHONES gives the letters that are silent.
     Spell {
+        /// Space-separated ARPAbet phones, e.g. `'K S'`.
         phones: String,
+        /// Number of spellings to show.
         #[arg(short = 'n', long, default_value_t = 15)]
         top: usize,
     },
-    /// How close `text` sounds to `phrase`, with the alignment.
-    Score { text: String, phrase: String },
+    /// How close TEXT sounds to PHRASE, with the alignment.
+    Score {
+        /// The string the TTS would read.
+        text: String,
+        /// The English phrase it should sound like.
+        phrase: String,
+    },
     /// Find short Unicode strings that sound like the phrase.
     Compress {
+        /// The English phrase to compress.
         phrase: String,
+        /// Number of results.
         #[arg(short = 'n', long, default_value_t = 10)]
         top: usize,
         /// Codepoint budget (spaces count).
         #[arg(short, long, default_value_t = 6)]
         max: usize,
-        #[arg(long, default_value_t = SearchConfig::default().beam)]
-        beam: usize,
-        #[arg(long, default_value_t = SearchConfig::default().per_state)]
-        per_state: usize,
-        #[arg(long, default_value_t = SearchConfig::default().per_root)]
-        per_root: usize,
-        /// Debug: report where this known-good string ranks in generation.
-        #[arg(long)]
-        want: Option<String>,
-        /// Print the results as a JSON array of `{text, latin, phones, score, codepoints}`.
+        /// Print the results as a JSON array of `{text, latin, phones, score, closeEnough,
+        /// codepoints}`.
         #[arg(long, conflicts_with = "want")]
         json: bool,
+        /// Search entries kept per target position.
+        #[arg(long, default_value_t = SearchConfig::default().beam, help_heading = "Search tuning")]
+        beam: usize,
+        /// Entries kept per search state inside a chunk.
+        #[arg(long, default_value_t = SearchConfig::default().per_state, help_heading = "Search tuning")]
+        per_state: usize,
+        /// Entries kept per search state at chunk boundaries.
+        #[arg(long, default_value_t = SearchConfig::default().per_root, help_heading = "Search tuning")]
+        per_root: usize,
+        /// Report where this string ranks among the generated candidates (for debugging the
+        /// search).
+        #[arg(long, value_name = "TEXT", help_heading = "Search tuning")]
+        want: Option<String>,
     },
-    /// Compare predicted fidelity with what the TTS actually produced (phones recognized in
-    /// harness clips, from `mise run //tools:export`).
+    /// Print a shell completion script.
+    #[command(long_about = COMPLETIONS_HELP)]
+    Completions {
+        /// The shell to complete for.
+        shell: clap_complete::Shell,
+    },
+    /// Compare predicted fidelity with what the TTS actually produced in recorded clips.
+    ///
+    /// CLIPS is a TSV with a header and the columns exp, case, seed, model, text, target,
+    /// whisper_en and phones (the phones recognized in the clip, in IPA). Only clips from
+    /// --model are used.
+    #[command(hide = true)]
     Calibrate {
         #[arg(default_value = "data/generated/clips.tsv")]
         clips: PathBuf,
@@ -145,7 +308,7 @@ enum Command {
         /// Write per-clip predictions, outcomes and per-word features as TSV (for fitting).
         #[arg(long)]
         dump: Option<PathBuf>,
-        /// Predict with v1–v5's hand-set weights instead of the fitted defaults (ignores
+        /// Predict with the original hand-set weights instead of the fitted defaults (ignores
         /// --risk-scale and --spelling).
         #[arg(long)]
         hand: bool,
@@ -176,14 +339,18 @@ enum Command {
         #[command(flatten)]
         risks: RiskArgs,
     },
-    /// Fit the scorer's weights to harness clips by within-phrase ranking, with cross-validation.
+    /// Fit the scorer's weights to recorded clips by within-phrase ranking, with
+    /// cross-validation.
+    ///
+    /// CLIPS has the same columns as for `calibrate`. Only clips from --model are used.
+    #[command(hide = true)]
     Fit {
         #[arg(default_value = "data/generated/clips-all6.tsv")]
         clips: PathBuf,
         #[arg(long, default_value_t = 5)]
         folds: usize,
         /// What each cross-validation fold keeps together: phrases sharing a non-Latin chunk
-        /// (default), or each phrase alone (v6's fit).
+        /// (default), or each phrase alone.
         #[arg(long, value_enum, default_value_t = fit::Grouping::Chunk)]
         group: fit::Grouping,
         #[arg(long, default_value_t = 4)]
@@ -215,13 +382,16 @@ enum Command {
         #[command(flatten)]
         risks: RiskArgs,
     },
-    /// Score the community library's entries and compress their phrases (each entry's
-    /// `target`, else its `spoken` label). `mise run //tools:fetch-library` writes the library.
+    /// Score a library of messages and compress their phrases.
+    ///
+    /// MESSAGES is a JSON array of `{"<key>": {"unicode": .., "spoken": .., "target": ..}}`.
+    /// Each entry's phrase is its `target`, else its `spoken` label.
+    #[command(hide = true)]
     Eval {
         #[arg(default_value = "sample/library.json")]
         messages: PathBuf,
-        /// Also write our top answers in the same JSON shape, for a harness experiment
-        /// (`cases_from`). It contains the sample phrases, so keep it out of git.
+        /// Also write our top answers in the same JSON shape. It contains the library's
+        /// phrases, so treat it like the library.
         #[arg(long)]
         export: Option<PathBuf>,
         /// Also summarize by script (each entry counts once under every script in its
@@ -229,11 +399,11 @@ enum Command {
         #[arg(long)]
         by_script: bool,
         /// Score only the entries whose keys are listed in this file: one per line, or the
-        /// last tab-separated field (so `tools/library-keys.tsv` selects the hand-picked 34).
+        /// last tab-separated field of each line.
         #[arg(long)]
         subset: Option<PathBuf>,
         /// Also summarize the entries listed in this file (same format as `--subset`), if it
-        /// exists: by default the hand-picked 34 that exp1–exp10 used.
+        /// exists.
         #[arg(long, default_value = "tools/library-keys.tsv")]
         named_subset: PathBuf,
     },
@@ -268,8 +438,9 @@ impl RiskFitArgs {
 #[derive(clap::Args)]
 struct RiskArgs {
     /// Predict with these per-codepoint risks instead of the profile's (comma-separated
-    /// `script=value`, e.g. `katakana=0.01,ucas=0.02`). The search's tiler still orders by the
-    /// profile's.
+    /// `script=value`, e.g. `katakana=0.01,ucas=0.02`).
+    ///
+    /// The search's tiler still orders by the profile's.
     #[arg(long, value_delimiter = ',')]
     risks: Vec<String>,
 }
@@ -325,13 +496,69 @@ fn words_str(words: &[Word]) -> String {
         .join(" ")
 }
 
-fn main() -> Result<(), String> {
-    let cli = Cli::parse();
+fn main() -> ExitCode {
+    match run(Cli::parse()) {
+        Ok(()) => ExitCode::SUCCESS,
+        Err(e) => {
+            eprintln!("error: {e}");
+            ExitCode::FAILURE
+        }
+    }
+}
+
+/// The command tree for completion scripts. clap_complete lists hidden subcommands too, so this
+/// copies the CLI without them.
+fn completion_command() -> clap::Command {
+    let full = Cli::command();
+    clap::Command::new("phono")
+        .version(VERSION.as_str())
+        .args(full.get_arguments().cloned())
+        .subcommands(full.get_subcommands().filter(|c| !c.is_hide_set()).cloned())
+}
+
+/// The data file to load: `--data`, else `PHONO_DATA` unless it is empty, else the first of
+/// [`default_data_paths`] that exists.
+fn find_data(given: Option<&Path>) -> Result<PathBuf, String> {
+    if let Some(path) = given {
+        return Ok(path.to_owned());
+    }
+    if let Some(path) = std::env::var_os("PHONO_DATA").filter(|p| !p.is_empty()) {
+        return Ok(PathBuf::from(path));
+    }
+    let paths = default_data_paths();
+    if let Some(found) = paths.iter().find(|p| p.is_file()) {
+        return Ok(found.clone());
+    }
+    let looked: Vec<String> = paths.iter().map(|p| format!("  {}", p.display())).collect();
+    Err(format!(
+        "no data file (phono.bin) found. Looked for:\n{}\n{}",
+        looked.join("\n"),
+        data_hint()
+    ))
+}
+
+fn run(cli: Cli) -> Result<(), String> {
+    // Needs no data file.
+    if let Command::Completions { shell } = cli.command {
+        clap_complete::generate(
+            shell,
+            &mut completion_command(),
+            "phono",
+            &mut std::io::stdout(),
+        );
+        return Ok(());
+    }
+    let progress = Progress {
+        enabled: !cli.no_progress,
+    };
+    let verbose = cli.verbose;
     let t = Instant::now();
-    let bytes = std::fs::read(&cli.data)
-        .map_err(|e| format!("{}: {e} (run `mise run data`)", cli.data.display()))?;
+    let data = find_data(cli.data.as_deref())?;
+    let bytes =
+        std::fs::read(&data).map_err(|e| format!("{}: {e}\n{}", data.display(), data_hint()))?;
     let profile = phono_core::model::profile(&cli.model)?;
-    let mut engine = Engine::from_bytes(&bytes, profile)?;
+    let mut engine = Engine::from_bytes(&bytes, profile)
+        .map_err(|e| format!("{}: {e}\n{}", data.display(), data_hint()))?;
     let scripts = match &cli.scripts {
         Some(names) => Scripts::from_names(names)?,
         None if cli.all_scripts => Scripts::All,
@@ -339,13 +566,16 @@ fn main() -> Result<(), String> {
     };
     engine.configure(profile, scripts)?;
     cli.g2p.apply(&mut engine)?;
-    eprintln!(
-        "loaded {} in {:.2}s",
-        cli.data.display(),
-        t.elapsed().as_secs_f32()
-    );
+    if verbose {
+        eprintln!(
+            "loaded {} in {:.2}s",
+            data.display(),
+            t.elapsed().as_secs_f32()
+        );
+    }
 
     match cli.command {
+        Command::Completions { .. } => unreachable!("handled before the data loads"),
         Command::Phones { phrase } => {
             for w in engine.target_words(&phrase) {
                 let kind = if w.lexical { "word" } else { "name" };
@@ -413,8 +643,17 @@ fn main() -> Result<(), String> {
                 ..Default::default()
             };
             let t = Instant::now();
+            let spinner = progress.spinner("searching");
             let results = searcher.search(&phrase, &cfg);
-            eprintln!("searched in {:.2}s", t.elapsed().as_secs_f32());
+            // `--want` searches again, so the spinner stays up for it.
+            let want = want.map(|w| {
+                let rank = searcher.generation_rank(&phrase, &w, &cfg);
+                (w, rank)
+            });
+            spinner.finish_and_clear();
+            if verbose {
+                eprintln!("searched in {:.2}s", t.elapsed().as_secs_f32());
+            }
             if json {
                 let guesses: Vec<Guess> = results
                     .iter()
@@ -424,8 +663,7 @@ fn main() -> Result<(), String> {
                 println!("{out}");
                 return Ok(());
             }
-            if let Some(w) = want {
-                let (rank, total) = searcher.generation_rank(&phrase, &w, &cfg);
+            if let Some((w, (rank, total))) = want {
                 let a = engine.score(&w, &phrase);
                 match rank {
                     Some(r) => println!(
@@ -558,6 +796,7 @@ fn main() -> Result<(), String> {
                 &clips,
                 &phono_core::score::Heard::default(),
                 &opts,
+                progress,
             )?
         }
         Command::Eval {
@@ -573,6 +812,7 @@ fn main() -> Result<(), String> {
             by_script,
             subset.as_ref(),
             &named_subset,
+            progress,
         )?,
     }
     Ok(())
@@ -682,6 +922,7 @@ fn eval(
     by_script: bool,
     subset: Option<&PathBuf>,
     named_subset: &PathBuf,
+    progress: Progress,
 ) -> Result<(), String> {
     let mut messages = load_messages(path)?;
     if let Some(keys_path) = subset {
@@ -719,6 +960,7 @@ fn eval(
         "{:<w$} {:<28} {:>6} {:<10} {:>6} {:<10}",
         "id", "phrase", "theirs", "", "ours", ""
     );
+    let bar = progress.bar(messages.len(), "entries");
     for (id, unicode, phrase) in &messages {
         let target = engine.target_of(phrase);
         let their = engine.predict(unicode, &target, &engine.profile.predict);
@@ -730,16 +972,20 @@ fn eval(
         results.push((id, their, our));
         stats.add(unicode, [their, our, f32::from(u8::from(our >= their))]);
         scored.push((their, id, unicode));
-        println!(
-            "{id:<w$} {:<28} {their:>6.3} {unicode:<10} {our:>6.3} {our_text:<10}",
-            truncate(phrase, 28)
-        );
+        bar.suspend(|| {
+            println!(
+                "{id:<w$} {:<28} {their:>6.3} {unicode:<10} {our:>6.3} {our_text:<10}",
+                truncate(phrase, 28)
+            )
+        });
+        bar.inc(1);
         exported.push(format!(
             "  {{\"{id}\": {{\"unicode\": {}, \"spoken\": {}, \"notes\": \"phono top-1, predicted {our:.3} (community {their:.3})\"}}}}",
             json_quote(&our_text),
             json_quote(phrase)
         ));
     }
+    bar.finish_and_clear();
     if let Some(out) = export {
         std::fs::write(out, format!("[\n{}\n]\n", exported.join(",\n")))
             .map_err(|e| format!("{}: {e}", out.display()))?;
@@ -849,8 +1095,7 @@ fn load_clips(
     path: &PathBuf,
     profile: &phono_core::model::ModelProfile,
 ) -> Result<Vec<Clip>, String> {
-    let text = std::fs::read_to_string(path)
-        .map_err(|e| format!("{}: {e} (run `mise run //tools:export`)", path.display()))?;
+    let text = std::fs::read_to_string(path).map_err(|e| format!("{}: {e}", path.display()))?;
     let mut out = Vec::new();
     let mut other = 0;
     for line in text.lines().skip(1) {

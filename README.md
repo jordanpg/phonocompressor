@@ -79,9 +79,15 @@ mise run phono phones 'bad dream'                        # target pronunciation
 mise run phono spell 'K S'                               # spelling options for one G2P unit's phones
 ```
 
-Global flags: `--model <id>` (default `eleven_flash_v2_5`), `--all-scripts` (also search scripts the profile leaves off by default), `--scripts <names>` (search only these, e.g. `latin,hangul,yi`), `--data <path>`.
+Global flags: `--model <id>` (default `eleven_flash_v2_5`), `--all-scripts` (also search scripts the profile leaves off by default), `--scripts <names>` (search only these, e.g. `latin,hangul,yi`), `--data <path>`, `--no-progress` and `-v`/`--verbose` (print load and search times to stderr). `phono --version` prints the data format the build reads.
 
-Evaluation commands:
+Without `--data`, the CLI loads `PHONO_DATA` if it is set and not empty, else the first that exists of the user data directory's `phono/phono.bin` (`~/.local/share/phono/phono.bin` on Linux) and `data/generated/phono.bin` under the working directory. Outside the repo, download `phono.bin.gz` from a `phono-data` release ([docs/RELEASES.md](docs/RELEASES.md)) and unpack it there.
+
+`eval` and `fit` show a progress bar with an ETA, and `compress` a spinner, when stderr is a terminal; `--no-progress` turns them off.
+
+`phono completions <shell>` prints a completion script for bash, zsh, fish, PowerShell or elvish; `phono completions --help` says where each shell loads it from.
+
+Evaluation commands (hidden from `phono --help`, since they need recorded clips or the community library; `phono <command> --help` still documents each):
 
 ```sh
 mise run phono eval                 # score the community library and compress its phrases

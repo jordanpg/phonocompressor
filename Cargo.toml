@@ -8,13 +8,17 @@ members = ["crates/core", "crates/builder", "crates/cli", "crates/wasm"]
 version = "0.1.0"
 edition = "2024"
 license = "Apache-2.0"
+repository = "https://github.com/jordanpg/phonocompressor"
 
 [workspace.dependencies]
 phono-core = { path = "crates/core" }
 serde = { version = "1", features = ["derive"] }
 postcard = { version = "1", features = ["alloc"] }
 clap = { version = "4", features = ["derive"] }
+clap_complete = "4"
 serde_json = "1"
+indicatif = "0.18"
+dirs = "7"
 # Exact pin: must equal the wasm-bindgen CLI version in crates/wasm/mise.toml.
 wasm-bindgen = "=0.2.130"
 

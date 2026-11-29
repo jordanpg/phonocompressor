@@ -47,8 +47,9 @@ pub fn out_dir(test: &str) -> PathBuf {
 }
 
 /// The working directory every run uses: empty, so the CLI's relative defaults
-/// (`data/generated/phono.bin`, `tools/library-keys.tsv`) never find the repo's files.
-fn empty_cwd() -> &'static Path {
+/// (`data/generated/phono.bin`, `tools/library-keys.tsv`) never find the repo's files. It is
+/// also the runs' home and user data directory, so the CLI never finds the user's own data file.
+pub fn empty_cwd() -> &'static Path {
     static CWD: OnceLock<PathBuf> = OnceLock::new();
     CWD.get_or_init(|| out_dir("cwd"))
 }
@@ -123,14 +124,24 @@ impl Run {
     }
 }
 
-/// Runs `phono` with exactly these arguments.
+/// Runs `phono` with exactly these arguments, in [`empty_cwd`], with `PHONO_DATA` unset.
 pub fn phono_raw<S: AsRef<str>>(args: &[S]) -> Run {
+    phono_env(args, &[])
+}
+
+/// Runs `phono` with these arguments and environment variables, otherwise as [`phono_raw`].
+pub fn phono_env<S: AsRef<str>>(args: &[S], env: &[(&str, &Path)]) -> Run {
     let args: Vec<String> = args.iter().map(|a| a.as_ref().to_owned()).collect();
-    let out = Command::new(env!("CARGO_BIN_EXE_phono"))
-        .args(&args)
+    let mut cmd = Command::new(env!("CARGO_BIN_EXE_phono"));
+    cmd.args(&args)
         .current_dir(empty_cwd())
-        .output()
-        .expect("phono runs");
+        .env_remove("PHONO_DATA")
+        .env("HOME", empty_cwd())
+        .env("XDG_DATA_HOME", empty_cwd().join("data-home"));
+    for (k, v) in env {
+        cmd.env(k, v);
+    }
+    let out = cmd.output().expect("phono runs");
     Run {
         args,
         code: out.status.code(),
