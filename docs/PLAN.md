@@ -1840,8 +1840,21 @@ Known limitations / next steps (in priority order after exp2; status as of exp9)
    against the level below, then column by column. `phono.bin` goes from
    12.64 to 7.96 MB (gzip 6.97 to 4.50 MB). It is lossless: the loaded tables,
    held-out accuracy (66.0% / 9.4%) and `phono eval` output are identical.
-   Quantized log-probs (2.78 MB of f32) and entropy pruning come next, each
-   gated on held-out accuracy and `phono eval`.
+   Next, the log-probs and backoff weights are quantized with a codebook
+   per table: 1-D Lloyd from equal-population bins, deterministic; the
+   default is `phono-build --g2p-quant-bits 10`. Plain equal-population bins
+   lost 0.4 points of held-out accuracy at 8 bits.
+
+   | bits | raw | gzip | held-out | eval answers changed / 298 |
+   |---|---|---|---|---|
+   | f32 | 7.96 MB | 4.50 MB | 66.0 / 9.4 | — |
+   | **10** | 5.81 MB | **3.03 MB** | 66.0 / 9.4 | 4 (3 tied, 1 at −0.04) |
+   | 8 | 4.90 MB | 2.65 MB | 66.2 / 9.4 | 22, all slightly lower by the f32 model (mean −0.021) |
+   | 7 | 4.90 MB | 2.55 MB | 65.7 / 9.5 | — (fails the 0.2-point gate) |
+
+   8 bits saves 0.38 MB more but moves 22 answers. They're lower only by the
+   unquantized model's prediction, so only a live check could show whether
+   they sound worse. Entropy pruning comes next, gated on the combined result.
 
 ### Phase 2 — better re-ranking and native readings
 

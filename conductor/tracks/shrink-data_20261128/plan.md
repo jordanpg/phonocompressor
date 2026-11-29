@@ -128,10 +128,35 @@ Shrink the 4-byte values. Lossy, so this stage is gated.
   - For the smallest setting that passes the accuracy part of the gate, run `phono eval` (298 and 34) and list every changed top answer with its old and new scores.
   - If it passes the lossy gate, make it the default. Write the results table up in PLAN.md.
 
+  **Done** (`cbf0282`). The default is **10 bits** (user's choice, 2026-11-29).
+
+  | Bits | Raw | gzip -9 -n | Held-out | `phono eval` answers changed (of 298) |
+  |---|---|---|---|---|
+  | f32 | 7,960,427 B | 4,503,730 B | 66.0 / 9.4 | — |
+  | 16 | 7,288,896 B | 4,302,421 B | 66.0 / 9.4 | |
+  | 12 | 5,965,063 B | 3,272,086 B | 66.0 / 9.4 | |
+  | **10** | **5,809,689 B** | **3,028,319 B** | 66.0 / 9.4 | **4** |
+  | 8 | 4,903,225 B | 2,651,781 B | 66.2 / 9.4 | 22 |
+  | 7 | 4,900,461 B | 2,552,252 B | 65.7 / 9.5 (fails) | |
+
+  - **10 bits:** 4 answers changed, 1 of them in the 34 (key 81). Re-scored by the unquantized model, 3 are within 0.003 (key 81 ties at 0.816) and 1 is at −0.040 (`uf4fa645a`).
+  - **8 bits:** 22 answers changed, none in the 34. Every one is lower by the unquantized model (mean −0.021, worst −0.067). By the 8-bit model it's the reverse: 20 of 22 are higher. Many changes drop the space between words. Left for a possible live check.
+  - **Mean predicted fidelity (ours):**
+
+    | Run | All 298 | The 34 |
+    |---|---|---|
+    | Before | 0.9546 | 0.9613 |
+    | 10 bits | 0.9545 | 0.9613 |
+    | 8 bits | 0.9554 | 0.9613 |
+
+    The community's mean moves with the G2P too (0.8624 → 0.8615 at 10 bits). Unchanged answers' predicted scores drift by up to ±0.03 at 8 bits.
+  - **Load time:** no measurable change. The machine was busy (load average about 2); back to back, f32 and 10-bit loads overlapped (native 0.21–0.31 s for both). Re-time when idle in Phase 4.
+  - **Files:** `target/shrink-data/phase3/` has `sweep.tsv`, `q*.bin`, `eval-q8.txt`, `eval-q10.txt`, `changed.tsv`, `changed10.tsv` and `cross.tsv`.
+
 ### Verification
 
-- [ ] The default setting passes the lossy gate in `spec.md` against the Phase 2 baseline, or quantization stays off with the reason recorded.
-- [ ] Repro, CLI e2e, WASM check and parity pass with the new default.
+- [x] The default setting passes the lossy gate in `spec.md` against the Phase 2 baseline, or quantization stays off with the reason recorded.
+- [x] Repro, CLI e2e, WASM check and parity pass with the new default.
 
 ## Phase 4: Entropy pruning
 

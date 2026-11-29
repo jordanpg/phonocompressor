@@ -4,7 +4,7 @@
   "type": "chore",
   "status": "in_progress",
   "created": "2026-11-28T00:00:00Z",
-  "updated": "2026-11-29T01:00:00Z",
+  "updated": "2026-11-29T02:00:00Z",
   "issue": 3,
   "task_issues": {
     "1.1": 72,
@@ -50,7 +50,9 @@
     "8ff57d1: docs: record the format 3 trie results (shrink-data_20261128)",
     "12fde92: chore(conductor): mark task 2.1 and phase 2 complete (shrink-data_20261128)",
     "71f6838: feat(g2p): quantize stored log-probs and backoff weights (shrink-data_20261128)",
-    "e0830c9: docs(conductor): record task 3.1 and the Lloyd quantizer (shrink-data_20261128)"
+    "e0830c9: docs(conductor): record task 3.1 and the Lloyd quantizer (shrink-data_20261128)",
+    "8ffb079: chore(conductor): mark task 3.1 complete (shrink-data_20261128)",
+    "cbf0282: feat(builder): quantize G2P tables to 10 bits by default (shrink-data_20261128)"
   ],
   "followups": [
     81
@@ -62,5 +64,13 @@
     "eval_identical": true,
     "native_load_s": 0.13,
     "wasm_decode_ms_median": 189
+  },
+  "phase3": {
+    "default_quant_bits": 10,
+    "phono_bin_bytes": 5809689,
+    "gzip9n_bytes": 3028319,
+    "sha256": "ed87d4d8d29c4b1543e2a5ba696d6254670f773a553d209c381c0f5aeeb816c9",
+    "eval_answers_changed": 4,
+    "eval_mean_ours": 0.9545
   }
 }
