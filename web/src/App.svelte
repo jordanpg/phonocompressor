@@ -1,12 +1,19 @@
 <script lang="ts">
+  import Bench from "./lib/Bench.svelte";
   import CompressForm from "./lib/CompressForm.svelte";
   import Results from "./lib/Results.svelte";
   import type { CompressOptions, CompressResult } from "./lib/engine/client";
+  import { BenchState } from "./lib/bench.svelte";
   import { EngineState } from "./lib/engine-state.svelte";
   import { secs, size } from "./lib/format";
 
   // Resolved against the page, so it works at / and under a sub-path.
   const engine = new EngineState("phono.bin");
+
+  /** With `?bench` in the URL, the page times the parity phrases instead of showing the form. */
+  const bench = new URLSearchParams(location.search).has("bench")
+    ? new BenchState(engine)
+    : undefined;
 
   /** The last successful search. Replaced, never mutated. */
   let result = $state.raw<CompressResult | undefined>();
@@ -48,18 +55,24 @@
   <p class="muted">
     Early build of the web tool, with the features of the engine's test page. The engine runs in
     a Web Worker, off the main thread. Results are guesses: the TTS doesn't read a string the same
-    way every time.
+    way every time. Add <code>?bench</code> to the URL to time the parity phrases.
   </p>
   {#if startupLine}
     <p class="muted">{startupLine}</p>
   {/if}
   <p role="status" aria-live="polite">{engine.status}</p>
 
-  <CompressForm disabled={!engine.ready || searching} onsearch={search} />
+  {#if !bench}
+    <CompressForm disabled={!engine.ready || searching} onsearch={search} />
+  {/if}
 
   {#if error}
     <p class="error" role="alert">{error}</p>
-  {:else if result}
+  {/if}
+
+  {#if bench}
+    <Bench {bench} />
+  {:else if result && !error}
     <Results guesses={result.guesses} ms={result.ms} />
   {/if}
 </main>
