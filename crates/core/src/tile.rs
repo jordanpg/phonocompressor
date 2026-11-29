@@ -7,8 +7,8 @@
 //! read it exactly as it would read the name itself.
 //!
 //! This tiles the phrase's letters with chunks within the codepoint budget. A space between
-//! words is optional (it costs a codepoint), and a chunk that ends in a word boundary (CJK
-//! `嬶` "Kaka ") can end a word and supply that space itself. Up to `max_edits` letter edits are
+//! words is optional (it costs a codepoint; `spaces: false` never spends one), and a chunk that
+//! ends in a word boundary (CJK `嬶` "Kaka ") can end a word and supply that space itself. Up to `max_edits` letter edits are
 //! allowed: dropping a target letter (silent or doubled letters: `doug` → `dug`), swapping it
 //! for a similar letter (vowels for vowels, c/k/q, s/z, f/v, g/j), or spelling `ks`/`cks`/`cs`
 //! as `x` (`chucks` → `chux`). Number tokens are matched by number chunks with the same digits
@@ -61,6 +61,8 @@ struct Tiler<'a> {
     max_cp: usize,
     max_edits: usize,
     limit: usize,
+    /// Whether a space codepoint may separate words.
+    spaces: bool,
     /// (text, edits, letters spelled with boundaries as spaces).
     out: Vec<(String, usize, String)>,
     /// Longest chunk, in letters (for pruning).
@@ -200,7 +202,8 @@ impl Tiler<'_> {
     /// Between words: run on, or spend a codepoint on a space.
     fn boundary(&mut self, seg: usize, path: &mut Vec<u32>, edits: usize) {
         self.go(seg, 0, path, edits);
-        if seg < self.segs.len()
+        if self.spaces
+            && seg < self.segs.len()
             && seg > 0
             && path.len() < self.max_cp
             && let Some(space) = self
@@ -217,7 +220,8 @@ impl Tiler<'_> {
 }
 
 /// Tilings of `phrase`'s spelling in ≤ `max_cp` codepoints with ≤ `max_edits` letter edits,
-/// fewest edits first (at most `limit`). Returns (text, edits).
+/// fewest edits first (at most `limit`). Returns (text, edits). Without `spaces`, words are
+/// only separated by chunks that end in a boundary (`嬶` "Kaka ").
 pub fn tile(
     chunks: &ChunkSet,
     profile: &ModelProfile,
@@ -225,6 +229,7 @@ pub fn tile(
     max_cp: usize,
     max_edits: usize,
     limit: usize,
+    spaces: bool,
 ) -> Vec<(String, usize)> {
     let mut fixed: HashMap<String, Vec<u32>> = HashMap::new();
     let mut symbols: HashMap<&str, Vec<u32>> = HashMap::new();
@@ -280,6 +285,7 @@ pub fn tile(
         max_cp,
         max_edits,
         limit: pool,
+        spaces,
         out: Vec::new(),
         max_letters,
     };
@@ -341,7 +347,7 @@ mod tests {
 
     #[test]
     fn tiles_exact_spelling_first() {
-        let out = tile(&set(), &FLASH_V2_5, "bad dream", 6, 2, 100);
+        let out = tile(&set(), &FLASH_V2_5, "bad dream", 6, 2, 100, true);
         assert!(!out.is_empty());
         assert_eq!(out[0].1, 0, "an exact tiling exists");
         let texts: Vec<&str> = out.iter().map(|(t, _)| t.as_str()).collect();
@@ -356,15 +362,28 @@ mod tests {
 
     #[test]
     fn spaced_chunks_x_and_symbols() {
-        let out = tile(&set(), &FLASH_V2_5, "kaka chucks at bad", 6, 1, 1000);
+        let out = tile(&set(), &FLASH_V2_5, "kaka chucks at bad", 6, 1, 1000, true);
         let texts: Vec<&str> = out.iter().map(|(t, _)| t.as_str()).collect();
         assert!(texts.contains(&"嬶ꍱ@바d"), "{texts:?}");
         assert!(out.iter().any(|(t, e)| t == "嬶ꍱ@바d" && *e == 1));
     }
 
     #[test]
+    fn no_spaces_keeps_boundary_chunks() {
+        let spaced = tile(&set(), &FLASH_V2_5, "bad dream", 8, 0, 1000, true);
+        assert!(spaced.iter().any(|(t, _)| t.contains(' ')), "{spaced:?}");
+        let out = tile(&set(), &FLASH_V2_5, "bad dream", 8, 0, 1000, false);
+        assert!(
+            !out.is_empty() && out.iter().all(|(t, _)| !t.contains(' ')),
+            "{out:?}"
+        );
+        let out = tile(&set(), &FLASH_V2_5, "kaka bad", 6, 0, 1000, false);
+        assert!(out.iter().any(|(t, _)| t == "嬶바d"), "{out:?}");
+    }
+
+    #[test]
     fn punctuation_is_skipped() {
-        let out = tile(&set(), &FLASH_V2_5, "bad - bad", 6, 0, 100);
+        let out = tile(&set(), &FLASH_V2_5, "bad - bad", 6, 0, 100, true);
         assert!(
             !out.is_empty() && out.iter().all(|(t, _)| !t.contains('@')),
             "{out:?}"
@@ -373,7 +392,7 @@ mod tests {
 
     #[test]
     fn numbers_use_number_chunks() {
-        let out = tile(&set(), &FLASH_V2_5, "100,000 bad", 6, 0, 100);
+        let out = tile(&set(), &FLASH_V2_5, "100,000 bad", 6, 0, 100, true);
         assert!(out.iter().any(|(t, _)| t.starts_with('҈')), "{out:?}");
     }
 }

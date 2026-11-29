@@ -6,7 +6,8 @@
 //!    `K S` → x), walking those letters through the chunk trie, where a chunk can close and a
 //!    new one start between any two letters; or drops a target phone at its scorer cost; or
 //!    matches a whole phonetic chunk (`҈` = "one hundred thousand", `㌀` = "apartment") against a
-//!    span of target phones. Spaces are optional chunks, free at word boundaries.
+//!    span of target phones. Spaces are optional chunks, free at word boundaries (or never
+//!    used, with [`SearchConfig::spaces`] off).
 //! 2. **Re-rank.** Every finished candidate is re-read the way the TTS would read it
 //!    ([`crate::reading`]: unidecode, then English) and scored against the target
 //!    ([`crate::score`]). Generation costs only decide what gets re-read.
@@ -42,6 +43,10 @@ pub struct SearchConfig {
     /// nowhere near precise to 0.005, and filler letters the scorer finds almost free (`e` in
     /// `gigamaxedong`) are still heard (exp3/exp5: "gigamaxidong"). Not part of `fidelity`.
     pub codepoint_cost: f32,
+    /// Whether a space codepoint may separate words. Off, words run together except where a
+    /// chunk ends in a boundary itself (`嬶` "Kaka "), which costs nothing extra. For measuring
+    /// what a space is worth (#11).
+    pub spaces: bool,
     /// How candidates are scored; `None` uses the engine's model profile.
     pub predict: Option<crate::Predict>,
 }
@@ -59,6 +64,7 @@ impl Default for SearchConfig {
             spelled: 400,
             spelled_edits: 2,
             codepoint_cost: 0.005,
+            spaces: true,
             predict: None,
         }
     }
@@ -97,6 +103,9 @@ pub struct Searcher<'a> {
     near: Vec<Vec<(Phone, f32)>>,
     phonetic: Vec<PhoneticChunk>,
     space_chunk: Option<u32>,
+    /// Trie node reached by a boundary from the root: an open space chunk (or one of the few
+    /// chunks that start with a boundary, like `™` " tm ").
+    space_node: Option<u32>,
 }
 
 #[derive(Clone, Copy)]
@@ -254,6 +263,7 @@ impl<'a> Searcher<'a> {
             near,
             phonetic,
             space_chunk,
+            space_node: engine.chunks.trie.step(Trie::ROOT, BOUNDARY),
         }
     }
 
@@ -309,6 +319,7 @@ impl<'a> Searcher<'a> {
             cfg.max_codepoints,
             cfg.spelled_edits,
             cfg.spelled,
+            cfg.spaces,
         );
         // Phonetic candidates first, then spelled ones not already among them.
         let mut seen: std::collections::HashSet<String> = std::collections::HashSet::new();
@@ -414,6 +425,8 @@ impl<'a> Searcher<'a> {
                 let at_boundary = i > 0 && i < n && target[i].word_start;
                 if e.flags & FLAG_SPACE == 0 && i > 0 && i < n {
                     let space = if at_boundary { 0.0 } else { SPACE_MID_WORD };
+                    // Without spaces, a boundary may only extend an open chunk (`kaka` → `kaka `).
+                    let banned = (!cfg.spaces).then_some(self.space_node).flatten();
                     walked.clear();
                     self.walk(
                         &mut paths,
@@ -426,6 +439,9 @@ impl<'a> Searcher<'a> {
                         &mut walked,
                     );
                     for &(node, k, path, cost) in &walked {
+                        if Some(node) == banned {
+                            continue;
+                        }
                         next.push(Entry {
                             cost,
                             node,
