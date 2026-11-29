@@ -6,7 +6,7 @@
 | [x] | [wasm-binding_20261125](./tracks/_archive/wasm-binding_20261125/index.md) | [Build the WASM binding](https://github.com/jordanpg/phonocompressor/issues/14) | 2026-11-25 | 2026-11-25 |
 | [x] | [community-library_20261126](./tracks/community-library_20261126/index.md) | [Use the full community sample library](https://github.com/jordanpg/phonocompressor/issues/39) | 2026-11-26 | 2026-11-26 |
 | [x] | [data-release_20261127](./tracks/_archive/data-release_20261127/index.md) | [Publish the runtime data release](https://github.com/jordanpg/phonocompressor/issues/9) | 2026-11-27 | 2026-11-27 |
-| [~] | [shrink-data_20261128](./tracks/shrink-data_20261128/index.md) | [Shrink phono.bin](https://github.com/jordanpg/phonocompressor/issues/3) | 2026-11-28 | 2026-11-28 |
+| [x] | [shrink-data_20261128](./tracks/shrink-data_20261128/index.md) | [Shrink phono.bin](https://github.com/jordanpg/phonocompressor/issues/3) | 2026-11-28 | 2026-11-29 |
 
 <!-- Tracks registered by /conductor:new-track -->
 

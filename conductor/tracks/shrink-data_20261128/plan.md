@@ -4,7 +4,7 @@
 **Spec:** [spec.md](./spec.md)
 **Issue:** [#3](https://github.com/jordanpg/phonocompressor/issues/3)
 **Created:** 2026-11-28
-**Status:** [~] In Progress
+**Status:** [x] Complete (2026-11-29; `phono-data/v3.0.0` released, Pages redeployed)
 
 ## Overview
 
@@ -218,21 +218,26 @@ Drop n-grams that barely change the model. The most lossy stage; it ships only i
   - The README quotes no sizes.
   - RELEASES.md's `gh release download phono-data/v2.0.0` examples (lines 40 and 96) change to `v3.0.0` in task 5.2, once that release exists.
 
-- [ ] Task 5.2: After the PR merges, and only with the user's explicit OK for the tag push: ([#80](https://github.com/jordanpg/phonocompressor/issues/80))
+- [x] Task 5.2: After the PR merges, and only with the user's explicit OK for the tag push: ([#80](https://github.com/jordanpg/phonocompressor/issues/80))
   - Release `phono-data/v3.0.0` from `main`, and verify its `SHA256SUMS` and manifest (format 3, sizes).
   - Re-run the Pages workflow, and check that `https://jordanpg.github.io/phonocompressor/phono.bin` serves the v3 file (size, `content-encoding`) and that the test page loads it.
 
+  **Done (2026-11-29).**
+  - **Release:** PR #83 merged as `2dac16f`, and CI on `main` passed. `phono-data/v3.0.0` was tagged on it (annotated, pushed alone, with the user's OK) and released by run 46231427880. `sha256sum -c SHA256SUMS` passes. The manifest gives format 3, source `2dac16f30d9f`, and `phono.bin.gz` at 3,024,930 B (5,809,689 B unpacked, SHA-256 `ed87d4d8…16c9`): the same file as the PR's dry run and a clean local build.
+  - **Pages:** run 46231603971. `/phono.bin` is served with `content-encoding: gzip`, 3,050,593 B on the wire (6,925,601 before), and decodes to the release's file. The deployed `.wasm` reports `0.1.0 (data v3)`, decodes the deployed data, and gives the CLI's top 3 for "bad dream".
+  - **RELEASES.md:** its examples now use the v3 line (`347d7b0`).
+
 ### Verification
 
-- [ ] The release exists and checks out, and Pages serves it.
-- [ ] #3 is closed with before/after numbers (raw, gzip, held-out accuracy, eval changes).
+- [x] The release exists and checks out, and Pages serves it.
+- [x] #3 is closed with before/after numbers (raw, gzip, held-out accuracy, eval changes). PR #83 closed it on merge, and a comment gives the numbers.
 
 ## Final Verification
 
-- [ ] All acceptance criteria in `spec.md` met
-- [ ] Tests passing (`mise run ci`), and CLI e2e, WASM check and parity
-- [ ] Documentation updated
-- [ ] Ready for review
+- [x] All acceptance criteria in `spec.md` met. Pruning was tried and not adopted, and the size report lists the G2P tables by column (see `spec.md`).
+- [x] Tests passing (`mise run ci`), and CLI e2e, WASM check and parity, locally and in CI on PR #83 and `main`.
+- [x] Documentation updated
+- [x] Ready for review (merged as PR #83)
 
 ---
 
