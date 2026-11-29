@@ -32,9 +32,12 @@ Build profiles: dependencies build at `opt-level = 2` and the workspace at `opt-
 ### Data file
 
 - `data/generated/phono.bin`, postcard-encoded, built by `mise run data` (about 15 s). Not committed.
-- 12.5 MB since v3, mostly unpruned G2P tables (u64 keys + f32). Shrinking it (delta-coded keys, u16 log-probs, entropy pruning) matters for the WASM bundle.
+- 5.8 MB, 3.0 MB gzipped, since data format 3 (#3, track `shrink-data_20261128`); it was 12.6 MB.
+  - **The G2P n-gram tables are a context trie:** each context is a follower count against the level below, then column by column. Log-probs and backoff weights are quantized to 10 bits, with a Lloyd codebook per table (`phono-build --g2p-quant-bits`, 0 = f32). Held-out accuracy is unchanged.
+  - **Entropy pruning was tried and not adopted:** it fails the accuracy gate before it saves any gzip.
+  - **The largest part left is the CMUdict lexicon** (2.2 MB raw, #81).
 - Byte-reproducible: `Translit.map` and `Lexicon.words` stay `HashMap`s but are written in key order (`data::sorted_map`), so the same commit always gives the same bytes. `mise run //crates/builder:repro` checks a full build.
-- Format `FORMAT_VERSION` (2, in `crates/core/src/data.rs`); an engine rejects any other. Published as `phono-data/vX.Y.Z` releases with major = format (`docs/RELEASES.md`).
+- Format `FORMAT_VERSION` (3, in `crates/core/src/data.rs`); an engine rejects any other, checking the version before decoding the rest. Published as `phono-data/vX.Y.Z` releases with major = format (`docs/RELEASES.md`).
 
 ### Data sources
 
@@ -69,7 +72,7 @@ Modules: `cli`, `elevenlabs`, `asr`, `cache`, `experiments`. Experiments are def
   `mise run //crates/wasm:build` writes the `--target web` package and its `.d.ts` to `target/wasm-pkg`.
 - Run the engine in a Web Worker. Measured (PLAN.md, Phase 3): ready in about 0.4 s after the
   download, 2–6 s for a first search (1.1–1.8× native), faster on repeats. The download is
-  mostly `phono.bin` (7.5 MB gzipped).
+  mostly `phono.bin` (3.0 MB gzipped since data format 3).
 - The package manager for the front end is still to be chosen.
 
 ## Infrastructure
