@@ -4,7 +4,7 @@
   "type": "feature",
   "status": "in_progress",
   "created": "2026-11-29T00:00:00Z",
-  "updated": "2026-11-29T11:07:21Z",
+  "updated": "2026-11-29T12:51:13Z",
   "issue": 88,
   "parent_issue": 1,
   "task_issues": {
@@ -22,9 +22,11 @@
   },
   "tasks": {
     "total": 7,
-    "completed": 0
+    "completed": 1
   },
   "current_phase": 1,
-  "current_task": "1.1",
-  "commits": []
+  "current_task": "1.2",
+  "commits": [
+    "5e3f235: feat(web): create the svelte + vite project with aube (web-scaffold_20261129)"
+  ]
 }
