@@ -4,7 +4,7 @@
   "type": "chore",
   "status": "in_progress",
   "created": "2026-11-28T00:00:00Z",
-  "updated": "2026-11-28T23:00:00Z",
+  "updated": "2026-11-29T00:30:00Z",
   "issue": 3,
   "task_issues": {
     "1.1": 72,
@@ -47,7 +47,9 @@
     "b212fc1: docs(conductor): record the shrink-data baseline (shrink-data_20261128)",
     "456ad8e: chore(conductor): mark task 1.2 and phase 1 complete (shrink-data_20261128)",
     "9d8c0a8: feat(data)!: store G2P tables as a context trie (shrink-data_20261128)",
-    "8ff57d1: docs: record the format 3 trie results (shrink-data_20261128)"
+    "8ff57d1: docs: record the format 3 trie results (shrink-data_20261128)",
+    "12fde92: chore(conductor): mark task 2.1 and phase 2 complete (shrink-data_20261128)",
+    "71f6838: feat(g2p): quantize stored log-probs and backoff weights (shrink-data_20261128)"
   ],
   "followups": [
     81

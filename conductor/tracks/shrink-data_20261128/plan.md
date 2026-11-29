@@ -107,12 +107,22 @@ Shrink the 4-byte values. Lossy, so this stage is gated.
 
 ### Tasks
 
-- [ ] Task 3.1: Add deterministic quantization of the trie's values: ([#75](https://github.com/jordanpg/phonocompressor/issues/75))
+- [~] Task 3.1: Add deterministic quantization of the trie's values: ([#75](https://github.com/jordanpg/phonocompressor/issues/75))
   - a codebook per level and per kind (log-prob, backoff), using equal-population bins with no random seeds
   - stored as codebook plus codes, and dequantized to f32 at load
   - a `phono-build --g2p-quant-bits <n>` option (0 = f32, the Phase 2 layout)
 
   Tests: with n = 16 the error is within half a bin; codes round-trip; the output is deterministic.
+
+  **Done** (`71f6838`). As built:
+  - `G2pModel::quantize(bits)` runs Lloyd's algorithm in 1-D for each table: each level's log-probs and each level's backoff weights. It starts from equal-population bins and runs a fixed 30 iterations.
+  - The values are snapped in memory. A quantized column is stored as its sorted distinct values plus u8 or u16 codes. `phono-build --g2p-quant-bits <n>` defaults to 0.
+  - **Deviations:**
+    - **Quantizer:** Lloyd instead of plain equal-population bins. In the research sweep, equal-population failed the gate at 8 bits (65.63% / 9.51%), while Lloyd passed (66.27% / 9.36%).
+    - **Default build:** not byte-identical to Phase 2. The 1-byte `quant_bits` field and the per-column tags add 9 bytes (7,960,427 B). The decoded model is identical (checked by dump), so outputs are unchanged.
+    - **Error-bound test:** replaced by a "nearest codebook entry" test, plus a test that 16 bits leaves the toy model unchanged.
+  - At 8 bits: 4,903,225 B raw, 2,651,781 B gzip, held-out 66.2% / 9.4%, 0.1 s to quantize, reproducible.
+
 - [ ] Task 3.2: Sweep the bits (16, 12, 8, and lower if 8 passes easily): ([#76](https://github.com/jordanpg/phonocompressor/issues/76))
   - Record size, gzip size and held-out accuracy for each.
   - For the smallest setting that passes the accuracy part of the gate, run `phono eval` (298 and 34) and list every changed top answer with its old and new scores.
