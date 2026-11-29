@@ -170,7 +170,7 @@ Drop n-grams that barely change the model. The most lossy stage; it ships only i
   - Tests: threshold 0 is a no-op; on a toy model every pruned context's distribution still sums to 1 (within f32 error); kept n-grams keep their probabilities; the output is deterministic.
 
   **Dropped (2026-11-29, user's decision).** The research sweep in task 4.2 found no threshold that passes the gate and shrinks the gzipped file, so the option would never be used. `[-]` marks a dropped task.
-- [~] Task 4.2: Sweep a few thresholds on top of the Phase 3 default: ([#78](https://github.com/jordanpg/phonocompressor/issues/78))
+- [x] Task 4.2: Sweep a few thresholds on top of the Phase 3 default: ([#78](https://github.com/jordanpg/phonocompressor/issues/78))
   - Record the n-gram counts, size, gzip size and held-out accuracy for each.
   - For the largest threshold that passes the accuracy part of the gate, run `phono eval` and list the changed top answers.
   - Make it the default only if it passes the lossy gate; otherwise leave pruning off. Either way, write the table up in PLAN.md.
@@ -206,7 +206,7 @@ Drop n-grams that barely change the model. The most lossy stage; it ships only i
 
 ### Tasks
 
-- [ ] Task 5.1: Update the sizes and descriptions: ([#79](https://github.com/jordanpg/phonocompressor/issues/79))
+- [~] Task 5.1: Update the sizes and descriptions: ([#79](https://github.com/jordanpg/phonocompressor/issues/79))
   - PLAN.md: the v3 note, next-steps item 4 (done, with the final numbers), and the Phase 3 size table and download estimate
   - `conductor/product.md` and `conductor/tech-stack.md`: the data file size and table layout
   - `docs/RELEASES.md`, if anything in it depends on the format, and the README if it quotes sizes
