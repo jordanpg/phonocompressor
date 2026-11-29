@@ -6,7 +6,7 @@ monorepo_root = true
 # workspace. `mise tasks --all` lists every task; `mise install --monorepo` installs every
 # project's tools (plain `mise install` only reads this file).
 [monorepo]
-config_roots = ["tools", "crates/core", "crates/cli", "crates/builder", "crates/wasm"]
+config_roots = ["tools", "crates/core", "crates/cli", "crates/builder", "crates/wasm", "web"]
 
 # The project graph behind `mise run --affected`: the Cargo crates come from Cargo.toml, with
 # their path dependencies as edges. A changed file outside every project counts for all of them,
@@ -20,6 +20,13 @@ root = "docs"
 
 [monorepo.projects."custom:conductor"]
 root = "conductor"
+
+# mise infers Node projects only from a workspace at the root, which there isn't (web/ is a
+# standalone aube project), so web/ is declared here. It bundles the binding, so a change to
+# phono-wasm, or to phono-core through it, selects web too.
+[monorepo.projects."custom:web"]
+root = "web"
+depends = ["cargo:phono-wasm"]
 
 [tools]
 fnox = "latest"
