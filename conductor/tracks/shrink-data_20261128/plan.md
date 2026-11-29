@@ -206,7 +206,7 @@ Drop n-grams that barely change the model. The most lossy stage; it ships only i
 
 ### Tasks
 
-- [~] Task 5.1: Update the sizes and descriptions: ([#79](https://github.com/jordanpg/phonocompressor/issues/79))
+- [x] Task 5.1: Update the sizes and descriptions: ([#79](https://github.com/jordanpg/phonocompressor/issues/79))
   - PLAN.md: the v3 note, next-steps item 4 (done, with the final numbers), and the Phase 3 size table and download estimate
   - `conductor/product.md` and `conductor/tech-stack.md`: the data file size and table layout
   - `docs/RELEASES.md`, if anything in it depends on the format, and the README if it quotes sizes

@@ -12,7 +12,7 @@
 ## Progress
 
 - Phases: 4/5 complete
-- Tasks: 7/9 complete (4.1 dropped)
+- Tasks: 8/9 complete (4.1 dropped)
 
 ## Quick Links
 
