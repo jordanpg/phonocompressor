@@ -57,7 +57,8 @@
     "ac032a0: chore(conductor): mark task 3.2 and phase 3 complete (shrink-data_20261128)",
     "e5d721c: docs: record the entropy pruning sweep, not adopted (shrink-data_20261128)",
     "e970e52: chore(conductor): mark task 4.2 and phase 4 complete (shrink-data_20261128)",
-    "c58dd51: docs: update data file sizes for format 3 (shrink-data_20261128)"
+    "c58dd51: docs: update data file sizes for format 3 (shrink-data_20261128)",
+    "c141e80: chore(conductor): mark task 5.1 complete (shrink-data_20261128)"
   ],
   "followups": [
     81
@@ -80,5 +81,6 @@
   },
   "dropped_tasks": {
     "4.1": "pruning never passes the gate while shrinking the gzipped file (task 4.2 sweep)"
-  }
+  },
+  "pr": 83
 }
