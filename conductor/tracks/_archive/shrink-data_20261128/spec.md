@@ -3,7 +3,7 @@
 **Track ID:** shrink-data_20261128
 **Type:** Chore
 **Created:** 2026-11-28
-**Status:** Draft
+**Status:** Complete (2026-11-29; `phono-data/v3.0.0` released)
 **Issue:** [#3 Shrink phono.bin from 12.5 MB](https://github.com/jordanpg/phonocompressor/issues/3) (part of [#1](https://github.com/jordanpg/phonocompressor/issues/1))
 
 ## Summary
@@ -27,17 +27,17 @@ The web tool (#1) downloads `phono.bin` on first visit: about 7 MB gzipped, agai
 
 ## Acceptance Criteria
 
-- [ ] **Measured breakdown.** `phono-build` reports the serialized size of each part of `Data`, and of each G2P table level, so every stage's gain is a number rather than an estimate.
-- [ ] **Lossless layout.** The G2P n-grams and backoff weights are stored as a context trie: each context once, with its backoff weight and its followers as unit ids. The values stay f32. The loaded `G2pModel` lookup tables equal today's exactly, held-out accuracy stays 66.0% / 9.4%, and `phono eval` output is identical on all 298 entries.
-- [ ] **Quantized log-probs, gated.** Log-probs and backoff weights are stored as quantized codes with a codebook per table level, and dequantized at load. Options to compare: u16, and 8-bit with fewer bits where they suffice. The chosen setting ships only if it passes the lossy gate below.
+- [x] **Measured breakdown.** Since format 3, the G2P tables are listed by column, not by level. `phono-build` reports the serialized size of each part of `Data`, and of each G2P table level, so every stage's gain is a number rather than an estimate.
+- [x] **Lossless layout.** The G2P n-grams and backoff weights are stored as a context trie: each context once, with its backoff weight and its followers as unit ids. The values stay f32. The loaded `G2pModel` lookup tables equal today's exactly, held-out accuracy stays 66.0% / 9.4%, and `phono eval` output is identical on all 298 entries.
+- [x] **Quantized log-probs, gated.** Shipped at 10 bits, with a Lloyd codebook per table. Log-probs and backoff weights are stored as quantized codes with a codebook per table level, and dequantized at load. Options to compare: u16, and 8-bit with fewer bits where they suffice. The chosen setting ships only if it passes the lossy gate below.
 - [x] **Entropy pruning, gated.** Tried, and not adopted: no threshold passed the gate and shrank the gzipped file (task 4.2). Relative-entropy (Stolcke) pruning of the n-gram tables is tried at a few thresholds. A threshold ships only if it passes the lossy gate; otherwise the experiment is recorded and pruning is left off.
-- [ ] **Lossy gate** (each lossy stage, against the lossless baseline):
+- [x] **Lossy gate** (each lossy stage, against the lossless baseline):
   - Held-out word accuracy drops by at most 0.2 points, and phone error rate rises by at most 0.1 points.
   - Every changed `phono eval` top answer (all 298 entries, and the hand-picked 34 summarized separately) is listed with its old and new scores and judged no worse.
-- [ ] **Format bump.** `data::FORMAT_VERSION` is 3. A v2 file is rejected with the existing "rebuild it" error. Two builds stay byte-identical (`//crates/builder:repro`).
-- [ ] **No regressions elsewhere.** CLI e2e, WASM check and parity, and `mise run ci` pass. Data load time (`Engine::new` on the test page, and native `phono` start-up) is reported before and after, and isn't noticeably worse.
-- [ ] **Docs.** PLAN.md (v3 note, next-steps item 4, the Phase 3 size table), `conductor/product.md` and `conductor/tech-stack.md` carry the new sizes, and each stage's results are written up in PLAN.md.
-- [ ] **Release.** After the PR merges, and with the user's go-ahead for the tag push, `phono-data/v3.0.0` is released from `main` and verified. Pages is then re-run and serves the v3 file.
+- [x] **Format bump.** `data::FORMAT_VERSION` is 3. A v2 file is rejected with the existing "rebuild it" error. Two builds stay byte-identical (`//crates/builder:repro`).
+- [x] **No regressions elsewhere.** Load time was measured in Node, not on the test page (no Chrome here). Back to back, there was no measurable difference. CLI e2e, WASM check and parity, and `mise run ci` pass. Data load time (`Engine::new` on the test page, and native `phono` start-up) is reported before and after, and isn't noticeably worse.
+- [x] **Docs.** PLAN.md (v3 note, next-steps item 4, the Phase 3 size table), `conductor/product.md` and `conductor/tech-stack.md` carry the new sizes, and each stage's results are written up in PLAN.md.
+- [x] **Release.** After the PR merges, and with the user's go-ahead for the tag push, `phono-data/v3.0.0` is released from `main` and verified. Pages is then re-run and serves the v3 file.
 
 ## Dependencies
 

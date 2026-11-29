@@ -2,9 +2,9 @@
   "id": "shrink-data_20261128",
   "title": "Shrink phono.bin",
   "type": "chore",
-  "status": "in_progress",
+  "status": "complete",
   "created": "2026-11-28T00:00:00Z",
-  "updated": "2026-11-29T11:00:00Z",
+  "updated": "2026-11-29T06:30:00Z",
   "issue": 3,
   "task_issues": {
     "1.1": 72,
@@ -19,7 +19,7 @@
   },
   "phases": {
     "total": 5,
-    "completed": 4
+    "completed": 5
   },
   "tasks": {
     "total": 9,
@@ -39,7 +39,7 @@
     "wasm_decode_ms_median": 204
   },
   "current_phase": 5,
-  "current_task": "5.2",
+  "current_task": null,
   "commits": [
     "a192645: feat(builder): report phono.bin size by part (shrink-data_20261128)",
     "42a83ab: docs(conductor): record the measured phono.bin breakdown (shrink-data_20261128)",
@@ -58,7 +58,9 @@
     "e5d721c: docs: record the entropy pruning sweep, not adopted (shrink-data_20261128)",
     "e970e52: chore(conductor): mark task 4.2 and phase 4 complete (shrink-data_20261128)",
     "c58dd51: docs: update data file sizes for format 3 (shrink-data_20261128)",
-    "c141e80: chore(conductor): mark task 5.1 complete (shrink-data_20261128)"
+    "c141e80: chore(conductor): mark task 5.1 complete (shrink-data_20261128)",
+    "5c89553: chore(conductor): record PR #83 for shrink-data_20261128",
+    "347d7b0: docs(releases): use the v3 release line in the examples (shrink-data_20261128)"
   ],
   "followups": [
     81
@@ -82,5 +84,14 @@
   "dropped_tasks": {
     "4.1": "pruning never passes the gate while shrinking the gzipped file (task 4.2 sweep)"
   },
-  "pr": 83
+  "pr": 83,
+  "archived": "2026-11-29",
+  "merged": "2dac16f (PR #83)",
+  "first_release": {
+    "tag": "phono-data/v3.0.0",
+    "run": 46231427880,
+    "unpacked_sha256": "ed87d4d8d29c4b1543e2a5ba696d6254670f773a553d209c381c0f5aeeb816c9",
+    "gzip_bytes": 3024930
+  },
+  "pages_run": 46231603971
 }

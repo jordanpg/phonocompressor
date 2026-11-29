@@ -26,7 +26,7 @@ Tags matching `refs/tags/phono-data/*` are protected by repository ruleset **282
 - **Y (minor)** is a content change: `phono.bin` differs from the previous release (a different `unpacked_sha256`). Examples: new overrides, a retrained model, a newer input.
 - **Z (patch)** is a rebuild with the same `phono.bin`: only the notices or the manifest changed.
 
-A new major starts at `X.0.0`. The first release is `phono-data/v2.0.0`.
+A new major starts at `X.0.0`. The first release was `phono-data/v2.0.0`. Data format 3 (a smaller G2P table layout, #3) started at `phono-data/v3.0.0` on 2026-11-29.
 
 `phono.bin` is byte-reproducible: two builds from the same commit are identical (`mise run //crates/builder:repro` checks this), so its checksum identifies the data.
 
@@ -36,8 +36,8 @@ A new major starts at `X.0.0`. The first release is `phono-data/v2.0.0`.
 2. Build the release locally and compare its data with the latest release to pick the version:
 
    ```sh
-   mise run //crates/builder:release-data 2.1.0 --out target/phono-data-next
-   gh release download phono-data/v2.0.0 -p manifest.json -O - | jq -r '.files[0].unpacked_sha256'
+   mise run //crates/builder:release-data 3.1.0 --out target/phono-data-next
+   gh release download phono-data/v3.0.0 -p manifest.json -O - | jq -r '.files[0].unpacked_sha256'
    jq -r '.files[0].unpacked_sha256' target/phono-data-next/manifest.json
    ```
 
@@ -49,8 +49,8 @@ A new major starts at `X.0.0`. The first release is `phono-data/v2.0.0`.
 3. Tag the commit on `main` and push the tag on its own. GitHub starts no workflow when more than three tags are pushed at once.
 
    ```sh
-   git tag -a phono-data/v2.1.0 -m "phono-data 2.1.0"
-   git push origin phono-data/v2.1.0
+   git tag -a phono-data/v3.1.0 -m "phono-data 3.1.0"
+   git push origin phono-data/v3.1.0
    ```
 
 4. Watch the run (`gh run watch`). The `build` job:
@@ -65,7 +65,7 @@ A new major starts at `X.0.0`. The first release is `phono-data/v2.0.0`.
    - that `source.commit` is the tagged commit and the tree was clean.
 
    Then it creates the release, with release notes listing the inputs.
-5. If the run fails before publishing, fix `main`, delete the tag (`git push origin :refs/tags/phono-data/v2.1.0`; only the admin can) and tag again. Once a release is published, leave it: release the next version instead.
+5. If the run fails before publishing, fix `main`, delete the tag (`git push origin :refs/tags/phono-data/v3.1.0`; only the admin can) and tag again. Once a release is published, leave it: release the next version instead.
 
 **Dry runs** build the same files and upload them as a workflow artifact, without creating a release:
 - automatically on pull requests that touch the workflow, `crates/builder/`, `crates/core/`, `crates/wasm/notices.mjs`, `Cargo.lock` or the submodules;
@@ -93,7 +93,7 @@ Anyone redistributing the data must ship `third-party-notices.html` with it.
 To check a release by hand:
 
 ```sh
-gh release download phono-data/v2.0.0 --repo jordanpg/phonocompressor --dir phono-data
+gh release download phono-data/v3.0.0 --repo jordanpg/phonocompressor --dir phono-data
 cd phono-data && sha256sum -c SHA256SUMS
 gunzip -k phono.bin.gz && sha256sum phono.bin   # equals files[0].unpacked_sha256
 ```
