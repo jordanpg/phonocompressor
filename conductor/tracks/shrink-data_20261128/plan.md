@@ -123,7 +123,7 @@ Shrink the 4-byte values. Lossy, so this stage is gated.
     - **Error-bound test:** replaced by a "nearest codebook entry" test, plus a test that 16 bits leaves the toy model unchanged.
   - At 8 bits: 4,903,225 B raw, 2,651,781 B gzip, held-out 66.2% / 9.4%, 0.1 s to quantize, reproducible.
 
-- [~] Task 3.2: Sweep the bits (16, 12, 8, and lower if 8 passes easily): ([#76](https://github.com/jordanpg/phonocompressor/issues/76))
+- [x] Task 3.2: Sweep the bits (16, 12, 8, and lower if 8 passes easily): ([#76](https://github.com/jordanpg/phonocompressor/issues/76))
   - Record size, gzip size and held-out accuracy for each.
   - For the smallest setting that passes the accuracy part of the gate, run `phono eval` (298 and 34) and list every changed top answer with its old and new scores.
   - If it passes the lossy gate, make it the default. Write the results table up in PLAN.md.
