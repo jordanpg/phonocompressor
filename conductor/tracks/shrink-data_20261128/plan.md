@@ -24,7 +24,7 @@ Know where the bytes are, and freeze the outputs every later stage is compared w
 ### Tasks
 
 - [x] Task 1.1: Make `phono-build` report the serialized size of each `Data` part (features, lexicon, translit, G2P units/unigram, and each `grams`/`backoff` level), in its output after "wrote …". Use postcard's serialized length per part, with no new dependency. A test checks that the parts sum to the file's size, within the struct's few bytes of framing. ([#72](https://github.com/jordanpg/phonocompressor/issues/72))
-- [ ] Task 1.2: Record the baseline from `ff3c7df`'s data in `target/shrink-data/baseline/`: ([#73](https://github.com/jordanpg/phonocompressor/issues/73))
+- [~] Task 1.2: Record the baseline from `ff3c7df`'s data in `target/shrink-data/baseline/`: ([#73](https://github.com/jordanpg/phonocompressor/issues/73))
   - raw and `gzip -9 -n` size
   - the size breakdown
   - held-out accuracy (66.0% / 9.4%)
@@ -33,10 +33,29 @@ Know where the bytes are, and freeze the outputs every later stage is compared w
 
   Note the library's content hash, and put the headline numbers in this plan.
 
+  **Baseline (2026-11-28).** Built at `54770b8`. Its data is the same as `ff3c7df`'s, since task 1.1 only added output, and two builds are byte-identical.
+
+  | Measure | Value |
+  |---|---|
+  | `phono.bin` | 12,642,247 B raw; 6,972,927 B `gzip -9 -n` |
+  | SHA-256 | `292d99dc…6d69`, the same as `phono-data/v2.0.0`'s unpacked file |
+  | Breakdown | `grams` 6.92 MB (by context length 1–4: 0.15 / 0.89 / 2.27 / 3.61); `backoff` 2.95 MB (0.01 / 0.15 / 0.83 / 1.97); lexicon 2.19 MB; translit 0.46 MB; features 0.09 MB; units, counts and unigram 0.02 MB |
+  | G2P held-out | 66.0% word accuracy, 9.4% phone error rate (2,499 words) |
+  | `phono eval`, all entries | community 0.862, ours 0.955; ours ≥ community on 282/298 |
+  | `phono eval`, hand-picked 34 | community 0.848, ours 0.961; ours ≥ community on 33/34 |
+  | `eval --export` SHA-256 | `60cc74dd…a692e`, plus a hash of the full report in `eval.sha256` |
+  | Library | `sample/library.json` SHA-256 `07271233…8c2f` |
+  | Native load | 0.13 s (`phono read`'s "loaded … in", 7 runs) |
+  | WASM decode | `new Engine` median 204 ms, min 191 ms (7 runs) |
+
+  - The 34 are summarized by the same full run (`--named-subset`, the default), so no separate `--subset` run is needed.
+  - The WASM decode is timed in Node 26 (V8, as in Chrome) with `target/shrink-data/wasm-load.mjs`, because this machine has no Chrome for the test page. It times the step the page reports as `decodeMs`.
+  - The files are in `target/shrink-data/baseline/` (gitignored): `phono.bin`, `build.log`, `eval.txt`, `eval-export.json`, `eval.sha256` and `wasm-load.json`. `eval.txt` and the export hold sample phrases, so they stay out of git and issues.
+
 ### Verification
 
-- [ ] The breakdown matches the file size, and the estimate in `spec.md` is corrected to the measured numbers.
-- [ ] Gates pass (`mise run ci:affected`).
+- [x] The breakdown matches the file size, and the estimate in `spec.md` is corrected to the measured numbers.
+- [x] Gates pass (`mise run ci:affected`).
 
 ## Phase 2: Lossless trie layout (format v3)
 

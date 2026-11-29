@@ -4,7 +4,7 @@
   "type": "chore",
   "status": "in_progress",
   "created": "2026-11-28T00:00:00Z",
-  "updated": "2026-11-28T20:00:00Z",
+  "updated": "2026-11-28T21:00:00Z",
   "issue": 3,
   "task_issues": {
     "1.1": 72,
@@ -26,15 +26,25 @@
     "completed": 1
   },
   "baseline": {
-    "commit": "ff3c7df",
+    "commit": "54770b8",
     "phono_bin_bytes": 12642247,
-    "gzip9_bytes": 6972937,
-    "g2p_held_out": "66.0% word accuracy, 9.4% phone error rate"
+    "g2p_held_out": "66.0% word accuracy, 9.4% phone error rate",
+    "gzip9n_bytes": 6972927,
+    "sha256": "292d99dccfd89d220d2c15576bac0f18eed57cea9452e4810c2bdaecbf536d69",
+    "eval_all": "community 0.862, ours 0.955, ours >= community 282/298",
+    "eval_34": "community 0.848, ours 0.961, 33/34",
+    "eval_export_sha256": "60cc74dd7f47e39f868e7039b6838e12d221601c69f98688d0473f0fbe9a692e",
+    "library_sha256": "072712339d1f323f937348676f23246e4c4bc5142247980a29d3a45ba4d88c2f",
+    "native_load_s": 0.13,
+    "wasm_decode_ms_median": 204
   },
   "current_phase": 1,
   "current_task": "1.2",
   "commits": [
     "a192645: feat(builder): report phono.bin size by part (shrink-data_20261128)",
     "42a83ab: docs(conductor): record the measured phono.bin breakdown (shrink-data_20261128)"
+  ],
+  "followups": [
+    81
   ]
 }
