@@ -4,7 +4,7 @@
   "type": "chore",
   "status": "in_progress",
   "created": "2026-11-28T00:00:00Z",
-  "updated": "2026-11-29T00:30:00Z",
+  "updated": "2026-11-29T01:00:00Z",
   "issue": 3,
   "task_issues": {
     "1.1": 72,
@@ -23,7 +23,7 @@
   },
   "tasks": {
     "total": 9,
-    "completed": 3
+    "completed": 4
   },
   "baseline": {
     "commit": "54770b8",
@@ -39,7 +39,7 @@
     "wasm_decode_ms_median": 204
   },
   "current_phase": 3,
-  "current_task": "3.1",
+  "current_task": "3.2",
   "commits": [
     "a192645: feat(builder): report phono.bin size by part (shrink-data_20261128)",
     "42a83ab: docs(conductor): record the measured phono.bin breakdown (shrink-data_20261128)",
@@ -49,7 +49,8 @@
     "9d8c0a8: feat(data)!: store G2P tables as a context trie (shrink-data_20261128)",
     "8ff57d1: docs: record the format 3 trie results (shrink-data_20261128)",
     "12fde92: chore(conductor): mark task 2.1 and phase 2 complete (shrink-data_20261128)",
-    "71f6838: feat(g2p): quantize stored log-probs and backoff weights (shrink-data_20261128)"
+    "71f6838: feat(g2p): quantize stored log-probs and backoff weights (shrink-data_20261128)",
+    "e0830c9: docs(conductor): record task 3.1 and the Lloyd quantizer (shrink-data_20261128)"
   ],
   "followups": [
     81
