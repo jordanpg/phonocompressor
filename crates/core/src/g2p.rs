@@ -32,6 +32,10 @@ pub const BOUNDARY: u32 = 0;
 /// Default n-gram order (best accuracy for its size and speed on the CMUdict benchmark).
 pub const DEFAULT_ORDER: usize = 5;
 
+/// Default bits per stored log-prob and backoff weight ([`G2pModel::quantize`]): the fewest
+/// that left `phono eval`'s answers about as good as the unquantized model's.
+pub const DEFAULT_QUANT_BITS: u32 = 10;
+
 /// Decoder beam: states kept per letter position. Order-5 histories make many distinct
 /// states, so this bounds the cost of a word.
 const BEAM: usize = 48;

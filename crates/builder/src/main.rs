@@ -43,8 +43,10 @@ struct Args {
     #[arg(long, default_value_t = phono_core::g2p::DEFAULT_ORDER)]
     g2p_order: usize,
     /// Bits per stored G2P log-prob and backoff weight (1–16; a codebook per table), or 0 to
-    /// store them as f32. The held-out accuracy below is the quantized model's.
-    #[arg(long, default_value_t = 0)]
+    /// store them as f32. The held-out accuracy below is the quantized model's. 10 bits halves
+    /// the gzipped tables and changed 4 of 298 `phono eval` answers, all about as good. 8 bits
+    /// changed 22, each slightly worse by the unquantized model (track shrink-data_20261128).
+    #[arg(long, default_value_t = phono_core::g2p::DEFAULT_QUANT_BITS)]
     g2p_quant_bits: u32,
     /// Print the data format version (`FORMAT_VERSION`) and exit without building. A data
     /// release's major version must equal it.
