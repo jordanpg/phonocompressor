@@ -27,6 +27,8 @@ Each guide starts with a "phonocompressor overrides" section; the repo's tool co
 
 <!-- Auto-populated by /conductor:new-track -->
 
+- [ ] [Scaffold the Svelte front end](./tracks/web-scaffold_20261129/index.md) (`web-scaffold_20261129`, [#88](https://github.com/jordanpg/phonocompressor/issues/88), part of [#1](https://github.com/jordanpg/phonocompressor/issues/1)): `web/` as a standalone aube project (Svelte 5 + Vite 8, no SvelteKit) at parity with the wasm test page, with a framework-free engine Worker, mise tasks and Prettier/ESLint. 0/7 tasks.
+
 - [x] [Use the full community sample library](./tracks/community-library_20261126/index.md) (`community-library_20261126`, [#39](https://github.com/jordanpg/phonocompressor/issues/39)): fetch the full community library (298 entries) locally, baseline it offline, probe low-scoring scripts live, run the rest and refit (not adopted). 8/8 tasks.
 
 ## Archived Tracks
@@ -43,7 +45,7 @@ Each guide starts with a "phonocompressor overrides" section; the repo's tool co
 
 - Phases 0–1 done: native CLI works end to end on `eleven_flash_v2_5`; `eleven_multilingual_v2` has a calibrated profile too (`--model`).
 - Phase 2 partly done (KN G2P shipped; reading model N not started).
-- Phase 3: WASM binding built (`wasm-binding_20261125`); the front end and deploy are next.
+- Phase 3: WASM binding built (`wasm-binding_20261125`); front-end scaffolding in progress (`web-scaffold_20261129`, #88); the real UI and deploy follow.
 - Data format 3 (`shrink-data_20261128`, #3): `phono.bin` is 5.8 MB, 3.0 MB gzipped (was 12.6 / 7.0), using a G2P context trie with 10-bit quantized values. Released as [`phono-data/v3.0.0`](https://github.com/jordanpg/phonocompressor/releases/tag/phono-data/v3.0.0) and served by Pages.
 - Runtime data published as `phono-data/vX.Y.Z` GitHub Releases, built in CI from the tag (`data-release_20261127`, [`docs/RELEASES.md`](../docs/RELEASES.md)); first release [`phono-data/v2.0.0`](https://github.com/jordanpg/phonocompressor/releases/tag/phono-data/v2.0.0).
 

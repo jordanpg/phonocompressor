@@ -1,0 +1,30 @@
+{
+  "id": "web-scaffold_20261129",
+  "title": "Scaffold the Svelte front end",
+  "type": "feature",
+  "status": "pending",
+  "created": "2026-11-29T00:00:00Z",
+  "updated": "2026-11-29T00:00:00Z",
+  "issue": 88,
+  "parent_issue": 1,
+  "task_issues": {
+    "1.1": 89,
+    "1.2": 90,
+    "2.1": 91,
+    "3.1": 92,
+    "3.2": 93,
+    "4.1": 94,
+    "4.2": 95
+  },
+  "phases": {
+    "total": 4,
+    "completed": 0
+  },
+  "tasks": {
+    "total": 7,
+    "completed": 0
+  },
+  "current_phase": 1,
+  "current_task": null,
+  "commits": []
+}

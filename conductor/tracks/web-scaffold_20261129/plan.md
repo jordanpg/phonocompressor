@@ -1,0 +1,80 @@
+# Implementation Plan: Scaffold the Svelte front end
+
+**Track ID:** web-scaffold_20261129
+**Spec:** [spec.md](./spec.md)
+**Issue:** [#88](https://github.com/jordanpg/phonocompressor/issues/88) (sub-issue of [#1](https://github.com/jordanpg/phonocompressor/issues/1))
+**Created:** 2026-11-29
+**Status:** [ ] Not Started
+
+## Overview
+
+Create `web/` as a standalone aube project and wire it into mise, so the binding builds before the front end and the root gates run its checks. Then port the test page in three steps: the framework-free engine module (Worker, protocol, client), the Svelte UI, and the `?bench` mode. Finish with the formatter and linter, the hk step, and the docs. No tests in this track (spec, Out of Scope). Every task stops for the user to verify it (`workflow.md`). Every `.svelte` and `.svelte.ts` file is checked with the Svelte MCP autofixer before it is committed.
+
+## Issues
+
+- Track: [#88 Scaffold the Svelte front end](https://github.com/jordanpg/phonocompressor/issues/88), a Feature issue under #1. P0, M.
+- Each task is a Task sub-issue of the track issue, titled `<phase>.<task> <description>`, P0, sized on the board.
+- Follow-up, created during the track: third-party notices for the bundled JavaScript, under #1 (needed before `web/` is deployed).
+
+## Phase 1: Project and wiring
+
+A Svelte + Vite + TypeScript project that installs with aube, builds, and is part of the mise monorepo.
+
+### Tasks
+
+- [ ] Task 1.1: Create `web/` with aube: `package.json` (private, `type: module`, `packageManager: aube@2.11.0`), `svelte`, `vite`, `@sveltejs/vite-plugin-svelte`, `typescript` 6.0.x and `svelte-check`; committed `aube-lock.yaml`; `index.html`, `src/main.ts` (`mount`) and a placeholder `App.svelte`; `svelte.config.js` (`vitePreprocess`); strict `tsconfig.json` (style-guide settings plus `verbatimModuleSyntax`, `isolatedModules`); `web/node_modules` and `web/dist` in `.gitignore`. Check each dependency's license and any `minimumReleaseAge` or `allowBuilds` report from aube ([#89](https://github.com/jordanpg/phonocompressor/issues/89))
+- [ ] Task 1.2: Wire `web/` into mise and the binding: `web/mise.toml` (aube 2.11.0; `install`, `dev`, `build`, `preview`, `check` tasks, with `dev` and `check` depending on `//crates/wasm:build`); `web` in `config_roots` and the project graph's dependency on `phono-wasm` so a core or binding change selects it; the `phonocompressor` alias to `target/wasm-pkg` (Vite and tsconfig, one mapping if Vite 8 can read tsconfig paths) with `server.fs.allow`; a Vite plugin serving `/phono.bin` and `/third-party-notices.html` in `dev` and `preview`, and copying the notices into `dist/`; `base: "./"`, `worker.format: "es"` ([#90](https://github.com/jordanpg/phonocompressor/issues/90))
+
+### Verification
+
+- [ ] A fresh `mise run //web:install` from the frozen lockfile works; `mise run //web:check` runs svelte-check clean and builds `dist/`
+- [ ] `mise run //web:dev` serves the placeholder page, and `/phono.bin` and `/third-party-notices.html` load
+- [ ] `mise run --affected` selects `web` for a change in `crates/wasm` or `crates/core`, and not for a change in `tools/`
+
+## Phase 2: Engine in a Worker
+
+The test page's Worker and request logic, typed, with no Svelte in it, so a later npm package can take it as it is.
+
+### Tasks
+
+- [ ] Task 2.1: Add `web/src/lib/engine/`: `protocol.ts` (typed `init`, request, `ready`, `failed`, `result` and `error` messages, using the generated `CompressOptions` and `Guess`), `worker.ts` (a port of `worker.js`: the data URL from `init`, the `.wasm` via `?url` and `initSync`, the same timings and sizes) and `client.ts` (start the Worker, a `ready` promise, `request(phrase, options)` resolving to guesses and time, a Worker load error with the build hint). No Svelte imports ([#91](https://github.com/jordanpg/phonocompressor/issues/91))
+
+### Verification
+
+- [ ] svelte-check is clean; the placeholder page reaches `ready` and runs one `compress` call (logged), and the built `dist/` does the same under `vite preview`
+
+## Phase 3: Test-page parity UI
+
+The Svelte port of `main.js` and `index.html`.
+
+### Tasks
+
+- [ ] Task 3.1: Add the UI: `engine-state.svelte.ts` (a class with `$state` fields for status and start-up, wrapping the client), `App.svelte` (title, intro, start-up line, status, error, notices footer), `CompressForm.svelte` (phrase, budget and top N, `novalidate`, empty inputs left out so the binding's defaults apply, input kept on error, button disabled while searching) and `Results.svelte` (keyed table and caption, with the "no string scores well" note); the test page's styles ([#92](https://github.com/jordanpg/phonocompressor/issues/92))
+- [ ] Task 3.2: Add `?bench` mode: `Bench.svelte` (the four parity phrases × 3 runs at the defaults, the table, the JSON dump), `window.benchResult` set on completion or failure, and the form hidden in this mode ([#93](https://github.com/jordanpg/phonocompressor/issues/93))
+
+### Verification
+
+- [ ] The parity phrases give the CLI's top guesses; empty phrase, budget 0 and `topN` 51 show the binding's messages and keep the input; a missing `phono.bin` shows the load error
+- [ ] Headless Chrome `?bench` on the built app: `window.benchResult` set, timings in line with PLAN.md's browser measurements; the build also works served from `/phonocompressor/`
+
+## Phase 4: Tooling and docs
+
+### Tasks
+
+- [ ] Task 4.1: Add Prettier (`prettier-plugin-svelte`, 100 columns) and ESLint (`eslint-plugin-svelte`, `typescript-eslint`) with `fmt`, `fmt:check` and `lint` tasks in `web/mise.toml`, picked up by the root tasks; a Prettier step for `web/**` in `hk.pkl`'s pre-commit; check that CI's `checks` job runs the `web` gates through `ci:affected` (aube installed by mise) with no workflow change, or make the smallest change that does; format and lint the existing code ([#94](https://github.com/jordanpg/phonocompressor/issues/94))
+- [ ] Task 4.2: Update the docs: `tech-stack.md` (aube decision record, the front-end and quality-tool rows, TypeScript 6.0 pin and why), the TypeScript style guide's overrides (formatter and linter chosen, `web/` exists), `workflow.md` (development commands, gates table), README (developing the web tool) and PLAN.md Phase 3 status; open the follow-up issue for bundled-JS notices ([#95](https://github.com/jordanpg/phonocompressor/issues/95))
+
+### Verification
+
+- [ ] `mise run fmt:check`, `mise run lint` and `mise run ci:affected` pass; a commit touching `web/` runs Prettier in pre-commit
+
+## Final Verification
+
+- [ ] All acceptance criteria in `spec.md` met
+- [ ] Quality gates pass (fmt, lint, svelte-check, build; Rust gates unaffected)
+- [ ] Documentation updated
+- [ ] Ready for review
+
+---
+
+_Generated by Conductor. Tasks will be marked [~] in progress and [x] complete._
