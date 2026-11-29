@@ -264,6 +264,11 @@ enum Command {
         /// Entries kept per search state at chunk boundaries.
         #[arg(long, default_value_t = SearchConfig::default().per_root, help_heading = "Search tuning")]
         per_root: usize,
+        /// Never spend a codepoint on a space between words.
+        ///
+        /// Words still split where a character's own reading ends in a space (CJK `嬶` "Kaka ").
+        #[arg(long, help_heading = "Search tuning")]
+        no_spaces: bool,
         /// Report where this string ranks among the generated candidates (for debugging the
         /// search).
         #[arg(long, value_name = "TEXT", help_heading = "Search tuning")]
@@ -406,6 +411,9 @@ enum Command {
         /// exists.
         #[arg(long, default_value = "tools/library-keys.tsv")]
         named_subset: PathBuf,
+        /// Search without spending a codepoint on a space between words (#11).
+        #[arg(long)]
+        no_spaces: bool,
     },
 }
 
@@ -630,6 +638,7 @@ fn run(cli: Cli) -> Result<(), String> {
             beam,
             per_state,
             per_root,
+            no_spaces,
             want,
             json,
         } => {
@@ -640,6 +649,7 @@ fn run(cli: Cli) -> Result<(), String> {
                 beam,
                 per_state,
                 per_root,
+                spaces: !no_spaces,
                 ..Default::default()
             };
             let t = Instant::now();
@@ -805,6 +815,7 @@ fn run(cli: Cli) -> Result<(), String> {
             by_script,
             subset,
             named_subset,
+            no_spaces,
         } => eval(
             &engine,
             &messages,
@@ -812,6 +823,11 @@ fn run(cli: Cli) -> Result<(), String> {
             by_script,
             subset.as_ref(),
             &named_subset,
+            &SearchConfig {
+                top_n: 1,
+                spaces: !no_spaces,
+                ..Default::default()
+            },
             progress,
         )?,
     }
@@ -915,6 +931,7 @@ impl<const N: usize> ByScript<N> {
     }
 }
 
+#[allow(clippy::too_many_arguments)]
 fn eval(
     engine: &Engine,
     path: &PathBuf,
@@ -922,6 +939,7 @@ fn eval(
     by_script: bool,
     subset: Option<&PathBuf>,
     named_subset: &PathBuf,
+    cfg: &SearchConfig,
     progress: Progress,
 ) -> Result<(), String> {
     let mut messages = load_messages(path)?;
@@ -941,10 +959,6 @@ fn eval(
         return Err("no messages to score".into());
     }
     let searcher = Searcher::new(engine);
-    let cfg = SearchConfig {
-        top_n: 1,
-        ..Default::default()
-    };
     let mut results: Vec<(&str, f32, f32)> = Vec::new(); // id, community, ours
     let mut stats = ByScript::<3>::new(); // community, ours, ours ≥ community
     let mut scored: Vec<(f32, &str, &str)> = Vec::new();
@@ -964,7 +978,7 @@ fn eval(
     for (id, unicode, phrase) in &messages {
         let target = engine.target_of(phrase);
         let their = engine.predict(unicode, &target, &engine.profile.predict);
-        let best = searcher.search(phrase, &cfg);
+        let best = searcher.search(phrase, cfg);
         let (our_text, our) = best
             .first()
             .map(|c| (c.text.clone(), c.fidelity))

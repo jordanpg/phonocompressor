@@ -1,0 +1,31 @@
+name = "exp21"
+description = """
+Is a space between pseudo-words worth its codepoint (#11)? The library entries where our top
+answer or the community's has a space between two runs of glyphs (keys in exp21.keys: 46 of our
+answers, 57 community texts). Arms:
+- spaced: our top answer for those 46 (ours-exp21-base.json: `phono eval --export`, limited to
+  the answers with an inner space);
+- nospace: for our 46 spaced answers, the top answer at the same budget with no space codepoint
+  (ours-exp21-nospace.json, `phono eval --no-spaces --subset`). The codepoint goes to glyphs, and
+  words split only where a glyph's own reading ends in a boundary (CJK `嬶` "Kaka ");
+- joined: the spaced answer with its spaces deleted, the same glyphs run together, one codepoint
+  fewer (ours-exp21-joined.json): what the boundary alone is worth;
+- the community text with its spaces deleted (community-exp21-joined.json); the original is
+  cached from exp15–exp16.
+The files are gitignored (they contain the library's phrases). Both joined files delete every
+space from `unicode`: `jq 'map(map_values(.unicode |= gsub(" "; "")))' IN > OUT`, IN being
+ours-exp21-base.json and sample/library.json. Same model, voice and seeds as exp1.
+"""
+# Stand-in for "weeb" (Edward), which free accounts can't use via the API. See exp0.toml.
+voice_id = "pNInz6obpgDQGcFmaJgB"
+models = ["eleven_flash_v2_5"]
+seeds = [1, 2]
+max_credits = 700
+cases_from = [
+    "sample/library.json",
+    "data/generated/ours-exp21-base.json",
+    "data/generated/ours-exp21-nospace.json",
+    "data/generated/ours-exp21-joined.json",
+    "data/generated/community-exp21-joined.json",
+]
+cases_keys = "tools/experiments/exp21.keys"

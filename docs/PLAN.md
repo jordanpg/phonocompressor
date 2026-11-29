@@ -1767,6 +1767,53 @@ branch `kepler/4-learn-pseudoword-readings`.
   never tested, and Flash read it /s/.
 - **So Flash has no respellings,** and the mechanism stays on the branch.
 
+**exp21 result (real TTS, 2026-11-29, 506 credits; 7076/10000 used after): a
+space between pseudo-words is worth its codepoint (#11).** Setup: the 89
+library entries where our top answer (46) or the community text (57) has a
+space between two runs of glyphs (`tools/experiments/exp21.keys`). Each spaced
+text is compared with what it would be without the space:
+- **nospace:** our top answer at the same budget of 6, searched with no space
+  codepoint (`phono eval --no-spaces`, `SearchConfig::spaces`). Words then split
+  only where a glyph's own reading ends in a boundary (CJK `嬶` "Kaka "). The
+  freed codepoint goes to glyphs, or isn't used;
+- **joined:** the same glyphs with the space deleted, one codepoint fewer: the
+  boundary alone;
+- **community joined:** the community text with its spaces deleted.
+
+528 clips (246 new), same model, voice and seeds as exp1. Truth is the mean of
+phone fidelity and Whisper similarity, averaged over both seeds.
+
+| comparison | n | truth, spaced → without | predicted | without better / tied / worse (±0.05) |
+|---|---|---|---|---|
+| ours → nospace (same budget) | 46 | 0.884 → 0.815 | 0.974 → 0.939 | 6 / 17 / 23 |
+| ours → joined (same glyphs) | 46 | 0.884 → 0.813 | 0.974 → 0.901 | 3 / 22 / 21 |
+| community → joined | 57 | 0.877 → 0.823 | 0.875 → 0.855 | 7 / 26 / 24 |
+
+- **Both measures agree.** Whisper similarity falls more (0.913 → 0.825 for
+  nospace), but phone fidelity falls too (0.855 → 0.804), so the space changes
+  the audio, not just how Whisper splits words.
+- **Spending the codepoint on glyphs doesn't make up for the boundary.** In 17
+  of the 46 the no-space search simply drops the space (0.935 → 0.845). The 21
+  that use the codepoint for other glyphs lose the most (0.871 → 0.776).
+- **The exception is a free boundary:** the 8 no-space answers that gain a CJK
+  glyph with a trailing boundary are heard a little better (0.811 → 0.851). That
+  is too few to change the CJK risk.
+- **The search already spends the space where it does:** with spaces allowed,
+  the predictor ranks 23 of the 29 clearly different ours/nospace pairs right.
+  Even the 10 spaced answers under budget, which had room for a glyph, lose
+  without the space (0.863 → 0.818).
+- **But the predictor under-prices a lost boundary,** most where glyphs replace
+  the space (predicted −0.025, heard −0.095) and on community texts (predicted
+  −0.020, heard −0.054, 20 of 31 pairs ranked right). 46 of our 298 answers
+  have a space, and exp16 named words run together as a top cause of
+  over-prediction. A stronger join penalty in `words::judge` / `Predict` could
+  move more answers to a space. It needs a refit and a live check of the
+  changed answers (as in exp18), not part of this experiment.
+
+So spaces stay as they are (`SearchConfig::spaces` defaults on).
+`--no-spaces` on `phono compress` and `phono eval` remains for experiments like
+this one.
+
 Known limitations / next steps (in priority order after exp2; status as of exp9):
 
 0. ~~**Make re-ranking robust to reading uncertainty.**~~ Done in v2–v4:
@@ -2074,8 +2121,11 @@ To do:
   Multilingual v2 has one since exp14; Flash stays the default.
   The real voice is still unmeasured: the free-tier API can't use Voice
   Library voices, so the harness uses premade Adam.
-- Whether a space between pseudo-words is worth its codepoint
-  (`ꆌ rizz` suggests yes for word boundaries).
+- ~~Whether a space between pseudo-words is worth its codepoint
+  (`ꆌ rizz` suggests yes for word boundaries).~~ Yes (exp21, #11): without
+  it, the same answers are heard 0.05–0.07 worse, and the freed codepoint
+  spent on glyphs doesn't make up for it. The predictor under-prices the loss,
+  so a stronger join penalty is the next thing to try.
 - ~~How far to trust the "close enough" behaviour the samples show. The
   harness scores should set the threshold, not intuition.~~ Set from the
   clips (#10): 0.90 on Flash v2.5 and 0.88 on Multilingual v2, re-checked
