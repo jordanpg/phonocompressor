@@ -4,7 +4,7 @@
   "type": "feature",
   "status": "in_progress",
   "created": "2026-11-29T00:00:00Z",
-  "updated": "2026-11-30T02:39:45Z",
+  "updated": "2026-11-30T03:26:00Z",
   "issue": 88,
   "parent_issue": 1,
   "task_issues": {
@@ -22,15 +22,16 @@
   },
   "tasks": {
     "total": 7,
-    "completed": 5
+    "completed": 6
   },
   "current_phase": 4,
-  "current_task": "4.1",
+  "current_task": "4.2",
   "commits": [
     "5e3f235: feat(web): create the svelte + vite project with aube (web-scaffold_20261129)",
     "e9a3e94: build(web): wire web/ into mise and the wasm binding (web-scaffold_20261129)",
     "8c0e4c1: feat(web): add the engine worker, protocol and client (web-scaffold_20261129)",
     "e7d28c4: feat(web): port the test page ui to svelte (web-scaffold_20261129)",
-    "8f806fd: feat(web): add the ?bench mode (web-scaffold_20261129)"
+    "8f806fd: feat(web): add the ?bench mode (web-scaffold_20261129)",
+    "f2a21c8: build(web): add prettier, eslint and the hk prettier step (web-scaffold_20261129)"
   ]
 }
