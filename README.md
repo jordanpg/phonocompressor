@@ -32,7 +32,7 @@ The full design, experiment write-ups and decision history are in [`docs/PLAN.md
 
 ## Status
 
-The native CLI works end to end (about 1.5–3 s per phrase in release). The browser binding (`crates/wasm`) works too: it returns the same guesses as the CLI and runs in Chrome and Firefox, about 0.4 s to start and 2–6 s for a first search (see PLAN.md, Phase 3). The web front end and its deployment are not built yet.
+The native CLI works end to end (about 1.5–3 s per phrase in release). The browser binding (`crates/wasm`) works too: it returns the same guesses as the CLI and runs in Chrome and Firefox, about 0.4 s to start and 2–6 s for a first search (see PLAN.md, Phase 3). The web front end (`web/`, Svelte + Vite) is scaffolded: it does what the binding's test page does, with the engine in a Web Worker. Its real UI and its deployment are not built yet.
 
 **Scope today:** the engine targets two ElevenLabs models, each calibrated against its own recorded output:
 
@@ -51,6 +51,7 @@ Against a set of hand-made reference messages (34 samples, Whisper transcripts o
 | `crates/builder` | Builds `data/generated/phono.bin` from Phoible, CMUdict, the G2P model and the transliteration table. |
 | `crates/cli` | The `phono` command-line tool. |
 | `crates/wasm` | Browser binding (wasm-bindgen): `Engine` and a typed `compress()`, plus a test page (`www/`) and a parity check against the CLI (`parity/`). |
+| `web/` | The web tool (TypeScript, Svelte 5, Vite 8; aube): for now the test page's features, with the engine in a Web Worker. |
 | `tools/` | Python harness (uv): ElevenLabs synthesis, local Whisper/wav2vec2 transcription, experiment reports. |
 | `tools/experiments/` | Experiment definitions (`exp0`–`exp9`). |
 | `docs/PLAN.md` | Design, results and decisions. |
@@ -58,7 +59,7 @@ Against a set of hand-made reference messages (34 samples, Whisper transcripts o
 
 ## Getting started
 
-Requirements: [mise](https://mise.jdx.dev/) (it installs Rust with the wasm32 target, uv, fnox, Node, the wasm-bindgen CLI and cargo-about), and a clone with submodules.
+Requirements: [mise](https://mise.jdx.dev/) (it installs Rust with the wasm32 target, uv, fnox, Node, the wasm-bindgen CLI, cargo-about and aube), and a clone with submodules.
 
 ```sh
 git clone --recurse-submodules https://github.com/jordanpg/phonocompressor.git
@@ -67,7 +68,7 @@ cd phonocompressor
 mise run data      # build data/generated/phono.bin (~15 s; skipped when it is up to date)
 ```
 
-Tasks are split across mise configs: the root (`data`, `phono`, `fmt`, `fmt:check`, `lint`, `test`, `ci`, `ci:affected`, `hooks`), the harness in `tools/`, and each crate in `crates/` (`lint`, `test`; the CLI's `e2e`, and the binding's build tasks too). Project tasks are named by path, such as `mise run //tools:synth`; `mise tasks --all` lists them all. Each task installs the tools it needs on first run; `mise install --monorepo` installs them all up front. `mise run ci` runs the format, lint, test and wasm32 checks that GitHub Actions runs (CI also runs `//crates/cli:e2e` and the wasm parity check), and `mise run ci:affected` runs them only in the projects changed since `origin/main` (and the ones that depend on them). `mise run hooks` turns on the git hooks (`hk.pkl`): each commit formats and lints its staged files, and each push runs `ci:affected`. The `post-checkout` hook sets up each new git worktree from the main checkout: it symlinks the gitignored `fnox.toml`, `sample/` and `.cache/harness/` (so secrets and paid TTS clips are shared) and clones the submodules from the main checkout's copies. For a worktree made before the hook existed, run `.githooks/post-checkout 0000000000000000000000000000000000000000 HEAD 1` from its root.
+Tasks are split across mise configs: the root (`data`, `phono`, `fmt`, `fmt:check`, `lint`, `test`, `ci`, `ci:affected`, `hooks`), the harness in `tools/`, each crate in `crates/` (`lint`, `test`; the CLI's `e2e`, and the binding's build tasks too), and the web tool in `web/`. Project tasks are named by path, such as `mise run //tools:synth`; `mise tasks --all` lists them all. Each task installs the tools it needs on first run; `mise install --monorepo` installs them all up front. `mise run ci` runs the format, lint, test, wasm32 and web checks that GitHub Actions runs (CI also runs `//crates/cli:e2e` and the wasm parity check), and `mise run ci:affected` runs them only in the projects changed since `origin/main` (and the ones that depend on them). `mise run hooks` turns on the git hooks (`hk.pkl`): each commit formats and lints its staged files, and each push runs `ci:affected`. The `post-checkout` hook sets up each new git worktree from the main checkout: it symlinks the gitignored `fnox.toml`, `sample/` and `.cache/harness/` (so secrets and paid TTS clips are shared) and clones the submodules from the main checkout's copies. For a worktree made before the hook existed, run `.githooks/post-checkout 0000000000000000000000000000000000000000 HEAD 1` from its root.
 
 ### CLI
 
@@ -123,6 +124,20 @@ mise run //crates/wasm:check     # phono-core and phono-wasm build for wasm32
 mise run //crates/wasm:parity    # same guesses as `phono compress --json` on crates/wasm/parity/cases.json (Node)
 mise run //crates/wasm:serve     # test page at http://127.0.0.1:8000/; open /?bench to time it
 ```
+
+### Web tool
+
+`web/` is the browser front end: TypeScript, Svelte 5 and Vite 8 (no SvelteKit), with [aube](https://aube.sh/) as its package manager. For now it does what the binding's test page does: a phrase, a codepoint budget and a result count; the results table; the start-up times; and `?bench`, which times the four parity phrases and sets `window.benchResult`. The engine runs in a module Web Worker (`web/src/lib/engine/`, no Svelte in it), and the app imports the binding as `phonocompressor`, which points at `target/wasm-pkg` until it is published as a package.
+
+```sh
+mise run data                    # phono.bin, which dev and preview serve at /phono.bin
+mise run //web:dev               # http://localhost:5173/ with hot reload (builds the binding first)
+mise run //web:check             # svelte-check, then vite build into web/dist
+mise run //web:preview           # serve the build at http://localhost:4173/; open /?bench to time it
+mise run //web:lint              # ESLint; //web:fmt runs Prettier
+```
+
+The build (`web/dist`) works from any path, such as `/phonocompressor/` on GitHub Pages. It includes the binding's third-party notices but not `phono.bin`, which a deploy adds from a `phono-data` release.
 
 ### Test harness
 

@@ -220,6 +220,7 @@ crates/core      phone features, scoring, search — no I/O, builds for wasm32
 crates/builder   native: Phoible + CMUdict + transliteration table + Unihan → one binary data file
 crates/wasm      wasm-bindgen binding (the caller fetches the data file), test page, CLI parity check
 crates/cli       native CLI for iterating
+web/             web tool: TypeScript + Svelte + Vite over the binding, engine in a Web Worker
 tools/           Python (uv, run via mise): ElevenLabs harness, ASR, evaluation
 sample/          community sample messages (test set)
 ```
@@ -1921,9 +1922,12 @@ phone-to-spelling table from CMUdict alignments.
 
 ### Phase 3 — WASM
 
-**Status (2026-11-25):** the binding is done (#14). `crates/wasm` builds for wasm32, gives the
+**Status (2026-11-29):** the binding is done (#14). `crates/wasm` builds for wasm32, gives the
 same guesses as `phono compress`, and runs in Chrome and Firefox from a plain test page. The
-Svelte front end and the GitHub Pages deploy are the next track (#1).
+front end is scaffolded (#88): `web/` is TypeScript, Svelte 5 and Vite 8 (no SvelteKit), with
+aube as its package manager, and does what the test page does, with the engine in a module Web
+Worker that imports the binding as `phonocompressor`. Still to come under #1: the real UI,
+notices for the bundled JavaScript (#96), and the GitHub Pages deploy of `web/`.
 
 wasm-bindgen API (`crates/wasm`; TypeScript types generated with `tsify`):
 
@@ -2001,8 +2005,10 @@ What this says:
   Worker keeps the page responsive meanwhile.
 - The download is the data file: 7.5 MB gzipped against 0.15 MB of code. At 20 Mbit/s that is
   about 3 s. Shrinking it is #3. Since data format 3 (2026-11-29) it is 3.03 MB gzipped (5.81 MB
-  raw), about 1.2 s at 20 Mbit/s. Its decode time didn't change measurably in Node; the
-  browsers weren't re-timed.
+  raw), about 1.2 s at 20 Mbit/s. Its decode time didn't change measurably in Node. In
+  headless Chrome 158, `web/`'s `?bench` (2026-11-29, built app) decoded it in 0.22–0.41 s,
+  with the engine ready in 0.24–0.45 s and the page usable in 0.34–0.58 s; search times were
+  in line with the Chrome ranges above.
 - Decoding `phono.bin` costs 0.3–0.4 s once per page load; compiling the `.wasm` is negligible.
 - Native search here took 1.5–3.2 s per phrase, slower than the "about 2.4 s" Phase 1 noted.
 
