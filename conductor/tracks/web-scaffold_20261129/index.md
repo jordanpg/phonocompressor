@@ -1,7 +1,7 @@
 # Track: Scaffold the Svelte front end
 
 **ID:** web-scaffold_20261129
-**Status:** Pending
+**Status:** Complete (2026-11-29)
 **Issue:** [#88](https://github.com/jordanpg/phonocompressor/issues/88) (sub-issue of [#1 Ship the WASM web tool](https://github.com/jordanpg/phonocompressor/issues/1))
 
 ## Documents

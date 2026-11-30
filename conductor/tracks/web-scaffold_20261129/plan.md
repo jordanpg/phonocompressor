@@ -4,7 +4,7 @@
 **Spec:** [spec.md](./spec.md)
 **Issue:** [#88](https://github.com/jordanpg/phonocompressor/issues/88) (sub-issue of [#1](https://github.com/jordanpg/phonocompressor/issues/1))
 **Created:** 2026-11-29
-**Status:** [~] In Progress
+**Status:** [x] Complete (2026-11-29; follow-up #96)
 
 ## Overview
 
@@ -68,19 +68,19 @@ The Svelte port of `main.js` and `index.html`.
 
 - [x] Task 4.1: Add Prettier (`prettier-plugin-svelte`, 100 columns) and ESLint (`eslint-plugin-svelte`, `typescript-eslint`) with `fmt`, `fmt:check` and `lint` tasks in `web/mise.toml`, picked up by the root tasks; a Prettier step for `web/**` in `hk.pkl`'s pre-commit; check that CI's `checks` job runs the `web` gates through `ci:affected` (aube installed by mise) with no workflow change, or make the smallest change that does; format and lint the existing code ([#94](https://github.com/jordanpg/phonocompressor/issues/94))
   - Prettier 3.10 (`.prettierrc.json`: 100 columns, `prettier-plugin-svelte`; `.prettierignore` skips `dist/` and the lockfile) and ESLint 10 (`eslint.config.js`: `@eslint/js` recommended, typescript-eslint 8.74 `recommendedTypeChecked` through the project service, eslint-plugin-svelte 3.24 `recommended` + `prettier`, `globals`). The type-aware rules are the reason `lint` depends on `//crates/wasm:build`, and it runs with `--max-warnings 0`. `tsconfig.node.json` now also checks `svelte.config.js` and `eslint.config.js` (`allowJs`, `checkJs`), since the project service needs every linted file in a tsconfig. The hk step runs in `web/` as `mise x -- aube exec prettier` (`check_list_files`, `check`, `fix`), so `web/mise.toml`'s aube is on PATH and `aube exec` installs `node_modules` if needed; ESLint stays on push. CI needs no workflow change: `mise run` installs a project's tools when one of its tasks runs (`task.run_auto_install`), as CI's wasm job already relies on for wasm-bindgen and cargo-about. The root `ci` task (CI on `main`) gained `//web:check`, since it named `//crates/wasm:check` alone; `ci:affected` already reaches `//web:check` through `--affected check`. `mise run ci:affected origin/main` passed after deleting `web/node_modules`. Prettier changed only one paragraph's wrapping in `App.svelte`; ESLint found nothing. New licenses: BlueOak-1.0.0 (minimatch and a glob helper, under ESLint), permissive; nothing new ships in `dist/`.
-- [~] Task 4.2: Update the docs: `tech-stack.md` (aube decision record, the front-end and quality-tool rows, TypeScript 6.0 pin and why), the TypeScript style guide's overrides (formatter and linter chosen, `web/` exists), `workflow.md` (development commands, gates table), README (developing the web tool) and PLAN.md Phase 3 status; open the follow-up issue for bundled-JS notices ([#95](https://github.com/jordanpg/phonocompressor/issues/95))
+- [x] Task 4.2: Update the docs: `tech-stack.md` (aube decision record, the front-end and quality-tool rows, TypeScript 6.0 pin and why), the TypeScript style guide's overrides (formatter and linter chosen, `web/` exists), `workflow.md` (development commands, gates table), README (developing the web tool) and PLAN.md Phase 3 status; open the follow-up issue for bundled-JS notices ([#95](https://github.com/jordanpg/phonocompressor/issues/95))
   - `tech-stack.md`: the overview row, a `web/` section (engine module, binding import, state, the assets plugin, base path, sizes and timings, dev dependencies) in place of the planned one, aube, Prettier, ESLint and svelte-check in the tools table, the front-end testing row, the CI and hook lines, the Svelte + Vite decision updated (no SvelteKit), new decisions for aube and the TypeScript 6.0 pin, `custom:web` in place of `depends_add` in the hk decision, and aube and TypeScript in the version table. The TypeScript style guide's overrides: runes and state conventions, the strict extras, the formatter and linter, the engine boundary. `workflow.md`: format and lint rows, new Web check and Web in a browser gates, `aube licenses` in the licensing gate, the CI and hooks paragraph, and the `//web:` commands. README: status, layout, requirements, the task list, and a Web tool section. PLAN.md Phase 3: status, Chrome's decode and start-up times on data format 3, and `web/` in the repo layout. Opened [#96](https://github.com/jordanpg/phonocompressor/issues/96) for the bundled JavaScript's notices, a Task under #1, P1, S. aube's README link is aube.sh: its GitHub repo moved from `jdx/aube` to `aubepkg/aube`.
 
 ### Verification
 
-- [ ] `mise run fmt:check`, `mise run lint` and `mise run ci:affected` pass; a commit touching `web/` runs Prettier in pre-commit
+- [x] `mise run fmt:check`, `mise run lint` and `mise run ci:affected` pass; a commit touching `web/` runs Prettier in pre-commit
 
 ## Final Verification
 
-- [ ] All acceptance criteria in `spec.md` met
-- [ ] Quality gates pass (fmt, lint, svelte-check, build; Rust gates unaffected)
-- [ ] Documentation updated
-- [ ] Ready for review
+- [x] All acceptance criteria in `spec.md` met
+- [x] Quality gates pass (fmt, lint, svelte-check, build; Rust gates unaffected)
+- [x] Documentation updated
+- [x] Ready for review
 
 ---
 

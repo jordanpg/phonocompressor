@@ -3,7 +3,7 @@
 **Track ID:** web-scaffold_20261129
 **Type:** Feature
 **Created:** 2026-11-29
-**Status:** Approved
+**Status:** Complete (2026-11-29)
 **Issue:** [#88 Scaffold the Svelte front end](https://github.com/jordanpg/phonocompressor/issues/88), a sub-issue of [#1 Ship the WASM web tool](https://github.com/jordanpg/phonocompressor/issues/1)
 
 ## Summary
@@ -25,12 +25,12 @@ As the developer building the web tool, I want a working Svelte + Vite project t
 
 ## Acceptance Criteria
 
-- [ ] **Standalone aube project.** `web/` has a `package.json` (private, `"packageManager": "aube@2.11.0"`) and a committed `aube-lock.yaml`. `web/mise.toml` pins aube 2.11.0. A clean install with the frozen lockfile works. Every dependency's license is checked.
-- [ ] **mise tasks.** `web/mise.toml` has `install`, `dev`, `build`, `preview`, `check` (svelte-check, then `vite build`), `lint`, `fmt` and `fmt:check`. `web` is in `config_roots`. The root `fmt`, `fmt:check` and `lint` tasks and `ci:affected`'s `check` run them, and a change to `crates/core` or `crates/wasm` selects `web` under `--affected`. `dev` and `check` build the binding first.
-- [ ] **Test-page parity.** `mise run //web:dev` serves an app that does what the test page does: phrase, budget and top-N inputs (`novalidate`, so the binding's errors show); a results table with #, text, Latin, phones, score and close enough; the caption, including the "no string scores well" note; the start-up line (version, fetch/compile/decode times, sizes); errors shown without losing the input; a third-party notices link; and `?bench` (the four parity phrases × 3 runs, the table, the JSON dump and `window.benchResult`). The top guesses for `crates/wasm/parity/cases.json` match the CLI.
-- [ ] **Engine boundary ready for a package.** The engine runs in a module Web Worker. The Worker, its message protocol and the client live in `web/src/lib/engine/` with no Svelte imports. The data URL reaches the Worker in an `init` message instead of being hard-coded. The binding is imported by the bare name `phonocompressor` (a Vite alias and a tsconfig path to `target/wasm-pkg`), and its types come from the generated `.d.ts`.
-- [ ] **Builds for a sub-path.** `vite build` output works when served from `/phonocompressor/` (the Pages project site) and from `/`.
-- [ ] **Docs.** `tech-stack.md` (aube decision, the front-end rows, the TypeScript pin), the TypeScript style guide's overrides, `workflow.md` (commands and gates), README and PLAN.md Phase 3 describe `web/`.
+- [x] **Standalone aube project.** `web/` has a `package.json` (private, `"packageManager": "aube@2.11.0"`) and a committed `aube-lock.yaml`. `web/mise.toml` pins aube 2.11.0. A clean install with the frozen lockfile works. Every dependency's license is checked.
+- [x] **mise tasks.** `web/mise.toml` has `install`, `dev`, `build`, `preview`, `check` (svelte-check, then `vite build`), `lint`, `fmt` and `fmt:check`. `web` is in `config_roots`. The root `fmt`, `fmt:check` and `lint` tasks and `ci:affected`'s `check` run them, and a change to `crates/core` or `crates/wasm` selects `web` under `--affected`. `dev` and `check` build the binding first.
+- [x] **Test-page parity.** `mise run //web:dev` serves an app that does what the test page does: phrase, budget and top-N inputs (`novalidate`, so the binding's errors show); a results table with #, text, Latin, phones, score and close enough; the caption, including the "no string scores well" note; the start-up line (version, fetch/compile/decode times, sizes); errors shown without losing the input; a third-party notices link; and `?bench` (the four parity phrases × 3 runs, the table, the JSON dump and `window.benchResult`). The top guesses for `crates/wasm/parity/cases.json` match the CLI.
+- [x] **Engine boundary ready for a package.** The engine runs in a module Web Worker. The Worker, its message protocol and the client live in `web/src/lib/engine/` with no Svelte imports. The data URL reaches the Worker in an `init` message instead of being hard-coded. The binding is imported by the bare name `phonocompressor` (a Vite alias and a tsconfig path to `target/wasm-pkg`), and its types come from the generated `.d.ts`.
+- [x] **Builds for a sub-path.** `vite build` output works when served from `/phonocompressor/` (the Pages project site) and from `/`.
+- [x] **Docs.** `tech-stack.md` (aube decision, the front-end rows, the TypeScript pin), the TypeScript style guide's overrides, `workflow.md` (commands and gates), README and PLAN.md Phase 3 describe `web/`.
 
 ## Dependencies
 
