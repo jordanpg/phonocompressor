@@ -101,14 +101,16 @@ depends = ["//...:test"]
 # --- Gates: what CI and the git hooks run (hk.pkl; `mise run hooks` installs them) ---
 
 # One step at a time, so a failure is easy to find in the log. CI's wasm job adds the data build,
-# the license gate and the parity check, which take longer and need phono.bin.
+# the parity check and the CLI's end-to-end tests, which take longer and need phono.bin. The
+# `check` steps are every project's that has one (ci:affected runs the same through --affected).
 [tasks.ci]
-description = "Run every fast gate CI runs: fmt:check, lint, test, then the wasm32 build check"
+description = "Run every fast gate CI runs: fmt:check, lint, test, the wasm32 build check, then web/'s type check and build"
 run = [
   { task = "fmt:check" },
   { task = "lint" },
   { task = "test" },
   { task = "//crates/wasm:check" },
+  { task = "//web:check" },
 ]
 
 # The same gates, in only the projects that changed since BASE (by merge base, plus uncommitted

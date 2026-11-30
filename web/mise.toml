@@ -32,3 +32,23 @@ run = "aube run preview"
 description = "Type-check web/ (svelte-check, then tsc for vite.config.ts), then build it"
 depends = [":install", "//crates/wasm:build"]
 run = ["aube run check", "aube run build"]
+
+# --- Formatting & linting; the root fmt, fmt:check and lint run these too ---
+# Prettier (with prettier-plugin-svelte) at 100 columns, as rustfmt and ruff; config in
+# .prettierrc.json. hk's pre-commit also runs it on staged web/ files.
+
+[tasks.fmt]
+description = "Format web/ (Prettier)"
+depends = [":install"]
+run = "aube run fmt"
+
+[tasks."fmt:check"]
+description = "Check web/'s formatting without changing files (Prettier)"
+depends = [":install"]
+run = "aube run fmt:check"
+
+# ESLint's type-aware rules read the binding's types, so the binding is built first.
+[tasks.lint]
+description = "Lint web/ (ESLint with typescript-eslint and eslint-plugin-svelte; warnings are errors)"
+depends = [":install", "//crates/wasm:build"]
+run = "aube run lint --max-warnings 0"

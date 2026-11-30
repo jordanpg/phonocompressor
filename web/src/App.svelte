@@ -53,9 +53,9 @@
 <main>
   <h1>phonocompressor</h1>
   <p class="muted">
-    Early build of the web tool, with the features of the engine's test page. The engine runs in
-    a Web Worker, off the main thread. Results are guesses: the TTS doesn't read a string the same
-    way every time. Add <code>?bench</code> to the URL to time the parity phrases.
+    Early build of the web tool, with the features of the engine's test page. The engine runs in a
+    Web Worker, off the main thread. Results are guesses: the TTS doesn't read a string the same way
+    every time. Add <code>?bench</code> to the URL to time the parity phrases.
   </p>
   {#if startupLine}
     <p class="muted">{startupLine}</p>

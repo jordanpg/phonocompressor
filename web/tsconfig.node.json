@@ -1,5 +1,6 @@
 {
-  // Build-time config that runs in Node: vite.config.ts and its plugins in vite/.
+  // Build-time config that runs in Node: vite.config.ts and its plugins in vite/, and the
+  // svelte and eslint configs (checked as JavaScript).
   "compilerOptions": {
     "tsBuildInfoFile": "./node_modules/.tmp/tsconfig.node.tsbuildinfo",
     "target": "es2023",
@@ -13,11 +14,13 @@
     "isolatedModules": true,
     "moduleDetection": "force",
     "erasableSyntaxOnly": true,
+    "allowJs": true,
+    "checkJs": true,
 
     "strict": true,
     "noUncheckedIndexedAccess": true,
     "noImplicitReturns": true,
     "noFallthroughCasesInSwitch": true
   },
-  "include": ["vite.config.ts", "vite/**/*.ts"]
+  "include": ["vite.config.ts", "vite/**/*.ts", "svelte.config.js", "eslint.config.js"]
 }
