@@ -8,6 +8,7 @@
 //! is in a [`model::ModelProfile`]; the [`Engine`] is built for one.
 
 pub mod chunks;
+pub mod count;
 pub mod data;
 pub mod features;
 pub mod g2p;

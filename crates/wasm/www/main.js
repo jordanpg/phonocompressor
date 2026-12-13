@@ -95,7 +95,7 @@ async function runForm() {
   $("go").disabled = true;
   $("error").hidden = true;
   $("status").textContent = "Searching…";
-  const options = { maxCodepoints: numberOption("max"), topN: numberOption("top") };
+  const options = { budget: numberOption("max"), topN: numberOption("top") };
   try {
     const { guesses, ms } = await request($("phrase").value, options);
     $("status").textContent = `Searched in ${secs(ms)}.`;

@@ -111,11 +111,11 @@ import init, { Engine } from "./pkg/phono_wasm.js";
 
 await init();
 const engine = new Engine(new Uint8Array(await (await fetch("phono.bin")).arrayBuffer()));
-engine.compress("bad dream", { maxCodepoints: 6, topN: 10 });
-// → [{ text, latin, phones, score, closeEnough }, …]
+engine.compress("bad dream", { budget: 6, topN: 10 });
+// → [{ text, latin, phones, score, closeEnough, graphemes, codepoints }, …]
 ```
 
-Options: `model` (default `eleven_flash_v2_5`), `maxCodepoints` (1–30, default 6), `topN` (1–50, default 10) and `allowedScripts` (names such as `latin`, `hangul`, `yi`; default: the model's default scripts). Invalid input throws an `Error` that says what to change. When no guess has `closeEnough`, no string within the budget scores well, and the page should say so. The TypeScript types are generated into `phono_wasm.d.ts`.
+Options: `model` (default `eleven_flash_v2_5`), `budget` (1–30, default 6), `count` (the budget's unit, `"graphemes"` or `"codepoints"`, default `"codepoints"`), `maxCodepoints` (a cap in either unit, 1–500, default 500), `topN` (1–50, default 10) and `allowedScripts` (names such as `latin`, `hangul`, `yi`; default: the model's default scripts). Invalid input throws an `Error` that says what to change. When no guess has `closeEnough`, no string within the budget scores well, and the page should say so. The TypeScript types are generated into `phono_wasm.d.ts`.
 
 ```sh
 mise run //crates/wasm:build     # target/wasm-pkg: .wasm, JS glue, .d.ts, third-party notices

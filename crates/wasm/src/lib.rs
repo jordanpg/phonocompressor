@@ -8,10 +8,11 @@
 //!
 //! TypeScript types for the options and results come from `tsify`'s derive (`Ts<T>` at the
 //! boundary). Options are read field by field rather than through `Ts::to_rust`:
-//! serde-wasm-bindgen ignores unknown keys, so a typo like `maxCodepoint` would be dropped
+//! serde-wasm-bindgen ignores unknown keys, so a typo like `budgt` would be dropped
 //! silently, and its type errors don't name the field.
 
 use phono_core::chunks::Scripts;
+use phono_core::count::{self, CountMode};
 use phono_core::model::{self, ModelProfile};
 use phono_core::phone::fmt_word_phones;
 use phono_core::search::{Candidate, SearchConfig, Searcher};
@@ -20,9 +21,12 @@ use std::ops::RangeInclusive;
 use tsify::{Ts, Tsify};
 use wasm_bindgen::prelude::*;
 
-/// Codepoint budgets [`Engine::compress`] accepts. Search time grows slowly with the budget
-/// (native, "hundred thousand apartments": 3.1 s at 6, 3.8 s at 30).
-pub const MAX_CODEPOINTS: RangeInclusive<u32> = 1..=30;
+/// Budgets [`Engine::compress`] accepts, in either unit. Search time grows slowly with the
+/// budget (native, "hundred thousand apartments": 3.1 s at 6 codepoints, 3.8 s at 30).
+pub const BUDGET: RangeInclusive<u32> = 1..=30;
+
+/// Codepoint caps [`Engine::compress`] accepts: up to the long-form TTS's limit.
+pub const MAX_CODEPOINTS: RangeInclusive<u32> = 1..=count::MAX_CODEPOINTS as u32;
 
 /// Result counts [`Engine::compress`] accepts.
 pub const TOP_N: RangeInclusive<u32> = 1..=50;
@@ -34,7 +38,14 @@ pub struct CompressOptions {
     /// ElevenLabs model id. Default: `eleven_flash_v2_5`.
     #[tsify(optional)]
     pub model: Option<String>,
-    /// Codepoint budget, spaces included: a whole number from 1 to 30. Default: 6.
+    /// The budget in `count`'s unit, spaces included: a whole number from 1 to 30. Default: 6.
+    #[tsify(optional)]
+    pub budget: Option<f64>,
+    /// How the budget is counted: `"graphemes"`, as the chat's character counter does, or
+    /// `"codepoints"`, as the long-form TTS does. Default: `"codepoints"`.
+    #[tsify(optional, type = "\"graphemes\" | \"codepoints\"")]
+    pub count: Option<String>,
+    /// A codepoint cap that holds in either unit: a whole number from 1 to 500. Default: 500.
     #[tsify(optional)]
     pub max_codepoints: Option<f64>,
     /// How many guesses to return at most: a whole number from 1 to 50. Default: 10.
@@ -47,7 +58,14 @@ pub struct CompressOptions {
 }
 
 /// The option names `compress` accepts: [`CompressOptions`]'s fields in camelCase.
-pub const OPTION_NAMES: [&str; 4] = ["model", "maxCodepoints", "topN", "allowedScripts"];
+pub const OPTION_NAMES: [&str; 6] = [
+    "model",
+    "budget",
+    "count",
+    "maxCodepoints",
+    "topN",
+    "allowedScripts",
+];
 
 /// Reject option names `compress` doesn't know, so a typo is an error rather than ignored.
 pub fn check_option_names<S: AsRef<str>>(names: &[S]) -> Result<(), String> {
@@ -77,6 +95,10 @@ pub struct Guess {
     /// `score` reaches the model's close-enough cut, measured on its harness clips (0.90 on
     /// Flash v2.5). When no guess is close enough, tell the user no result scores well.
     pub close_enough: bool,
+    /// Its length in graphemes, as the chat counts it.
+    pub graphemes: usize,
+    /// Its length in codepoints.
+    pub codepoints: usize,
 }
 
 impl Guess {
@@ -87,6 +109,8 @@ impl Guess {
             phones: fmt_word_phones(c.words.iter().map(|w| w.phones.as_slice())),
             score: c.fidelity,
             close_enough: profile.is_close_enough(c.fidelity),
+            graphemes: c.graphemes,
+            codepoints: c.codepoints,
         }
     }
 }
@@ -114,7 +138,13 @@ impl Request {
             None => Scripts::Default,
         };
         let defaults = SearchConfig::default();
+        let count = match &options.count {
+            Some(name) => CountMode::from_name(name)?,
+            None => defaults.count,
+        };
         let config = SearchConfig {
+            budget: in_range("budget", options.budget, BUDGET, defaults.budget)?,
+            count,
             max_codepoints: in_range(
                 "maxCodepoints",
                 options.max_codepoints,
@@ -225,6 +255,8 @@ fn options_from_js(js: &JsValue) -> Result<CompressOptions, String> {
     check_option_names(&names)?;
     Ok(CompressOptions {
         model: field(obj, "model", "a model id such as \"eleven_flash_v2_5\"")?,
+        budget: field(obj, "budget", "a number")?,
+        count: field(obj, "count", "\"graphemes\" or \"codepoints\"")?,
         max_codepoints: field(obj, "maxCodepoints", "a number")?,
         top_n: field(obj, "topN", "a number")?,
         allowed_scripts: field(
@@ -282,7 +314,9 @@ mod tests {
         let r = Request::new("bad dream", CompressOptions::default()).unwrap();
         assert!(std::ptr::eq(r.profile, model::DEFAULT));
         assert_eq!(r.scripts, Scripts::Default);
-        assert_eq!(r.config.max_codepoints, 6);
+        assert_eq!(r.config.budget, 6);
+        assert_eq!(r.config.count, CountMode::Codepoints);
+        assert_eq!(r.config.max_codepoints, 500);
         assert_eq!(r.config.top_n, 10);
         assert_eq!(r.config.beam, SearchConfig::default().beam);
     }
@@ -292,20 +326,29 @@ mod tests {
         let r = Request::new(
             "bad dream",
             options(
-                r#"{"model": "eleven_turbo_v2_5", "maxCodepoints": 4, "topN": 3,
-                    "allowedScripts": ["latin", "Hangul"]}"#,
+                r#"{"model": "eleven_turbo_v2_5", "budget": 4, "count": "graphemes",
+                    "maxCodepoints": 20, "topN": 3, "allowedScripts": ["latin", "Hangul"]}"#,
             ),
         )
         .unwrap();
         assert!(std::ptr::eq(r.profile, &model::FLASH_V2_5));
-        assert_eq!(r.config.max_codepoints, 4);
+        assert_eq!(r.config.budget, 4);
+        assert_eq!(r.config.count, CountMode::Graphemes);
+        assert_eq!(r.config.max_codepoints, 20);
         assert_eq!(r.config.top_n, 3);
         assert_eq!(
             r.scripts,
             Scripts::Only(vec![Script::Latin, Script::Hangul])
         );
-        let r = Request::new("x", options(r#"{"maxCodepoints": 30, "topN": 1}"#)).unwrap();
-        assert_eq!((r.config.max_codepoints, r.config.top_n), (30, 1));
+        let r = Request::new(
+            "x",
+            options(r#"{"budget": 30, "maxCodepoints": 500, "topN": 1}"#),
+        )
+        .unwrap();
+        assert_eq!(
+            (r.config.budget, r.config.max_codepoints, r.config.top_n),
+            (30, 500, 1)
+        );
     }
 
     #[test]
@@ -313,14 +356,22 @@ mod tests {
         assert!(err(" \t", "{}").contains("phrase is empty"));
         for (json, want) in [
             (
-                r#"{"maxCodepoints": 0}"#,
-                "maxCodepoints must be a whole number from 1 to 30, not 0",
+                r#"{"budget": 0}"#,
+                "budget must be a whole number from 1 to 30, not 0",
             ),
             (
-                r#"{"maxCodepoints": 31}"#,
-                "maxCodepoints must be a whole number from 1 to 30, not 31",
+                r#"{"budget": 31}"#,
+                "budget must be a whole number from 1 to 30, not 31",
             ),
-            (r#"{"maxCodepoints": 2.5}"#, "not 2.5"),
+            (r#"{"budget": 2.5}"#, "not 2.5"),
+            (
+                r#"{"maxCodepoints": 501}"#,
+                "maxCodepoints must be a whole number from 1 to 500, not 501",
+            ),
+            (
+                r#"{"count": "bytes"}"#,
+                "unknown count mode `bytes`; modes are: graphemes, codepoints",
+            ),
             (
                 r#"{"topN": 0}"#,
                 "topN must be a whole number from 1 to 50, not 0",
@@ -344,19 +395,27 @@ mod tests {
     #[test]
     fn option_names_are_checked() {
         assert_eq!(check_option_names(&OPTION_NAMES), Ok(()));
-        let e = check_option_names(&["topN", "maxCodepoint"]).unwrap_err();
+        let e = check_option_names(&["topN", "budgt"]).unwrap_err();
         assert_eq!(
             e,
-            "unknown option `maxCodepoint`; options are: model, maxCodepoints, topN, allowedScripts"
+            "unknown option `budgt`; options are: model, budget, count, maxCodepoints, topN, \
+             allowedScripts"
         );
         // OPTION_NAMES are the struct's serde names: each one fills its field.
         let json = format!(
-            r#"{{"{}": "m", "{}": 1, "{}": 2, "{}": ["latin"]}}"#,
-            OPTION_NAMES[0], OPTION_NAMES[1], OPTION_NAMES[2], OPTION_NAMES[3]
+            r#"{{"{}": "m", "{}": 1, "{}": "graphemes", "{}": 2, "{}": 3, "{}": ["latin"]}}"#,
+            OPTION_NAMES[0],
+            OPTION_NAMES[1],
+            OPTION_NAMES[2],
+            OPTION_NAMES[3],
+            OPTION_NAMES[4],
+            OPTION_NAMES[5]
         );
         let o = options(&json);
         assert!(
             o.model.is_some()
+                && o.budget.is_some()
+                && o.count.is_some()
                 && o.max_codepoints.is_some()
                 && o.top_n.is_some()
                 && o.allowed_scripts.is_some()
@@ -406,6 +465,7 @@ mod tests {
             latin: "bad dream".into(),
             words: vec![word("bad", "B AE1 D"), word("dream", "D R IY1 M")],
             fidelity: 0.9341593,
+            graphemes: 5,
             codepoints: 5,
             gen_cost: 0.0,
         };
@@ -417,6 +477,8 @@ mod tests {
                 phones: "B AE1 D | D R IY1 M".into(),
                 score: 0.9341593,
                 close_enough: true,
+                graphemes: 5,
+                codepoints: 5,
             }
         );
         let weak = Candidate {

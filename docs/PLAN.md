@@ -1946,6 +1946,10 @@ phrase or one with nothing to pronounce, a number out of range, an unknown model
 option name. Options are read field by field because serde-wasm-bindgen ignores unknown keys,
 which would let a typo like `maxCodepoint` pass silently.
 
+**Update (2026-12-12, #99):** for grapheme counting the budget option is now `budget`, in the
+unit `count` names (`"graphemes"` or `"codepoints"`), and `maxCodepoints` is a codepoint cap
+(1–500, default 500) that holds in both units. Guesses also report `graphemes` and `codepoints`.
+
 **Decision: fetch the data file at run time instead of embedding it.** The plan was to embed
 `phono.bin` in the `.wasm`. The page fetches it instead and passes the bytes to `new Engine`.
 The `.wasm` stays small (150 KB gzipped, against 7.5 MB for the data then and 3.0 MB since data

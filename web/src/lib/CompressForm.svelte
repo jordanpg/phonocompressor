@@ -21,7 +21,7 @@
   function submit(event: SubmitEvent): void {
     event.preventDefault();
     if (disabled) return;
-    onsearch(phrase, { maxCodepoints: option(max), topN: option(top) });
+    onsearch(phrase, { budget: option(max), topN: option(top) });
   }
 </script>
 

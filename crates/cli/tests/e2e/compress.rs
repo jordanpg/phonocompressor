@@ -3,13 +3,14 @@
 
 use crate::common::{Guess, compress, phono};
 use phono_core::chunks::Script;
+use phono_core::count::{CountMode, count};
 use phono_core::model::{ModelProfile, profile};
 use phono_core::phone::parse_pron;
 use phono_core::search::SearchConfig;
 use std::collections::HashSet;
 
 /// Checks what every result list must satisfy, whatever the weights: at most `top` results,
-/// within the codepoint budget, ranked by score less the search's cost per codepoint, one string
+/// lengths that match the text, within the codepoint budget, ranked by score less the search's cost per codepoint, one string
 /// per reading, the close-enough flag matching the profile's cut, readable phones, and only
 /// scripts `allowed` accepts.
 #[track_caller]
@@ -31,6 +32,7 @@ fn check(
             g.latin
         );
         assert_eq!(g.codepoints, g.text.chars().count(), "{g:?}");
+        assert_eq!(g.graphemes, count(&g.text, CountMode::Graphemes), "{g:?}");
         assert!(g.codepoints <= max, "{g:?}: over the budget of {max}");
         assert!((0.0..=1.0).contains(&g.score), "{g:?}");
         assert_eq!(g.close_enough, model.is_close_enough(g.score), "{g:?}");
@@ -105,6 +107,35 @@ fn budget_and_top_options() {
     let wide = compress("zorblax is here", &["--max", "8", "--top", "25"]);
     check(&wide, flash, 25, 8, default_on);
     assert!(wide.len() > 10, "--top 25 gave {} results", wide.len());
+}
+
+#[test]
+#[ignore = "needs phono.bin: mise run //crates/cli:e2e"]
+fn count_and_codepoint_cap_options() {
+    let graphemes = compress("where is the skip button", &["--count", "graphemes"]);
+    assert!(!graphemes.is_empty());
+    for g in &graphemes {
+        assert_eq!(g.graphemes, count(&g.text, CountMode::Graphemes), "{g:?}");
+        assert_eq!(g.codepoints, g.text.chars().count(), "{g:?}");
+        assert!(g.graphemes <= 6, "{g:?}: over the budget of 6 graphemes");
+    }
+    // The cap holds when it is tighter than the budget.
+    let capped = compress("bad dream", &["--max", "8", "--max-codepoints", "5"]);
+    assert!(!capped.is_empty());
+    assert!(capped.iter().all(|g| g.codepoints <= 5), "{capped:?}");
+    // The text output shows graphemes, then codepoints.
+    let run = phono(&[
+        "compress",
+        "where is the skip button",
+        "--count",
+        "graphemes",
+    ])
+    .ok();
+    let g = &graphemes[0];
+    run.has_line(&format!(
+        " 1. {:.3}  {}g {}cp  {}…",
+        g.score, g.graphemes, g.codepoints, g.text
+    ));
 }
 
 #[test]

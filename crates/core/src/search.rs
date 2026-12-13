@@ -1,4 +1,5 @@
-//! Find ≤ N codepoints whose TTS reading sounds like a target phrase.
+//! Find a string of at most N graphemes or codepoints ([`CountMode`]) whose TTS reading sounds
+//! like a target phrase.
 //!
 //! Two stages:
 //! 1. **Generate.** A beam search over target phone positions. Each step either spells the next
@@ -14,6 +15,7 @@
 
 use crate::Engine;
 use crate::chunks::{BOUNDARY, ChunkKind, ChunkSet, Trie};
+use crate::count::{self, CountMode};
 use crate::phone::{PHONE_CODES, Phone};
 use crate::reading::Word;
 use crate::score::{Scorer, TargetPhone};
@@ -21,12 +23,18 @@ use std::collections::HashMap;
 
 #[derive(Clone, Debug)]
 pub struct SearchConfig {
-    /// Codepoint budget, spaces included (Twitch counts codepoints).
+    /// The budget in [`SearchConfig::count`]'s unit, spaces included.
+    pub budget: usize,
+    /// How the budget is counted: graphemes as the chat counts, or codepoints as the long-form
+    /// TTS does ([`crate::count`]).
+    pub count: CountMode,
+    /// A codepoint cap that holds in both modes: the long-form TTS's limit
+    /// ([`count::MAX_CODEPOINTS`]).
     pub max_codepoints: usize,
     pub top_n: usize,
     /// Entries kept per target position.
     pub beam: usize,
-    /// Entries kept per (trie node, codepoints used, flags) at a position, inside a chunk.
+    /// Entries kept per (trie node, chunks used, flags) at a position, inside a chunk.
     pub per_state: usize,
     /// Same, at chunk boundaries (trie root). Every path that just closed a chunk lands in the
     /// same few root states, so a small cap here would collapse the candidate set to a handful.
@@ -51,10 +59,26 @@ pub struct SearchConfig {
     pub predict: Option<crate::Predict>,
 }
 
+impl SearchConfig {
+    /// The most chunks a candidate may have. Every chunk is one codepoint and at most one
+    /// grapheme, so this many fits the budget in either unit.
+    // TODO(#101): in grapheme mode a chunk that joins the previous character costs no grapheme.
+    fn max_chunks(&self) -> usize {
+        self.budget.min(self.max_codepoints)
+    }
+
+    /// Whether `text` fits the budget and the codepoint cap.
+    pub fn fits(&self, text: &str) -> bool {
+        count::count(text, self.count) <= self.budget && text.chars().count() <= self.max_codepoints
+    }
+}
+
 impl Default for SearchConfig {
     fn default() -> Self {
         SearchConfig {
-            max_codepoints: 6,
+            budget: 6,
+            count: CountMode::Codepoints,
+            max_codepoints: count::MAX_CODEPOINTS,
             top_n: 10,
             beam: 20000,
             per_state: 2,
@@ -76,6 +100,8 @@ pub struct Candidate {
     pub latin: String,
     pub words: Vec<Word>,
     pub fidelity: f32,
+    /// Graphemes, as the chat counts them ([`count::count`]).
+    pub graphemes: usize,
     pub codepoints: usize,
     pub gen_cost: f32,
 }
@@ -112,7 +138,7 @@ pub struct Searcher<'a> {
 struct Entry {
     cost: f32,
     node: u32,
-    k: u8,
+    k: u16,
     flags: u8,
     path: u32,
 }
@@ -163,7 +189,7 @@ impl Paths {
 
 /// Entries at one target position, at most `per_state` per (node, k, flags, context).
 struct Layer {
-    states: HashMap<(u32, u8, u8, u16), Vec<Entry>>,
+    states: HashMap<(u32, u16, u8, u16), Vec<Entry>>,
 }
 
 impl Layer {
@@ -282,11 +308,11 @@ impl<'a> Searcher<'a> {
         paths: &mut Paths,
         max: usize,
         node: u32,
-        k: u8,
+        k: u16,
         path: u32,
         cost: f32,
         letters: &[u8],
-        out: &mut Vec<(u32, u8, u32, f32)>,
+        out: &mut Vec<(u32, u16, u32, f32)>,
     ) {
         let Some((&sym, rest)) = letters.split_first() else {
             out.push((node, k, path, cost));
@@ -316,7 +342,7 @@ impl<'a> Searcher<'a> {
             &self.engine.chunks,
             self.engine.profile,
             phrase,
-            cfg.max_codepoints,
+            cfg.max_chunks(),
             cfg.spelled_edits,
             cfg.spelled,
             cfg.spaces,
@@ -365,7 +391,7 @@ impl<'a> Searcher<'a> {
         if n == 0 {
             return Vec::new();
         }
-        let max = cfg.max_codepoints;
+        let max = cfg.max_chunks();
         let g2p = &self.engine.g2p;
         let chunks = &self.engine.chunks;
         let mut paths = Paths::default();
@@ -490,7 +516,7 @@ impl<'a> Searcher<'a> {
             }
             let entries = layer.drain_sorted(cfg.beam);
             if let (Some(want), Some(ns)) = (trace, &node_strings) {
-                let mut best: Option<(String, f32, u8)> = None;
+                let mut best: Option<(String, f32, u16)> = None;
                 for e in &entries {
                     let closed: String = paths
                         .chunks(e.path)
@@ -646,10 +672,11 @@ impl<'a> Searcher<'a> {
     ) -> Vec<Candidate> {
         let predict = cfg.predict.unwrap_or(self.engine.profile.predict);
         let mut out: Vec<Candidate> = Vec::new();
-        for (text, gen_cost) in generated {
+        for (text, gen_cost) in generated.filter(|(t, _)| cfg.fits(t)) {
             let (latin, words) = self.engine.read(&text);
             let fidelity = self.engine.predict_read(&text, &words, target, &predict);
             out.push(Candidate {
+                graphemes: count::count(&text, CountMode::Graphemes),
                 codepoints: text.chars().count(),
                 text,
                 latin,
@@ -671,5 +698,27 @@ impl<'a> Searcher<'a> {
         out.retain(|c| readings.insert(c.latin.to_lowercase()));
         out.truncate(cfg.top_n);
         out
+    }
+}
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+
+    #[test]
+    fn fits_counts_the_budget_in_its_unit_under_the_cap() {
+        // "let it": 2 graphemes, 5 codepoints.
+        let text = "ꇌͭ ͥͭ";
+        let cfg = |budget, count, max_codepoints| SearchConfig {
+            budget,
+            count,
+            max_codepoints,
+            ..Default::default()
+        };
+        assert!(cfg(2, CountMode::Graphemes, 500).fits(text));
+        assert!(!cfg(1, CountMode::Graphemes, 500).fits(text));
+        assert!(!cfg(2, CountMode::Graphemes, 4).fits(text), "over the cap");
+        assert!(cfg(5, CountMode::Codepoints, 500).fits(text));
+        assert!(!cfg(4, CountMode::Codepoints, 500).fits(text));
     }
 }
