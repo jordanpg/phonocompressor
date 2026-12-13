@@ -150,8 +150,8 @@ Optional; self-review is fine. Before committing, read your own diff with the st
 
 | Gate | Requirement | Command |
 |---|---|---|
-| Format | No diffs | `mise run fmt:check` |
-| Lint | Clippy with `-D warnings`; ruff clean | `mise run lint` |
+| Format | No diffs: rustfmt, ruff, Prettier in `web/` | `mise run fmt:check` |
+| Lint | Clippy with `-D warnings`; ruff clean; ESLint clean in `web/` (warnings are errors) | `mise run lint` |
 | Tests | All passing: `cargo test --workspace`, then the harness's pytest | `mise run test` |
 | CLI end-to-end | All passing, with a data file built from this commit (the task builds it) | `mise run //crates/cli:e2e` |
 | Data build | Still builds, if the builder or data format changed | `mise run data` |
@@ -159,7 +159,9 @@ Optional; self-review is fine. Before committing, read your own diff with the st
 | Prediction | `phono calibrate` checked, if the reader or scorer changed | `mise run phono calibrate` |
 | wasm32 | `phono-core` and `phono-wasm` still build for wasm | `mise run //crates/wasm:check` |
 | WASM parity | The binding still gives the CLI's guesses, if the core, `compress --json` or `crates/wasm` changed | `mise run //crates/wasm:parity` |
-| Licensing | No GPL code or data in anything shipped. Crates in the `.wasm` only under a license accepted in `crates/wasm/about.toml` | `mise run //crates/wasm:notices` for the `.wasm`'s crates; a manual check for other deps and data |
+| Web check | svelte-check clean and `vite build` succeeds, if `web/`, the binding or the core changed | `mise run //web:check` |
+| Web in a browser | If `web/`'s engine module or UI changed: the app works in a browser, and `?bench` on the built app gives the CLI's top guesses with start-up and search times in line with PLAN.md, Phase 3 | `mise run //web:preview`, then open `/?bench` |
+| Licensing | No GPL code or data in anything shipped. Crates in the `.wasm` only under a license accepted in `crates/wasm/about.toml` | `mise run //crates/wasm:notices` for the `.wasm`'s crates; `aube licenses` in `web/` for its packages; a manual check for other deps and data |
 
 The wasm32 gate needs the `wasm32-unknown-unknown` target, which `mise install` adds (`targets` on `rust` in the root `mise.toml`). The wasm-bindgen CLI is pinned in `crates/wasm/mise.toml`; the first `//crates/wasm:*` task installs it, or `mise install --monorepo` does.
 
@@ -169,11 +171,11 @@ In a fresh git worktree, run `git submodule update --init` before the gates: the
 
 To fix formatting: `mise run fmt`.
 
-`mise run ci` runs format, lint, tests and the wasm32 check in turn; GitHub Actions' `checks` job runs it on `main`. `mise run ci:affected` runs the same gates only in the projects changed since `origin/main` and the projects that depend on them; the pre-push hook and CI on pull requests run that. CI's `wasm` job also runs the data build, the CLI's end-to-end tests, the notices license gate and WASM parity on every PR. Engine output and prediction stay local, since they need gitignored files. Run `mise run hooks` once per clone to enable the hooks: pre-commit fixes and checks the staged files (rustfmt, ruff), pre-push runs `ci:affected`.
+`mise run ci` runs format, lint, tests, the wasm32 check and `web/`'s check in turn; GitHub Actions' `checks` job runs it on `main`. `mise run ci:affected` runs the same gates only in the projects changed since `origin/main` and the projects that depend on them; the pre-push hook and CI on pull requests run that. CI's `wasm` job also runs the data build, the CLI's end-to-end tests, the notices license gate and WASM parity on every PR. Engine output and prediction stay local, since they need gitignored files. Run `mise run hooks` once per clone to enable the hooks: pre-commit fixes and checks the staged files (rustfmt, ruff, and Prettier on `web/`), pre-push runs `ci:affected`, which includes ESLint and `//web:check` when `web/` or what it depends on changed.
 
 ## Development commands
 
-Run these from the repo root. Workspace tasks (`data`, `phono`, `fmt`, `fmt:check`, `lint`, `test`, `ci`, `ci:affected`, `hooks`) are in the root `mise.toml`; the harness and each crate have their own, in `tools/` and `crates/*/`, and their tasks are named by path. `mise tasks --all` lists every task. Inside a project directory, `mise run :<task>` runs that project's task, and root tasks need `//:` (e.g. `mise run //:phono`).
+Run these from the repo root. Workspace tasks (`data`, `phono`, `fmt`, `fmt:check`, `lint`, `test`, `ci`, `ci:affected`, `hooks`) are in the root `mise.toml`; the harness, each crate and the web tool have their own, in `tools/`, `crates/*/` and `web/`, and their tasks are named by path. `mise tasks --all` lists every task. Inside a project directory, `mise run :<task>` runs that project's task, and root tasks need `//:` (e.g. `mise run //:phono`).
 
 ```sh
 # Setup (clone with --recurse-submodules first)
@@ -187,7 +189,7 @@ mise run phono read 'ꀠddꏒꀊm'
 
 # Check
 mise run hooks                               # once per clone: staged-file fixes on commit, ci:affected on push
-mise run ci                                  # fmt:check, lint, test, wasm32 check (what CI runs on main)
+mise run ci                                  # fmt:check, lint, test, wasm32 check, web check (what CI runs on main)
 mise run ci:affected                         # the same, in projects changed since origin/main (PRs, pre-push)
 mise run phono eval
 mise run //crates/cli:e2e                    # CLI end-to-end tests (builds phono.bin if it is out of date)
@@ -196,6 +198,12 @@ mise run //crates/wasm:check && mise run //crates/wasm:parity
 # Browser binding
 mise run //crates/wasm:build                 # target/wasm-pkg (.wasm, JS glue, .d.ts, notices)
 mise run //crates/wasm:serve                 # test page at http://127.0.0.1:8000/ (/?bench times it)
+
+# Web tool (web/; builds the binding first; dev and preview need phono.bin from `mise run data`)
+mise run //web:dev                           # http://localhost:5173/ with hot reload
+mise run //web:check                         # svelte-check, tsc for the Vite config, then vite build
+mise run //web:preview                       # build, then serve web/dist at http://localhost:4173/ (/?bench)
+mise run //web:lint                          # ESLint; //web:fmt and //web:fmt:check run Prettier
 
 # Harness (free)
 mise run //tools:fetch-library               # community library to sample/library.json (URL from fnox)

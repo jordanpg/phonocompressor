@@ -9,7 +9,7 @@
 | CLI | Rust (`phono-cli`, clap) | Working |
 | Browser binding | Rust (`phono-wasm`, wasm-bindgen + tsify) | Working: matches the CLI, runs in Chrome and Firefox |
 | Test harness | Python ≥ 3.13 (uv) | Working |
-| Web front end | TypeScript + Svelte + Vite, over the `phono-wasm` module | Planned (Phase 3) |
+| Web front end | TypeScript + Svelte 5 + Vite 8 in `web/` (aube), over the `phono-wasm` module | Scaffolded: test-page parity (`web-scaffold_20261129`, #88); the real UI is planned |
 | Backend | None: the engine runs client-side | — |
 | Database | None: one postcard-encoded data file | — |
 | Hosting | GitHub Pages (static) | Planned |
@@ -64,16 +64,25 @@ The ASR packages are a dependency group, `asr`, on by default (`default-groups`)
 
 Modules: `cli`, `elevenlabs`, `asr`, `cache`, `experiments`. Experiments are defined in `tools/experiments/exp*.toml`. Clips and transcripts are cached in `.cache/harness/`, and reports go to `tools/results/` (both gitignored).
 
-## Web front end (planned)
+## Web front end (`web/`)
 
-- **TypeScript + Svelte + Vite.** A single-page tool with a small amount of interactive state (phrase, budget, model, results). Svelte compiles away most of its runtime, which keeps the bundle small next to a multi-megabyte data file.
-- **Engine binding:** `crates/wasm` (built). `new Engine(bytes)` with `phono.bin`'s bytes, then
-  `engine.compress(phrase, { model, maxCodepoints, topN, allowedScripts }) → [{ text, latin, phones, score }]`.
-  `mise run //crates/wasm:build` writes the `--target web` package and its `.d.ts` to `target/wasm-pkg`.
-- Run the engine in a Web Worker. Measured (PLAN.md, Phase 3): ready in about 0.4 s after the
-  download, 2–6 s for a first search (1.1–1.8× native), faster on repeats. The download is
-  mostly `phono.bin` (3.0 MB gzipped since data format 3).
-- The package manager for the front end is still to be chosen.
+A standalone aube project (`web/package.json`, `web/aube-lock.yaml`), with its tasks in `web/mise.toml` (`//web:…`). Svelte 5 with runes and Vite 8, without SvelteKit: `index.html` and `src/main.ts` (`mount`) start one `App.svelte`. Today it does what the binding's test page does (form, results, start-up line, `?bench`); the real UI is a later track under #1.
+
+- **Engine:** `src/lib/engine/` has no Svelte imports, so a later npm package can take it as it is. `worker.ts` runs the binding in a module Web Worker: it fetches the `.wasm` (imported with `?url`) and the data file, then `initSync` and `new Engine(bytes)`. The page sends the data URL in an `init` message. `protocol.ts` types the messages with the binding's generated `CompressOptions` and `Guess`, and `client.ts` (`EngineClient`) turns them into a `ready` promise and `request(phrase, options)`.
+- **Binding import:** the bare name `phonocompressor`, mapped to `target/wasm-pkg` by `paths` in `tsconfig.app.json`, which Vite reads (`resolve.tsconfigPaths`). Moving to a published package later needs no source change. `mise run //crates/wasm:build` writes the package; the `web` tasks that need it build it first.
+- **Svelte state:** classes with `$state` fields (`EngineState`, `BenchState`) wrap the client; guesses and bench results are `$state.raw`; requests start from event handlers, not `$effect`.
+- **Data and notices:** a Vite plugin (`web/vite/phono-assets.ts`) serves `/phono.bin` (from `data/generated/`) and `/third-party-notices.html` (from `target/wasm-pkg/`) in `dev` and `preview`, under any base path. The build copies the notices into `dist/`; `phono.bin` stays out, since a deploy takes it from a `phono-data` release.
+- **One build for any path:** `base: "./"`, so `dist/` works at `/` and at the Pages project path `/phonocompressor/`.
+- **Size:** 55 KB of JS (21 KB gzipped), a 7.9 KB Worker chunk and the 526 KB `.wasm` (161 KB gzipped), next to 3.0 MB of gzipped data. In headless Chrome 158 the engine is ready in 0.24–0.45 s (decode 0.22–0.41 s) and first searches take 1.8–5.4 s, as the test page measured (PLAN.md, Phase 3).
+- **Runtime dependencies:** none beyond the binding; Svelte compiles to a small runtime in the bundle. Every package below is a dev dependency.
+
+| Dev dependency | Purpose |
+|---|---|
+| `svelte` 5.59, `@sveltejs/vite-plugin-svelte` 7.3 | Components (runes only) |
+| `vite` 8.4 | Dev server and build (Rolldown) |
+| `typescript` ~6.0.3, `svelte-check` 4.7, `@types/node` | Type checks: `svelte-check` for `src/`, `tsc` for the Node-side config and plugin |
+| `prettier` 3.10, `prettier-plugin-svelte` 4.2 | Formatting, 100 columns |
+| `eslint` 10, `@eslint/js`, `typescript-eslint` 8.74, `eslint-plugin-svelte` 3.24, `globals` | Lint, with typescript-eslint's type-aware rules |
 
 ## Infrastructure
 
@@ -85,24 +94,28 @@ Modules: `cli`, `elevenlabs`, `asr`, `cache`, `experiments`. Experiments are def
   - **Tag protection:** `phono-data/*` tags are protected by ruleset 28262654, so only the admin can create, move or delete them.
 - **Code distribution:** GitHub (`jordanpg/phonocompressor`), with submodules.
 - **Secrets:** `ELEVENLABS_API_KEY` via fnox, exposed by mise only to the tasks that call the API (`//tools:credits`, `//tools:models`, `//tools:voices`, `//tools:synth`). `fnox.toml` is gitignored.
-- **CI:** GitHub Actions, `.github/workflows/ci.yml`, on every pull request and push to `main`. Job `checks` runs `mise run ci:affected origin/<base>` on a pull request, the same task as the pre-push hook, and `mise run ci` (fmt:check, lint, test, wasm32 check, everywhere) on `main`. Job `wasm` runs `mise run data`, `mise run //crates/cli:e2e` and `mise run //crates/wasm:parity`, which builds the binding and its notices (the license gate) first. No secrets: nothing in CI calls ElevenLabs or needs `sample/library.json`, so `phono eval` stays a local gate. Actions are pinned by commit SHA.
-- **Git hooks:** hk (`hk.pkl`), run from the wrappers in `.githooks/`; `mise run hooks` enables them per clone (sets `core.hooksPath`, relative, so a worktree on a branch without `.githooks/` runs none). pre-commit fixes and checks only the staged files (rustfmt, ruff format, ruff), with unstaged work stashed under hk's own refs, not the shared `git stash` list. pre-push runs `mise run ci:affected`. `--no-verify` or `HK=0` skips them.
+- **CI:** GitHub Actions, `.github/workflows/ci.yml`, on every pull request and push to `main`. Job `checks` runs `mise run ci:affected origin/<base>` on a pull request, the same task as the pre-push hook, and `mise run ci` (fmt:check, lint, test, wasm32 check, then `web/`'s type check and build, everywhere) on `main`. mise installs `web/`'s aube the first time a `//web:` task runs, so the workflow needs no Node setup of its own. Job `wasm` runs `mise run data`, `mise run //crates/cli:e2e` and `mise run //crates/wasm:parity`, which builds the binding and its notices (the license gate) first. No secrets: nothing in CI calls ElevenLabs or needs `sample/library.json`, so `phono eval` stays a local gate. Actions are pinned by commit SHA.
+- **Git hooks:** hk (`hk.pkl`), run from the wrappers in `.githooks/`; `mise run hooks` enables them per clone (sets `core.hooksPath`, relative, so a worktree on a branch without `.githooks/` runs none). pre-commit fixes and checks only the staged files (rustfmt, ruff format, ruff, and Prettier on `web/`), with unstaged work stashed under hk's own refs, not the shared `git stash` list. pre-push runs `mise run ci:affected`. `--no-verify` or `HK=0` skips them.
 - **Issue tracking:** GitHub Issues on the public repo, planned on the private user project `phonocompressor` (#8), which is linked to the repo. Managed with the `gh` CLI (2.105; needs the `project` scope). Issue types: Feature, Bug, Task. Board fields: Status, Priority, Size, Iteration. See `workflow.md`.
 
 ## Development tools
 
 | Tool | Purpose | Config |
 |---|---|---|
-| mise (≥ 2026.11.7) | Installs Rust (with the wasm32 target), uv, fnox, Node, hk, ruff, the wasm-bindgen CLI and cargo-about (`mise install --monorepo`); runs all tasks; picks the projects a change affects (`--affected`) | `mise.toml` (root), `tools/mise.toml`, `crates/*/mise.toml` |
+| mise (≥ 2026.11.7) | Installs Rust (with the wasm32 target), uv, fnox, Node, hk, ruff, the wasm-bindgen CLI, cargo-about and aube (`mise install --monorepo`); runs all tasks; picks the projects a change affects (`--affected`) | `mise.toml` (root), `tools/mise.toml`, `crates/*/mise.toml`, `web/mise.toml` |
 | wasm-bindgen CLI 0.2.130 | Generates the JS glue and `.d.ts` for `crates/wasm`. Must equal the `wasm-bindgen` crate version | `crates/wasm/mise.toml` (`github:wasm-bindgen/wasm-bindgen`), `Cargo.toml` |
 | cargo-about 0.9.3 | Finds the license texts of the crates in the `.wasm` for the third-party notices, and fails on a license `about.toml` doesn't accept | `crates/wasm/mise.toml` (`github:EmbarkStudios/cargo-about`), `crates/wasm/about.toml` |
-| Node 26 (LTS) | Runs the parity check (`//crates/wasm:parity`), the test page server (`//crates/wasm:serve`), the notices generator (`//crates/wasm:notices`) and the data release script (`//crates/builder:release-data`); later `web/` | `mise.toml` (root) |
+| Node 26 (LTS) | Runs the parity check (`//crates/wasm:parity`), the test page server (`//crates/wasm:serve`), the notices generator (`//crates/wasm:notices`), the data release script (`//crates/builder:release-data`) and `web/`'s tools | `mise.toml` (root) |
 | cargo | Rust build and tests | `Cargo.toml` |
 | uv | Python env and runs | `tools/pyproject.toml`, `tools/uv.lock` |
 | fnox | Secret injection | `fnox.toml` (gitignored) |
 | rustfmt | Rust formatting | `rustfmt.toml` (edition 2024) |
 | clippy | Rust lint, warnings as errors | `mise run lint` |
 | ruff | Python format, lint, import sort (installed by mise) | `[tool.ruff]` in `tools/pyproject.toml` |
+| aube 2.11.0 | `web/`'s package manager: installs from `aube-lock.yaml` (`--frozen-lockfile` in `//web:install`), runs the `package.json` scripts | `web/mise.toml`, `packageManager` in `web/package.json` (the two must match) |
+| Prettier | Format `web/` (with `prettier-plugin-svelte`), 100 columns | `web/.prettierrc.json`, `web/.prettierignore` |
+| ESLint | Lint `web/`: `@eslint/js`, typescript-eslint (type-aware, through the project service) and eslint-plugin-svelte; warnings are errors | `web/eslint.config.js` |
+| svelte-check | Type-check `web/src` (`.svelte` and `.ts`) | `web/tsconfig.app.json` |
 | hk 2.14.0 | Git hooks: staged-file fixes on commit, `ci:affected` on push. Must equal the hk package `hk.pkl` imports | `hk.pkl`, `.githooks/` |
 
 ### Testing
@@ -119,7 +132,7 @@ Modules: `cli`, `elevenlabs`, `asr`, `cache`, `experiments`. Experiments are def
 | Binding vs. CLI | Node runs `crates/wasm/parity/cases.json` through both and compares | `mise run //crates/wasm:parity` |
 | Binding in a browser | Test page with the engine in a Web Worker; `/?bench` times it | `mise run //crates/wasm:serve` |
 | Python tests | none yet | — |
-| Front end | to be chosen with the web tool | — |
+| Front end | No tests yet. svelte-check and `vite build` (`//web:check`); a headless browser run of `?bench` checks parity and start-up by hand | `mise run //web:check`; `mise run //web:preview`, then open `/?bench` |
 
 ## Decision log
 
@@ -174,13 +187,36 @@ Modules: `cli`, `elevenlabs`, `asr`, `cache`, `experiments`. Experiments are def
 
 ### Svelte + Vite for the web tool
 
-**Date:** 2026-11-25 · **Status:** accepted (not yet built)
+**Date:** 2026-11-25 · **Status:** accepted (scaffolded in `web-scaffold_20261129`, #88)
 
 **Context:** The web tool is one page with a little state, next to a large WASM module and data file.
 
-**Decision:** TypeScript, Svelte and Vite.
+**Decision:** TypeScript, Svelte and Vite. Since 2026-11-29: Svelte 5 (runes only) and Vite 8, without SvelteKit, since a single static page needs no routing or server rendering.
 
-**Consequences:** Small runtime overhead; TypeScript style guide applies.
+**Consequences:** Small runtime overhead; TypeScript style guide applies. `index.html`, `main.ts` and `vite.config.ts` are written by hand rather than generated by SvelteKit.
+
+### aube as the front end's package manager
+
+**Date:** 2026-11-29 · **Status:** accepted (`web-scaffold_20261129`, #88)
+
+**Context:** `web/` is the repo's first Node project with dependencies. mise already installs and runs every other tool, and hk (git hooks) comes from the same author as aube and mise.
+
+**Decision:** aube, chosen by the user, pinned to 2.11.0 in `web/mise.toml` and in `packageManager` in `web/package.json`. `web/` is a standalone project with its own `aube-lock.yaml`, not a workspace at the repo root.
+
+**Consequences:**
+- mise installs aube like any other tool, so CI needs no `setup-node` or package-manager step.
+- aube's defaults hold back versions published less than 24 hours ago (`minimumReleaseAge`) and skip dependencies' install scripts unless `allowBuilds` names them. Neither has held back or skipped anything here yet.
+- The lockfile stays inside `web/`: a root lockfile would count as a root file, and select every project under `mise run --affected`. Where an aube workspace goes, if the binding becomes an npm package, is decided in that track.
+
+### TypeScript 6.0, not 7
+
+**Date:** 2026-11-29 · **Status:** accepted (`web-scaffold_20261129`, #88)
+
+**Context:** TypeScript 7 exists, but svelte-check 4.7 accepts `typescript` `^5 || ^6`, and typescript-eslint 8.74 accepts `<6.1`.
+
+**Decision:** Pin `typescript` to `~6.0.3` in `web/package.json`.
+
+**Consequences:** Move to 7 when both svelte-check and typescript-eslint accept it.
 
 ### Static hosting on GitHub Pages
 
@@ -230,7 +266,7 @@ Modules: `cli`, `elevenlabs`, `asr`, `cache`, `experiments`. Experiments are def
 
 **Decision:** Hooks are hk's (`hk.pkl`). pre-commit fixes and checks the staged files with per-file tools only (rustfmt, ruff format, ruff). pre-push, and CI on pull requests, run `mise run ci:affected`: `lint`, `test` and `check` in the projects changed since the base and in the projects that depend on them, using mise's project graph. Cargo crates and their path dependencies come from `Cargo.toml`; `tools/`, `docs/` and `conductor/` are declared in `[monorepo.projects]`, since a file outside every project counts as a change to all of them. Each crate has its own `lint` and `test` (root templates `cargo:lint`, `cargo:test`); root `lint` and `test` only gather every project's. CI on `main` runs every gate (`mise run ci`). `fmt:check` stays whole-repo; it takes under a second.
 
-**Consequences:** A change to one crate lints and tests only that crate and its dependents; a docs or conductor change runs no lint or tests; root files (`mise.toml`, `Cargo.lock`, `README.md`, ...) and the submodules select everything. Clippy and tests now run once per crate, so dependencies can build twice with different features. Not `hk install`: it writes into `.git/hooks`, which worktrees share, and fails on branches without `hk.pkl`. The `.githooks/` wrappers resolve per worktree. When `web/` lands, mise finds it as a Node project; add `depends_add = ["cargo:phono-wasm"]` so a core or binding change runs its tests too.
+**Consequences:** A change to one crate lints and tests only that crate and its dependents; a docs or conductor change runs no lint or tests; root files (`mise.toml`, `Cargo.lock`, `README.md`, ...) and the submodules select everything. Clippy and tests now run once per crate, so dependencies can build twice with different features. Not `hk install`: it writes into `.git/hooks`, which worktrees share, and fails on branches without `hk.pkl`. The `.githooks/` wrappers resolve per worktree. mise infers Node projects only from a workspace at the repo root, so `web/` is declared as `custom:web` with `depends = ["cargo:phono-wasm"]`: a core or binding change selects it too.
 
 ## Version requirements
 
@@ -241,4 +277,6 @@ Modules: `cli`, `elevenlabs`, `asr`, `cache`, `experiments`. Experiments are def
 | mise | 2026.11.7 | Older versions reject `secrets` on a task (before 2026.10.4) or can't find a project's own task templates from another project |
 | wasm target | `wasm32-unknown-unknown` | For `phono-core` and `crates/wasm`; `targets` on `rust` in the root `mise.toml` |
 | wasm-bindgen | 0.2.130, exactly | The crate and the CLI must match |
-| Node | 26 | Parity check and test page server |
+| Node | 26 | Parity check, test page server, `web/` |
+| aube | 2.11.0, exactly | `web/mise.toml` and `packageManager` in `web/package.json` must match |
+| TypeScript | 6.0.x | svelte-check 4.7 and typescript-eslint 8.74 don't accept 7 yet |

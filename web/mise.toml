@@ -1,0 +1,54 @@
+# Web front end (Svelte + Vite over the phono-wasm binding). Tasks run in web/, e.g.
+# `mise run //web:dev`, or `mise run :dev` from inside web/. The package.json scripts do the work;
+# these tasks add the installs and builds they need first.
+
+[tools]
+# Must equal "packageManager" in package.json.
+aube = "2.11.0"
+
+[tasks.install]
+description = "Install web/'s dependencies from aube-lock.yaml (frozen: fails if package.json and the lockfile disagree)"
+run = "aube install --frozen-lockfile"
+
+# The binding (target/wasm-pkg) is imported as `phonocompressor`; //crates/wasm:build writes it
+# and its third-party notices. phono.bin is not built here: `mise run data` (the dev server says
+# so when it is missing).
+[tasks.dev]
+description = "Serve the web tool with hot reload at http://localhost:5173/ (builds the binding first; needs phono.bin)"
+depends = [":install", "//crates/wasm:build"]
+run = "aube run dev"
+
+[tasks.build]
+description = "Build the web tool into web/dist (builds the binding first; phono.bin is not copied in)"
+depends = [":install", "//crates/wasm:build"]
+run = "aube run build"
+
+[tasks.preview]
+description = "Serve web/dist at http://localhost:4173/, with phono.bin and the notices (builds first)"
+depends = [":build"]
+run = "aube run preview"
+
+[tasks.check]
+description = "Type-check web/ (svelte-check, then tsc for vite.config.ts), then build it"
+depends = [":install", "//crates/wasm:build"]
+run = ["aube run check", "aube run build"]
+
+# --- Formatting & linting; the root fmt, fmt:check and lint run these too ---
+# Prettier (with prettier-plugin-svelte) at 100 columns, as rustfmt and ruff; config in
+# .prettierrc.json. hk's pre-commit also runs it on staged web/ files.
+
+[tasks.fmt]
+description = "Format web/ (Prettier)"
+depends = [":install"]
+run = "aube run fmt"
+
+[tasks."fmt:check"]
+description = "Check web/'s formatting without changing files (Prettier)"
+depends = [":install"]
+run = "aube run fmt:check"
+
+# ESLint's type-aware rules read the binding's types, so the binding is built first.
+[tasks.lint]
+description = "Lint web/ (ESLint with typescript-eslint and eslint-plugin-svelte; warnings are errors)"
+depends = [":install", "//crates/wasm:build"]
+run = "aube run lint --max-warnings 0"

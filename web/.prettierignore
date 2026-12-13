@@ -1,0 +1,3 @@
+# Generated or not ours to format. Prettier also skips node_modules/ by default.
+dist/
+aube-lock.yaml
