@@ -47,13 +47,13 @@ Make the search and tiler use combining letters that join the previous character
 
 ### Tasks
 
-- [~] Task 2.1: Add a `Script` for combining Latin letters (U+0363–036F, U+1DD3–1DF4).
+- [x] Task 2.1: Add a `Script` for combining Latin letters (U+0363–036F, U+1DD3–1DF4).
   - **Profile:** reads by transliteration, provisional risk, on by default in grapheme mode only.
   - **Chunks:** `ChunkSet` keeps up to two versions per Latin string, one that starts a grapheme and one that joins.
   - **Wider scripts table:** update everything that depends on `Script::COUNT`: the risks arrays, `--risks` parsing, and the `fit` and `calibrate` per-script output.
   - **Tests:** the version picks, and that codepoint mode never selects a joining version. ([#100](https://github.com/jordanpg/phonocompressor/issues/100))
   - **As built:** two scripts, one per block: `combining-latin` (U+0363–036F, on by default on Flash) and `combining-latin-supplement` (U+1DD3–1DF4, off until exp22 hears it), so exp22 can set them apart. Both read by transliteration with a provisional risk of 0.01; Multilingual v2 leaves them unmeasured. They only give joining versions, which only grapheme mode uses, so "on in grapheme mode only" needs no per-mode flag. Joining versions share the trie, but `Trie::step` only enters nodes that lead to a start version (`step_any` and `join_at` see both), so codepoint mode walks the same trie as before.
-- [ ] Task 2.2: Make search generation join-aware.
+- [~] Task 2.2: Make search generation join-aware.
   - **State:** the grapheme count plus a join state in `Entry` and the beam keys.
   - **Chunk cost:** 0 or 1 grapheme depending on the join state, and a space always starts a grapheme.
   - **Lookahead:** rework the `walk` lookahead so it no longer assumes each chunk costs at least 1.

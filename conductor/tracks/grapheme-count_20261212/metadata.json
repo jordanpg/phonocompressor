@@ -4,7 +4,7 @@
   "type": "feature",
   "status": "in_progress",
   "created": "2026-12-12T00:00:00Z",
-  "updated": "2026-12-12T00:00:00Z",
+  "updated": "2026-12-13T00:00:00Z",
   "issue": 98,
   "task_issues": {
     "1.1": 99,
@@ -27,11 +27,12 @@
   },
   "tasks": {
     "total": 10,
-    "completed": 1
+    "completed": 2
   },
   "current_phase": 2,
-  "current_task": "2.1",
+  "current_task": "2.2",
   "commits": [
-    "4c76d56: feat(search): add a grapheme count mode and a codepoint cap (grapheme-count_20261212)"
+    "4c76d56: feat(search): add a grapheme count mode and a codepoint cap (grapheme-count_20261212)",
+    "f77a676: feat(model): add combining latin scripts and joining chunk versions (grapheme-count_20261212)"
   ]
 }

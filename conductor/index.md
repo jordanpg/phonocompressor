@@ -27,7 +27,7 @@ Each guide starts with a "phonocompressor overrides" section; the repo's tool co
 
 <!-- Auto-populated by /conductor:new-track -->
 
-- [~] [Count the budget in grapheme clusters](./tracks/grapheme-count_20261212/index.md) (`grapheme-count_20261212`, [#98](https://github.com/jordanpg/phonocompressor/issues/98)): count the budget in grapheme clusters as the chat's counter does, with combining Latin letters and Hangul jamo joining for free; grapheme mode becomes the default and codepoint mode stays for long-form TTS (500-codepoint cap in both). 1/10 tasks.
+- [~] [Count the budget in grapheme clusters](./tracks/grapheme-count_20261212/index.md) (`grapheme-count_20261212`, [#98](https://github.com/jordanpg/phonocompressor/issues/98)): count the budget in grapheme clusters as the chat's counter does, with combining Latin letters and Hangul jamo joining for free; grapheme mode becomes the default and codepoint mode stays for long-form TTS (500-codepoint cap in both). 2/10 tasks.
 
 - [x] [Scaffold the Svelte front end](./tracks/_archive/web-scaffold_20261129/index.md) (`web-scaffold_20261129`, [#88](https://github.com/jordanpg/phonocompressor/issues/88), part of [#1](https://github.com/jordanpg/phonocompressor/issues/1)): `web/` as a standalone aube project (Svelte 5 + Vite 8, no SvelteKit) at parity with the wasm test page, with a framework-free engine Worker, mise tasks and Prettier/ESLint. 7/7 tasks; complete (follow-up [#96](https://github.com/jordanpg/phonocompressor/issues/96)).
 
