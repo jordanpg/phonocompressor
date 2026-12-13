@@ -1815,6 +1815,81 @@ So spaces stay as they are (`SearchConfig::spaces` defaults on).
 `--no-spaces` on `phono compress` and `phono eval` remains for experiments like
 this one.
 
+**exp22 result (real TTS, 2026-12-13, 1570 credits; 1577/32924 used after):
+grapheme counting is heard better, combining letters of the main block read
+as their plain letters, and the supplement is never said (#98, #105).** Chat
+counts graphemes (`Intl.Segmenter`), so a combining Latin letter
+(U+0363–036F, U+1DD3–1DF4) or a conjoining Hangul jamo can join the character
+before it for free. Setup (`tools/experiments/exp22.toml`): 305 texts on Flash
+v2.5 and Turbo v2.5, seeds 1 and 2, same voice as exp1; 1220 clips (1070 new).
+- each combining letter in a carrier (`paͭo`, `pͦp` for vowels), joined to a
+  letter and to a space (`pa ͭo`);
+- stacks of 5, 10 and 20 marks on one letter, and "let it ride to the car" in 6
+  graphemes;
+- conjoining jamo runs, and decomposed syllables next to precomposed ones;
+- the user's four chat examples (Turbo v2.5), with our grapheme-mode answers;
+- our top answers for 74 library keys (`exp22.keys`: the 34, plus the 40 with
+  the largest predicted grapheme-mode gain) in codepoint mode, grapheme mode,
+  grapheme mode with the supplement on, and grapheme mode with jamo on.
+
+ElevenLabs returns the text its normalization produced
+(`normalized_alignment`), which shows what the model is given:
+
+| what | clips | normalized as predicted | truth (Flash / Turbo) |
+|---|---|---|---|
+| main block on a letter (`paͭo`) | 52 | 52 | 0.808 / 0.799 |
+| main block on a space (`pa ͭo`) | 52 | 52 | 0.591 / 0.624 |
+| supplement on a letter | 136 | 0 (dropped: `pᷰp` → "pp") | 0.377 / 0.335 |
+| supplement on a space | 136 | 0 | 0.259 / 0.402 |
+
+The carriers are pseudo-words, so their truth is low either way; what matters
+is the normalized text.
+
+| library answers (74 keys) | truth Flash | truth Turbo | predicted |
+|---|---|---|---|
+| codepoint mode | 0.796 | 0.794 | 0.897 |
+| grapheme mode (default scripts) | **0.856** | **0.864** | 0.969 |
+| grapheme mode + supplement | 0.807 | 0.812 | 0.975 |
+| grapheme mode + jamo | 0.861 | 0.868 | 0.968 |
+
+- **Grapheme mode is heard better:** +0.060 (Flash) and +0.070 (Turbo) over
+  the 74, and +0.094/+0.110 over the 40 where the predicted gain was largest.
+  Where the answer changes (54 keys), it gains 0.083/0.096 heard against 0.098
+  predicted. 28/30 are clearly better, 6 clearly worse, and the predictor orders
+  29 of 34 (31 of 36) such pairs right.
+- **The main block reads as plain letters** on a letter or a space, on both
+  models. `calibrate --fit-risks` on the real-phrase clips puts its risk at
+  +0.014 (90% interval 0 to 0.023), so 0.01 stays. The user's hand-made strings
+  are heard at 0.98 ("let it ride 17 black") and 0.97 ("where is the skip
+  button"); our grapheme-mode answer for the latter at 0.89.
+- **Long stacks are fine.** 5 and 10 marks on one letter are heard at 0.79–0.91;
+  20 at 0.60–0.71, but that is a 21-letter run-on word. 17 marks spread over
+  words (the user's "let it ride") are heard at 0.98. No stack limit.
+- **The supplement is dropped** by the normalization, so the model never sees
+  it: its answers lose 0.05 against default grapheme mode.
+- **Jamo:** a decomposed syllable gives the same audio as the precomposed one,
+  and jamo runs normalize as transliterated. Isolated runs like `ᄂ테` "nte" are
+  heard badly, but as unpronounceable English, not as jamo. The fit puts their
+  risk at −0.020 (−0.036 to −0.004). With jamo on, answers are heard no better
+  (+0.005).
+- **Billing** doesn't follow codepoints: the dry run estimated ≤ 3996 credits
+  (0.5 × codepoints, rounded up per clip), and the account was charged 1570.
+
+Decisions (`model::flash_v2_5_scripts`, shared by Turbo v2.5):
+- `combining-latin` stays transliterated, risk 0.01, on by default (it only
+  matters when counting graphemes).
+- `combining-latin-supplement` becomes `ScriptReading::Dropped`: the search
+  never uses it, `--scripts` refuses it, and the reader leaves it out
+  (`Engine::latin`).
+- `hangul-jamo` risk 0.03 → 0, still off by default (no measured gain; with
+  jamo on the spelled tiler loses some spellings, #122).
+
+Measured on the change: `phono eval` gives the same answers in codepoint mode
+and grapheme mode (default scripts). The community mean moves 0.861 → 0.863
+(the 34: 0.848 → 0.850): three community texts contain jamo. `phono calibrate` on exp22's clips: pearson
+0.066 → 0.692, within-phrase ranking 38.3% → 88.7% (the supplement was
+predicted as read). On `clips-all9.tsv` (580 clips): 84.1% → 84.6%.
+
 Known limitations / next steps (in priority order after exp2; status as of exp9):
 
 0. ~~**Make re-ranking robust to reading uncertainty.**~~ Done in v2–v4:
