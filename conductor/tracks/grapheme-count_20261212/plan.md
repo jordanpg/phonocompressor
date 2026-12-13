@@ -53,7 +53,7 @@ Make the search and tiler use combining letters that join the previous character
   - **Wider scripts table:** update everything that depends on `Script::COUNT`: the risks arrays, `--risks` parsing, and the `fit` and `calibrate` per-script output.
   - **Tests:** the version picks, and that codepoint mode never selects a joining version. ([#100](https://github.com/jordanpg/phonocompressor/issues/100))
   - **As built:** two scripts, one per block: `combining-latin` (U+0363–036F, on by default on Flash) and `combining-latin-supplement` (U+1DD3–1DF4, off until exp22 hears it), so exp22 can set them apart. Both read by transliteration with a provisional risk of 0.01; Multilingual v2 leaves them unmeasured. They only give joining versions, which only grapheme mode uses, so "on in grapheme mode only" needs no per-mode flag. Joining versions share the trie, but `Trie::step` only enters nodes that lead to a start version (`step_any` and `join_at` see both), so codepoint mode walks the same trie as before.
-- [~] Task 2.2: Make search generation join-aware.
+- [x] Task 2.2: Make search generation join-aware.
   - **State:** the grapheme count plus a join state in `Entry` and the beam keys.
   - **Chunk cost:** 0 or 1 grapheme depending on the join state, and a space always starts a grapheme.
   - **Lookahead:** rework the `walk` lookahead so it no longer assumes each chunk costs at least 1.
@@ -65,7 +65,7 @@ Make the search and tiler use combining letters that join the previous character
     - **Two passes:** counting graphemes, generation also runs under the same budget in codepoints, and re-ranks `rerank` candidates from each pass. On its own, the looser pass filled the beam with letter-by-letter spellings and lost `҈㌀s` for "hundred thousand apartments" (0.893 against 0.937). The two passes make a search 2–3 times as long (2.7 s → 8.2 s for "where is the skip button"); a full `phono eval` took 38 min against 19.
     - **Literal spellings:** generation rarely finds the hand-made literal spellings (e.g. `ꇌͭ ͥͭ ͬͥͩͤ`), because per-state pruning by the last two letters drops the joined path after a space. The spelled tiler (2.3) is the route for those.
     - **Follow-up:** [#111](https://github.com/jordanpg/phonocompressor/issues/111), duplicate beam entries, which predate this track.
-- [ ] Task 2.3: Make the spelled tiler (`tile.rs`) join-aware in the same way, so it can spell a phrase literally with a space or letter as the base and marks after it. Tests cover a 6-word phrase in 6 graphemes, and a word with j/q/y that falls back to plain letters. ([#102](https://github.com/jordanpg/phonocompressor/issues/102))
+- [~] Task 2.3: Make the spelled tiler (`tile.rs`) join-aware in the same way, so it can spell a phrase literally with a space or letter as the base and marks after it. Tests cover a 6-word phrase in 6 graphemes, and a word with j/q/y that falls back to plain letters. ([#102](https://github.com/jordanpg/phonocompressor/issues/102))
 
 ### Verification
 
