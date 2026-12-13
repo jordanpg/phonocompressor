@@ -615,12 +615,12 @@ mod tests {
         for (c, l) in [('b', "b"), ('a', "a"), ('d', "d"), (' ', " ")] {
             t.map.insert(c, l.into());
         }
-        // Combining `ͣ` "a", `ͩ` "d" and `ᷨ` "b".
+        // Combining `ͣ` "a", `ͩ` "d" and `ᷨ` "b" (which Flash drops, so no version).
         for (c, l) in [('\u{363}', "a"), ('\u{369}', "d"), ('\u{1DE8}', "b")] {
             t.map.insert(c, l.into());
         }
         let set = ChunkSet::new(&t, &FLASH_V2_5, |_| true);
-        assert_eq!(set.joining(), 3);
+        assert_eq!(set.joining(), 2);
         let out = tiles(&set, "bad dad", 8, 0, 1000, true);
         assert!(out.iter().any(|(t, _)| t == "bad dad"), "{out:?}");
         assert!(
@@ -699,9 +699,10 @@ mod tests {
         // L `ᄂ`, LV `테`, T `ᆫ`: one grapheme. A jamo L that doesn't join still lets `테` join it.
         let out = tile(&set, &FLASH_V2_5, "nten", &how(1), &|_| {});
         assert_eq!(out, vec![("\u{1102}테\u{11AB}".to_string(), 0)]);
-        // With graphemes to spare, the same spelling with the least script risk.
+        // With graphemes to spare, the same spelling with the least script risk, then the
+        // fewest graphemes: jamo have no risk on Flash (exp22).
         let out = tile(&set, &FLASH_V2_5, "nten", &how(3), &|_| {});
-        assert_eq!(out, vec![("n테n".to_string(), 0)]);
+        assert_eq!(out, vec![("\u{1102}테\u{11AB}".to_string(), 0)]);
     }
 
     #[test]

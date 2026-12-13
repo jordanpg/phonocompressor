@@ -26,6 +26,9 @@ pub enum ScriptReading {
     Native,
     /// Not measured on this model.
     Unmeasured,
+    /// The model's text normalization drops it, so it is never said (exp22: the combining
+    /// Latin supplement on Flash/Turbo v2.5). The reader reads it as nothing.
+    Dropped,
 }
 
 #[derive(Clone, Copy, Debug, PartialEq)]
@@ -318,11 +321,17 @@ fn multilingual_v2_scripts(s: Script) -> ScriptProfile {
 ///   silent or as "Yeah." (exp0 `ᚠ`), so they are off by default.
 /// - Devanagari (exp0: `क` → "ka") and Cyrillic are read natively, except the Cyrillic number
 ///   signs (`҈` → "*100.000*").
-/// - Combining Latin letters: provisional until exp22 (#104, #105). Hand-made Turbo v2.5
-///   messages stack them on letters and spaces and are read as spelled (#98), so they count as
-///   transliterated with a small risk. They only join the character before them, which saves
-///   a grapheme and never a codepoint, so only grapheme counting uses them. The supplement
-///   block (U+1DD3–1DF4) stays off by default until exp22 has heard it.
+/// - Combining Latin letters (exp22, #105): ElevenLabs' text normalization turns each letter of
+///   the main block (U+0363–036F) into its plain letter, on a letter or on a space, on both
+///   models (104 of 104 clips), and `calibrate --fit-risks` puts their risk at +0.014 (90%
+///   interval 0 to 0.023), so 0.01 stays. They only join the character before them, which saves
+///   a grapheme and never a codepoint, so only grapheme counting uses them. The normalization
+///   drops every letter of the supplement (U+1DD3–1DF4, 0 of 136 clips said), so it is
+///   [`ScriptReading::Dropped`].
+/// - Conjoining jamo (exp22): a decomposed syllable gives the same audio as the precomposed
+///   one, and the fit puts their risk at −0.020 (−0.036 to −0.004), so 0. They stay off by
+///   default: with them on, grapheme-mode answers were heard no better (+0.005) and the
+///   spelled tiler loses some spellings (#122).
 fn flash_v2_5_scripts(s: Script) -> ScriptProfile {
     use Script::*;
     use ScriptReading::*;
@@ -331,18 +340,17 @@ fn flash_v2_5_scripts(s: Script) -> ScriptProfile {
             (Transliterated, 0.0)
         }
         HangulCompatJamo | Cherokee | Ucas => (Transliterated, 0.01),
-        CombiningLatin | CombiningLatinSupplement => (Transliterated, 0.01),
-        CjkUnified | HangulJamo => (Transliterated, 0.03),
+        CombiningLatin => (Transliterated, 0.01),
+        CombiningLatinSupplement => (Dropped, 0.0),
+        HangulJamo => (Transliterated, 0.0),
+        CjkUnified => (Transliterated, 0.03),
         Runic | Armenian => (Transliterated, 0.04),
         Ethiopic => (Transliterated, 0.05),
         Devanagari | Cyrillic => (Native, 0.1),
         Other => (Unmeasured, 0.1),
     };
-    let default_on = reading == Transliterated
-        && !matches!(
-            s,
-            Ethiopic | Ucas | HangulJamo | Runic | CombiningLatinSupplement
-        );
+    let default_on =
+        reading == Transliterated && !matches!(s, Ethiopic | Ucas | HangulJamo | Runic);
     ScriptProfile {
         reading,
         risk,
@@ -429,11 +437,12 @@ mod tests {
             p.script(Script::CyrillicNumber).risk > FLASH_V2_5.script(Script::CyrillicNumber).risk
         );
         assert!(p.preference(Script::Hangul) < p.preference(Script::Yi));
-        // Ethiopic and conjoining jamo read better here than Flash's risks say. Syllabics keep
-        // this model's own risk (exp11–exp13), whatever Flash's is.
-        for s in [Script::Ethiopic, Script::HangulJamo] {
-            assert!(p.script(s).risk < FLASH_V2_5.script(s).risk, "{s:?}");
-        }
+        // Ethiopic reads better here than Flash's risk says; conjoining jamo have no risk on
+        // either (exp22 on Flash). Syllabics keep this model's own risk (exp11–exp13),
+        // whatever Flash's is.
+        assert!(p.script(Script::Ethiopic).risk < FLASH_V2_5.script(Script::Ethiopic).risk);
+        assert_eq!(p.script(Script::HangulJamo).risk, 0.0);
+        assert_eq!(FLASH_V2_5.script(Script::HangulJamo).risk, 0.0);
         assert_eq!(p.script(Script::Ucas).risk, 0.02);
     }
 

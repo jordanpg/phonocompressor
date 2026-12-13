@@ -340,6 +340,7 @@ impl Scripts {
                 ScriptReading::Transliterated => continue,
                 ScriptReading::Native => "is read natively by",
                 ScriptReading::Unmeasured => "has not been measured on",
+                ScriptReading::Dropped => "is dropped (never said) by",
             };
             return Err(format!(
                 "script `{}` {why} {}, so the search can't use it; scripts it can use: {}",
@@ -686,8 +687,7 @@ mod tests {
             ('t', "t"),
             (' ', " "),
             ('\u{36D}', "t"),
-            ('\u{1DD6}', "av"),
-            ('\u{1DE4}', "s"),
+            ('\u{36F}', "x"),
         ]);
         let p = &crate::model::FLASH_V2_5;
         let set = ChunkSet::for_scripts(&t, p, &Scripts::All).unwrap();
@@ -704,17 +704,15 @@ mod tests {
             Some('\u{36D}')
         );
         assert!(set.get(set.trie.joins_at(t_node)[0]).joins);
-        // `av` and `s` exist only as joining versions: `step` can't reach them.
-        for latin in ["av", "s"] {
-            assert!(walk(Trie::step, latin).is_none(), "{latin}");
-            let node = walk(Trie::step_any, latin).unwrap();
-            assert_eq!(set.trie.chunk_at(node), None, "{latin}");
-            assert!(!set.trie.joins_at(node).is_empty(), "{latin}");
-        }
+        // `x` exists only as a joining version: `step` can't reach it.
+        assert!(walk(Trie::step, "x").is_none());
+        let node = walk(Trie::step_any, "x").unwrap();
+        assert_eq!(set.trie.chunk_at(node), None);
+        assert!(!set.trie.joins_at(node).is_empty());
         // Start versions keep the ids they had without joining versions.
         let starts = set.chunks.iter().take_while(|c| !c.joins).count();
         assert_eq!(starts, 3);
-        assert_eq!(set.joining(), 3);
+        assert_eq!(set.joining(), 2);
         assert!(set.chunks[starts..].iter().all(|c| c.joins));
         let plain = ChunkSet::new(&t, p, |s| !s.joins());
         assert_eq!(plain.joining(), 0);
@@ -783,9 +781,14 @@ mod tests {
                 .map(|c| c.ch)
                 .collect()
         };
-        // Flash: the main block is on by default; the supplement waits for exp22.
+        // Flash: the main block is on by default; it drops the supplement (exp22).
         let default = ChunkSet::for_scripts(&t, flash, &Scripts::Default).unwrap();
         assert_eq!(joins(&default), ['\u{36D}']);
+        let all = ChunkSet::for_scripts(&t, flash, &Scripts::All).unwrap();
+        assert_eq!(joins(&all), ['\u{36D}']);
+        let supp = Scripts::from_names(&["combining-latin-supplement"]).unwrap();
+        let err = ChunkSet::for_scripts(&t, flash, &supp).err().unwrap();
+        assert!(err.contains("dropped"), "{err}");
         // Multilingual v2 hasn't been measured on them.
         let ml = &crate::model::MULTILINGUAL_V2;
         let default = ChunkSet::for_scripts(&t, ml, &Scripts::Default).unwrap();

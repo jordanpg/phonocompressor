@@ -213,9 +213,20 @@ impl Engine {
 
     /// How the TTS reads a Unicode string under reading model T.
     pub fn read(&self, text: &str) -> (String, Vec<Word>) {
-        let latin = self.translit.latin(text);
+        let latin = self.latin(text);
         let words = self.reader().read(&latin);
         (latin, words)
+    }
+
+    /// `text` transliterated as the model reads it: characters of a script it drops
+    /// ([`model::ScriptReading::Dropped`]) are left out.
+    pub fn latin(&self, text: &str) -> String {
+        text.chars()
+            .filter(|&c| {
+                self.profile.script(Script::of(c)).reading != model::ScriptReading::Dropped
+            })
+            .map(|c| self.translit.get(c))
+            .collect()
     }
 
     /// Override a Phoible feature weight and recompute phone distances (calibration).
