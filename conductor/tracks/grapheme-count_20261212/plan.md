@@ -29,7 +29,7 @@ Add the counting rule and option plumbing without changing which strings the sea
 
 ### Tasks
 
-- [~] Task 1.1: Add the counting mode and the codepoint cap.
+- [x] Task 1.1: Add the counting mode and the codepoint cap.
   - **Core:** add `unicode-segmentation` and `CountMode { Graphemes, Codepoints }`, with a `count(text, mode)` that applies the JS rule (trim, then count extended graphemes). `SearchConfig` gets `count` (temporarily defaulting to `Codepoints`), a budget in the active unit, and a `max_codepoints` cap (default 500) that both modes apply. `Candidate` reports `graphemes` as well as `codepoints`, and the final filter and messages use the active unit.
   - **Surfaces:** CLI `--count graphemes|codepoints`, the WASM `count` option, `compress --json` fields.
   - **Gates:** `about.toml` and the notices gate accept the new crate.
@@ -37,9 +37,9 @@ Add the counting rule and option plumbing without changing which strings the sea
 
 ### Verification
 
-- [ ] `phono eval` and the e2e tests give unchanged output in codepoint mode.
-- [ ] `//crates/wasm:notices` and `//crates/wasm:parity` pass.
-- [ ] Gates pass.
+- [x] `phono eval` and the e2e tests give unchanged output in codepoint mode.
+- [x] `//crates/wasm:notices` and `//crates/wasm:parity` pass.
+- [x] Gates pass.
 
 ## Phase 2: Combining Latin letters
 
@@ -47,7 +47,7 @@ Make the search and tiler use combining letters that join the previous character
 
 ### Tasks
 
-- [ ] Task 2.1: Add a `Script` for combining Latin letters (U+0363–036F, U+1DD3–1DF4).
+- [~] Task 2.1: Add a `Script` for combining Latin letters (U+0363–036F, U+1DD3–1DF4).
   - **Profile:** reads by transliteration, provisional risk, on by default in grapheme mode only.
   - **Chunks:** `ChunkSet` keeps up to two versions per Latin string, one that starts a grapheme and one that joins.
   - **Wider scripts table:** update everything that depends on `Script::COUNT`: the risks arrays, `--risks` parsing, and the `fit` and `calibrate` per-script output.

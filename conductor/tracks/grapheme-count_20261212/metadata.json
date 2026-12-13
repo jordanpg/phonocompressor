@@ -23,13 +23,15 @@
   ],
   "phases": {
     "total": 5,
-    "completed": 0
+    "completed": 1
   },
   "tasks": {
     "total": 10,
-    "completed": 0
+    "completed": 1
   },
-  "current_phase": 1,
-  "current_task": "1.1",
-  "commits": []
+  "current_phase": 2,
+  "current_task": "2.1",
+  "commits": [
+    "4c76d56: feat(search): add a grapheme count mode and a codepoint cap (grapheme-count_20261212)"
+  ]
 }
