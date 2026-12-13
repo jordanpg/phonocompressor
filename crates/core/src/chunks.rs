@@ -3,6 +3,10 @@
 //! Reading model T (docs/PLAN.md): the TTS turns each codepoint into a Latin chunk (as Python
 //! `unidecode` and Rust `deunicode` do) and reads the concatenation as English. A *chunk* is the Latin string of
 //! one codepoint; the search picks one representative codepoint per distinct chunk.
+//!
+//! A Latin string can have two versions: one that starts a grapheme (`t`) and one that joins
+//! the character before it (combining `ͭ`, U+036D). Only grapheme counting gains from the
+//! joining one ([`crate::count`]), so the trie's [`Trie::step`] sees start versions only.
 
 use crate::model::{ModelProfile, ScriptReading};
 use serde::{Deserialize, Serialize};
@@ -91,6 +95,12 @@ pub enum Script {
     CjkUnified,
     /// U+0483–0489 combining Cyrillic number signs (`҈` → "*100.000*").
     CyrillicNumber,
+    /// U+0363–036F combining Latin small letters (`ͭ` → "t"). They join the character before
+    /// them, so they only give joining versions of chunks ([`Script::joins`]).
+    CombiningLatin,
+    /// U+1DD3–1DF4, more combining Latin letters (`ᷤ` → "s", `ᷯ` → "sh"), as
+    /// [`Script::CombiningLatin`].
+    CombiningLatinSupplement,
     Devanagari,
     Cyrillic,
     Other,
@@ -98,7 +108,7 @@ pub enum Script {
 
 impl Script {
     /// How many scripts there are.
-    pub const COUNT: usize = 18;
+    pub const COUNT: usize = 20;
 
     /// Every script, in declaration order.
     pub const ALL: [Script; Script::COUNT] = [
@@ -117,6 +127,8 @@ impl Script {
         Script::Katakana,
         Script::CjkUnified,
         Script::CyrillicNumber,
+        Script::CombiningLatin,
+        Script::CombiningLatinSupplement,
         Script::Devanagari,
         Script::Cyrillic,
         Script::Other,
@@ -145,6 +157,8 @@ impl Script {
             Script::Katakana => "katakana",
             Script::CjkUnified => "cjk-unified",
             Script::CyrillicNumber => "cyrillic-number",
+            Script::CombiningLatin => "combining-latin",
+            Script::CombiningLatinSupplement => "combining-latin-supplement",
             Script::Devanagari => "devanagari",
             Script::Cyrillic => "cyrillic",
             Script::Other => "other",
@@ -167,6 +181,7 @@ impl Script {
     pub fn of(c: char) -> Script {
         match c as u32 {
             0x20..=0x7E => Script::Latin,
+            0x0363..=0x036F => Script::CombiningLatin,
             0x0483..=0x0489 => Script::CyrillicNumber,
             0x0400..=0x04FF => Script::Cyrillic,
             0x0530..=0x058F => Script::Armenian,
@@ -174,6 +189,7 @@ impl Script {
             0x1100..=0x11FF => Script::HangulJamo,
             0x1200..=0x137F => Script::Ethiopic,
             0x13A0..=0x13FF => Script::Cherokee,
+            0x1DD3..=0x1DF4 => Script::CombiningLatinSupplement,
             0x1400..=0x167F => Script::Ucas,
             0x16A0..=0x16FF => Script::Runic,
             0x3040..=0x309F => Script::Hiragana,
@@ -185,6 +201,15 @@ impl Script {
             0xAC00..=0xD7A3 => Script::Hangul,
             _ => Script::Other,
         }
+    }
+
+    /// Whether the script's characters join the character before them into one grapheme
+    /// (UAX #29 Extend), rather than start one. Such a script only gives joining versions.
+    pub fn joins(self) -> bool {
+        matches!(
+            self,
+            Script::CombiningLatin | Script::CombiningLatinSupplement
+        )
     }
 }
 
@@ -293,6 +318,9 @@ pub struct Chunk {
     pub latin: String,
     pub script: Script,
     pub kind: ChunkKind,
+    /// The joining version of its Latin string: `ch` joins the character before it into one
+    /// grapheme ([`Script::joins`]). The trie keeps it apart ([`Trie::join_at`]).
+    pub joins: bool,
 }
 
 /// Symbols some model reads as a word. A chunk containing one is read through the reader (see
@@ -337,7 +365,12 @@ pub struct Trie {
 #[derive(Default)]
 struct TrieNode {
     children: Vec<(u8, u32)>,
+    /// The start version that ends here.
     chunk: Option<u32>,
+    /// The joining version that ends here.
+    join: Option<u32>,
+    /// A start version ends here or below, so [`Trie::step`] may enter.
+    starts: bool,
 }
 
 impl Trie {
@@ -345,14 +378,30 @@ impl Trie {
 
     pub fn new() -> Self {
         Trie {
-            nodes: vec![TrieNode::default()],
+            nodes: vec![TrieNode {
+                starts: true,
+                ..TrieNode::default()
+            }],
         }
     }
 
+    /// Add a start version.
     pub fn insert(&mut self, symbols: &[u8], chunk: u32) {
+        let node = self.path(symbols, true);
+        self.nodes[node as usize].chunk = Some(chunk);
+    }
+
+    /// Add a joining version.
+    pub fn insert_join(&mut self, symbols: &[u8], chunk: u32) {
+        let node = self.path(symbols, false);
+        self.nodes[node as usize].join = Some(chunk);
+    }
+
+    /// The node for `symbols`, made if needed; `starts` marks the nodes on the way.
+    fn path(&mut self, symbols: &[u8], starts: bool) -> u32 {
         let mut node = Self::ROOT;
         for &s in symbols {
-            node = match self.step(node, s) {
+            node = match self.step_any(node, s) {
                 Some(n) => n,
                 None => {
                     self.nodes.push(TrieNode::default());
@@ -363,20 +412,35 @@ impl Trie {
                     n
                 }
             };
+            self.nodes[node as usize].starts |= starts;
         }
-        self.nodes[node as usize].chunk = Some(chunk);
+        node
     }
 
+    /// The child for `symbol` on the way to a start version. Nodes that lead only to joining
+    /// versions are invisible here, so a search that never joins walks the trie it had before
+    /// joining versions existed.
     pub fn step(&self, node: u32, symbol: u8) -> Option<u32> {
+        self.step_any(node, symbol)
+            .filter(|&n| self.nodes[n as usize].starts)
+    }
+
+    /// The child for `symbol`, towards a start or a joining version.
+    pub fn step_any(&self, node: u32, symbol: u8) -> Option<u32> {
         let kids = &self.nodes[node as usize].children;
         kids.binary_search_by_key(&symbol, |&(c, _)| c)
             .ok()
             .map(|i| kids[i].1)
     }
 
-    /// Chunk that ends exactly at this node, if any.
+    /// Start version that ends exactly at this node, if any.
     pub fn chunk_at(&self, node: u32) -> Option<u32> {
         self.nodes[node as usize].chunk
+    }
+
+    /// Joining version that ends exactly at this node, if any.
+    pub fn join_at(&self, node: u32) -> Option<u32> {
+        self.nodes[node as usize].join
     }
 
     pub fn len(&self) -> usize {
@@ -401,7 +465,8 @@ impl Trie {
     }
 }
 
-/// One representative codepoint per distinct chunk, plus a trie over spelling chunks.
+/// One representative codepoint per distinct chunk and version, plus a trie over spelling
+/// chunks. Start versions come first, in Latin order; then joining versions, in Latin order.
 pub struct ChunkSet {
     pub chunks: Vec<Chunk>,
     pub trie: Trie,
@@ -426,7 +491,8 @@ impl ChunkSet {
         profile: &ModelProfile,
         allowed: impl Fn(Script) -> bool,
     ) -> Self {
-        let mut best: HashMap<String, Chunk> = HashMap::new();
+        // Start versions and joining versions.
+        let mut best: [HashMap<String, Chunk>; 2] = Default::default();
         for (&ch, raw) in &translit.map {
             let script = Script::of(ch);
             if profile.script(script).reading != ScriptReading::Transliterated
@@ -438,12 +504,18 @@ impl ChunkSet {
             let Some((latin, kind)) = normalize(raw) else {
                 continue;
             };
+            let joins = script.joins();
+            if joins && kind != ChunkKind::Spelling {
+                continue;
+            }
             let cand = Chunk {
                 ch,
                 latin: latin.clone(),
                 script,
                 kind,
+                joins,
             };
+            let best = &mut best[usize::from(joins)];
             // Prefer the model's preferred scripts, then lowercase forms (Armenian `ճ` "ch" over `Ճ` "Ch").
             let caps = |c: char| translit.get(c).chars().any(|x| x.is_ascii_uppercase());
             let rank = |s: Script| profile.preference(s);
@@ -456,12 +528,18 @@ impl ChunkSet {
                 }
             }
         }
-        let mut chunks: Vec<Chunk> = best.into_values().collect();
-        chunks.sort_by(|a, b| a.latin.cmp(&b.latin));
+        let mut chunks: Vec<Chunk> = Vec::new();
+        for versions in best {
+            let mut v: Vec<Chunk> = versions.into_values().collect();
+            v.sort_by(|a, b| a.latin.cmp(&b.latin));
+            chunks.extend(v);
+        }
         let mut trie = Trie::new();
         for (i, c) in chunks.iter().enumerate() {
-            if c.kind == ChunkKind::Spelling {
-                trie.insert(c.latin.as_bytes(), i as u32);
+            match (c.kind, c.joins) {
+                (ChunkKind::Spelling, false) => trie.insert(c.latin.as_bytes(), i as u32),
+                (ChunkKind::Spelling, true) => trie.insert_join(c.latin.as_bytes(), i as u32),
+                (ChunkKind::Phonetic, _) => {}
             }
         }
         ChunkSet { chunks, trie }
@@ -469,6 +547,11 @@ impl ChunkSet {
 
     pub fn get(&self, id: u32) -> &Chunk {
         &self.chunks[id as usize]
+    }
+
+    /// How many chunks are joining versions.
+    pub fn joining(&self) -> usize {
+        self.chunks.iter().filter(|c| c.joins).count()
     }
 }
 
@@ -535,6 +618,94 @@ mod tests {
         assert_eq!(set.get(set.trie.chunk_at(ba).unwrap()).ch, '바');
         assert!(set.trie.chunk_at(walk("b").unwrap()).is_none());
         assert!(walk("100").is_none(), "phonetic chunks aren't in the trie");
+    }
+
+    #[test]
+    fn combining_letters_give_joining_versions() {
+        let t = translit(&[
+            ('a', "a"),
+            ('t', "t"),
+            (' ', " "),
+            ('\u{36D}', "t"),
+            ('\u{1DD6}', "av"),
+            ('\u{1DE4}', "s"),
+        ]);
+        let p = &crate::model::FLASH_V2_5;
+        let set = ChunkSet::for_scripts(&t, p, &Scripts::All).unwrap();
+        let walk = |step: fn(&Trie, u32, u8) -> Option<u32>, s: &str| {
+            s.bytes().try_fold(Trie::ROOT, |n, b| step(&set.trie, n, b))
+        };
+        let ch = |id: Option<u32>| id.map(|i| set.get(i).ch);
+
+        // `t` has both versions; the start one is the plain letter.
+        let t_node = walk(Trie::step, "t").unwrap();
+        assert_eq!(ch(set.trie.chunk_at(t_node)), Some('t'));
+        assert_eq!(ch(set.trie.join_at(t_node)), Some('\u{36D}'));
+        assert!(set.get(set.trie.join_at(t_node).unwrap()).joins);
+        // `av` and `s` exist only as joining versions: `step` can't reach them.
+        for latin in ["av", "s"] {
+            assert!(walk(Trie::step, latin).is_none(), "{latin}");
+            let node = walk(Trie::step_any, latin).unwrap();
+            assert_eq!(set.trie.chunk_at(node), None, "{latin}");
+            assert!(set.trie.join_at(node).is_some(), "{latin}");
+        }
+        // Start versions keep the ids they had without joining versions.
+        let starts = set.chunks.iter().take_while(|c| !c.joins).count();
+        assert_eq!(starts, 3);
+        assert_eq!(set.joining(), 3);
+        assert!(set.chunks[starts..].iter().all(|c| c.joins));
+        let plain = ChunkSet::new(&t, p, |s| !s.joins());
+        assert_eq!(plain.joining(), 0);
+        assert_eq!(
+            plain.trie.len(),
+            walk_len(&set),
+            "same trie as seen by `step`"
+        );
+    }
+
+    /// Nodes `step` can reach.
+    fn walk_len(set: &ChunkSet) -> usize {
+        let mut n = 0;
+        let mut stack = vec![Trie::ROOT];
+        while let Some(node) = stack.pop() {
+            n += 1;
+            stack.extend(
+                (b'a'..=b'z')
+                    .chain([BOUNDARY])
+                    .filter_map(|b| set.trie.step(node, b)),
+            );
+        }
+        n
+    }
+
+    #[test]
+    fn combining_letters_by_profile() {
+        let t = translit(&[('a', "a"), ('\u{36D}', "t"), ('\u{1DE4}', "s")]);
+        let flash = &crate::model::FLASH_V2_5;
+        let joins = |set: &ChunkSet| -> Vec<char> {
+            set.chunks
+                .iter()
+                .filter(|c| c.joins)
+                .map(|c| c.ch)
+                .collect()
+        };
+        // Flash: the main block is on by default; the supplement waits for exp22.
+        let default = ChunkSet::for_scripts(&t, flash, &Scripts::Default).unwrap();
+        assert_eq!(joins(&default), ['\u{36D}']);
+        // Multilingual v2 hasn't been measured on them.
+        let ml = &crate::model::MULTILINGUAL_V2;
+        let default = ChunkSet::for_scripts(&t, ml, &Scripts::Default).unwrap();
+        assert!(joins(&default).is_empty());
+        let only = Scripts::from_names(&["combining-latin"]).unwrap();
+        let err = ChunkSet::for_scripts(&t, ml, &only).err().unwrap();
+        assert!(err.contains("not been measured"), "{err}");
+        assert_eq!(Script::of('\u{363}'), Script::CombiningLatin);
+        assert_eq!(Script::of('\u{1DF4}'), Script::CombiningLatinSupplement);
+        assert_eq!(
+            Script::of('\u{301}'),
+            Script::Other,
+            "accents aren't letters"
+        );
     }
 
     #[test]

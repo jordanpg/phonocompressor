@@ -391,6 +391,27 @@ mod tests {
     }
 
     #[test]
+    fn never_joins_yet() {
+        let mut t = Translit::default();
+        for (c, l) in [('b', "b"), ('a', "a"), ('d', "d"), (' ', " ")] {
+            t.map.insert(c, l.into());
+        }
+        // Combining `ͣ` "a", `ͩ` "d" and `ᷨ` "b".
+        for (c, l) in [('\u{363}', "a"), ('\u{369}', "d"), ('\u{1DE8}', "b")] {
+            t.map.insert(c, l.into());
+        }
+        let set = ChunkSet::new(&t, &FLASH_V2_5, |_| true);
+        assert_eq!(set.joining(), 3);
+        let out = tile(&set, &FLASH_V2_5, "bad dad", 8, 0, 1000, true);
+        assert!(out.iter().any(|(t, _)| t == "bad dad"), "{out:?}");
+        assert!(
+            out.iter()
+                .all(|(t, _)| t.chars().all(|c| !Script::of(c).joins())),
+            "{out:?}"
+        );
+    }
+
+    #[test]
     fn numbers_use_number_chunks() {
         let out = tile(&set(), &FLASH_V2_5, "100,000 bad", 6, 0, 100, true);
         assert!(out.iter().any(|(t, _)| t.starts_with('҈')), "{out:?}");

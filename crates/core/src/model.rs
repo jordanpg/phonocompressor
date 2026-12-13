@@ -152,6 +152,8 @@ const SCRIPT_PREFERENCE: &[Script] = &[
     Script::Katakana,
     Script::CjkUnified,
     Script::CyrillicNumber,
+    Script::CombiningLatin,
+    Script::CombiningLatinSupplement,
     Script::Devanagari,
     Script::Cyrillic,
     Script::Other,
@@ -261,6 +263,7 @@ const MULTILINGUAL_V2_CLOSE_ENOUGH: f32 = 0.88;
 /// Multilingual v2's scripts, from exp11–exp13:
 /// - Read natively: Cyrillic (`Привет` in Russian), Devanagari (`कमल` "Kamal", not unidecode's
 ///   `kml`) and kana (`フリ`, `ふり` "Free"). Kana is the change from Flash, which searches it.
+/// - Combining Latin letters haven't been measured on this model (Flash only: #98).
 /// - Everything else is read by transliteration, with the same defaults as Flash.
 /// - Risks are Flash's except four. Least squares of Flash-profile over-prediction (predicted −
 ///   truth) on per-script codepoint counts, Multilingual v2's clips against Flash's own:
@@ -294,6 +297,11 @@ fn multilingual_v2_scripts(s: Script) -> ScriptProfile {
             risk: 0.0,
             ..flash_v2_5_scripts(s)
         },
+        CombiningLatin | CombiningLatinSupplement => ScriptProfile {
+            reading: Unmeasured,
+            risk: 0.1,
+            default_on: false,
+        },
         _ => flash_v2_5_scripts(s),
     }
 }
@@ -310,6 +318,11 @@ fn multilingual_v2_scripts(s: Script) -> ScriptProfile {
 ///   silent or as "Yeah." (exp0 `ᚠ`), so they are off by default.
 /// - Devanagari (exp0: `क` → "ka") and Cyrillic are read natively, except the Cyrillic number
 ///   signs (`҈` → "*100.000*").
+/// - Combining Latin letters: provisional until exp22 (#104, #105). Hand-made Turbo v2.5
+///   messages stack them on letters and spaces and are read as spelled (#98), so they count as
+///   transliterated with a small risk. They only join the character before them, which saves
+///   a grapheme and never a codepoint, so only grapheme counting uses them. The supplement
+///   block (U+1DD3–1DF4) stays off by default until exp22 has heard it.
 fn flash_v2_5_scripts(s: Script) -> ScriptProfile {
     use Script::*;
     use ScriptReading::*;
@@ -318,14 +331,18 @@ fn flash_v2_5_scripts(s: Script) -> ScriptProfile {
             (Transliterated, 0.0)
         }
         HangulCompatJamo | Cherokee | Ucas => (Transliterated, 0.01),
+        CombiningLatin | CombiningLatinSupplement => (Transliterated, 0.01),
         CjkUnified | HangulJamo => (Transliterated, 0.03),
         Runic | Armenian => (Transliterated, 0.04),
         Ethiopic => (Transliterated, 0.05),
         Devanagari | Cyrillic => (Native, 0.1),
         Other => (Unmeasured, 0.1),
     };
-    let default_on =
-        reading == Transliterated && !matches!(s, Ethiopic | Ucas | HangulJamo | Runic);
+    let default_on = reading == Transliterated
+        && !matches!(
+            s,
+            Ethiopic | Ucas | HangulJamo | Runic | CombiningLatinSupplement
+        );
     ScriptProfile {
         reading,
         risk,
