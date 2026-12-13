@@ -1,7 +1,7 @@
 # Track: Count the budget in grapheme clusters
 
 **ID:** grapheme-count_20261212
-**Status:** Pending
+**Status:** In Progress
 **Issue:** [#98](https://github.com/jordanpg/phonocompressor/issues/98)
 
 ## Documents

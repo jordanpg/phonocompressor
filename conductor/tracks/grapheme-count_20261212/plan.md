@@ -4,7 +4,7 @@
 **Spec:** [spec.md](./spec.md)
 **Issue:** [#98](https://github.com/jordanpg/phonocompressor/issues/98)
 **Created:** 2026-12-12
-**Status:** [ ] Not Started
+**Status:** [~] In Progress
 
 ## Overview
 
@@ -29,7 +29,7 @@ Add the counting rule and option plumbing without changing which strings the sea
 
 ### Tasks
 
-- [ ] Task 1.1: Add the counting mode and the codepoint cap.
+- [~] Task 1.1: Add the counting mode and the codepoint cap.
   - **Core:** add `unicode-segmentation` and `CountMode { Graphemes, Codepoints }`, with a `count(text, mode)` that applies the JS rule (trim, then count extended graphemes). `SearchConfig` gets `count` (temporarily defaulting to `Codepoints`), a budget in the active unit, and a `max_codepoints` cap (default 500) that both modes apply. `Candidate` reports `graphemes` as well as `codepoints`, and the final filter and messages use the active unit.
   - **Surfaces:** CLI `--count graphemes|codepoints`, the WASM `count` option, `compress --json` fields.
   - **Gates:** `about.toml` and the notices gate accept the new crate.
