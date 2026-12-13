@@ -116,13 +116,13 @@ Make the search and tiler use combining letters that join the previous character
 
 ### Tasks
 
-- [~] Task 4.1: Define exp22 on Flash v2.5 (and Turbo v2.5 if the harness supports it), 2 seeds. Show the dry-run credit estimate and wait for the user's approval. Cases:
+- [x] Task 4.1: Define exp22 on Flash v2.5 (and Turbo v2.5 if the harness supports it), 2 seeds. Show the dry-run credit estimate and wait for the user's approval. Cases:
   - each combining letter in both blocks, on a plain base and on a space;
   - stacks of 5, 10 and 20 marks;
   - conjoining jamo runs;
   - the user's examples;
   - grapheme-mode top answers for a library subset, next to their codepoint-mode answers. ([#104](https://github.com/jordanpg/phonocompressor/issues/104))
-- [ ] Task 4.2: Synthesize, transcribe and report exp22, then write it up in PLAN.md (setup, credits, results, decision).
+- [~] Task 4.2: Synthesize, transcribe and report exp22, then write it up in PLAN.md (setup, credits, results, decision).
   - **Scripts:** set the risks and default-on flags for combining letters, per block if they differ, and for jamo in grapheme mode.
   - **Long stacks:** set a stack length limit if long stacks degrade.
   - **Measure:** compare `phono eval` and `phono calibrate` before and after. ([#105](https://github.com/jordanpg/phonocompressor/issues/105))
