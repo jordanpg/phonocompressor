@@ -1,0 +1,33 @@
+{
+  "id": "grapheme-count_20261212",
+  "title": "Count the budget in grapheme clusters",
+  "type": "feature",
+  "status": "pending",
+  "created": "2026-12-12T00:00:00Z",
+  "updated": "2026-12-12T00:00:00Z",
+  "issue": 98,
+  "task_issues": {
+    "1.1": 99,
+    "2.1": 100,
+    "2.2": 101,
+    "2.3": 102,
+    "3.1": 103,
+    "4.1": 104,
+    "4.2": 105,
+    "5.1": 106,
+    "5.2": 107,
+    "5.3": 108
+  },
+  "follow_up_issues": [109],
+  "phases": {
+    "total": 5,
+    "completed": 0
+  },
+  "tasks": {
+    "total": 10,
+    "completed": 0
+  },
+  "current_phase": null,
+  "current_task": null,
+  "commits": []
+}

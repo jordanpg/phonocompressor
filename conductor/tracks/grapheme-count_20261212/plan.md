@@ -1,0 +1,138 @@
+# Implementation Plan: Count the budget in grapheme clusters
+
+**Track ID:** grapheme-count_20261212
+**Spec:** [spec.md](./spec.md)
+**Issue:** [#98](https://github.com/jordanpg/phonocompressor/issues/98)
+**Created:** 2026-12-12
+**Status:** [ ] Not Started
+
+## Overview
+
+Steps:
+
+1. Add the counting mode and the codepoint cap. Codepoint mode stays the default until the end, so every step can be checked against today's output.
+2. Teach the chunk inventory, the search and the spelled tiler about characters that join the previous one: combining Latin letters first, then Hangul jamo.
+3. Calibrate both live in exp22, with credits only after the user approves the estimate.
+4. Make grapheme mode the default, and update the web UI and the docs.
+
+Every task stops for the user to verify it (`workflow.md`).
+
+## Issues
+
+- Track: [#98 Count the budget in grapheme clusters](https://github.com/jordanpg/phonocompressor/issues/98), a Feature issue. P1, L.
+- Each task is a Task sub-issue of #98, titled `<phase>.<task> <description>`, all P1. Sizes are on the board.
+- Standalone follow-up: [#109](https://github.com/jordanpg/phonocompressor/issues/109) (Task, P2), investigate the other joining sequences (emoji ZWJ, regional-indicator pairs, tag characters, Devanagari and other Indic marks).
+
+## Phase 1: Counting mode and cap
+
+Add the counting rule and option plumbing without changing which strings the search builds.
+
+### Tasks
+
+- [ ] Task 1.1: Add the counting mode and the codepoint cap.
+  - **Core:** add `unicode-segmentation` and `CountMode { Graphemes, Codepoints }`, with a `count(text, mode)` that applies the JS rule (trim, then count extended graphemes). `SearchConfig` gets `count` (temporarily defaulting to `Codepoints`), a budget in the active unit, and a `max_codepoints` cap (default 500) that both modes apply. `Candidate` reports `graphemes` as well as `codepoints`, and the final filter and messages use the active unit.
+  - **Surfaces:** CLI `--count graphemes|codepoints`, the WASM `count` option, `compress --json` fields.
+  - **Gates:** `about.toml` and the notices gate accept the new crate.
+  - **Tests:** `count` on the user's four examples (6 graphemes each), on leading and trailing whitespace, and on an empty string. ([#99](https://github.com/jordanpg/phonocompressor/issues/99))
+
+### Verification
+
+- [ ] `phono eval` and the e2e tests give unchanged output in codepoint mode.
+- [ ] `//crates/wasm:notices` and `//crates/wasm:parity` pass.
+- [ ] Gates pass.
+
+## Phase 2: Combining Latin letters
+
+Make the search and tiler use combining letters that join the previous character for free.
+
+### Tasks
+
+- [ ] Task 2.1: Add a `Script` for combining Latin letters (U+0363–036F, U+1DD3–1DF4).
+  - **Profile:** reads by transliteration, provisional risk, on by default in grapheme mode only.
+  - **Chunks:** `ChunkSet` keeps up to two versions per Latin string, one that starts a grapheme and one that joins.
+  - **Wider scripts table:** update everything that depends on `Script::COUNT`: the risks arrays, `--risks` parsing, and the `fit` and `calibrate` per-script output.
+  - **Tests:** the version picks, and that codepoint mode never selects a joining version. ([#100](https://github.com/jordanpg/phonocompressor/issues/100))
+- [ ] Task 2.2: Make search generation join-aware.
+  - **State:** the grapheme count plus a join state in `Entry` and the beam keys.
+  - **Chunk cost:** 0 or 1 grapheme depending on the join state, and a space always starts a grapheme.
+  - **Lookahead:** rework the `walk` lookahead so it no longer assumes each chunk costs at least 1.
+  - **Bounds and ranking:** apply the codepoint cap, and rank by a cost per grapheme with a smaller cost per codepoint as tie-break.
+  - **Tests:** a property test checks the running count against `unicode-segmentation` on random chunk sequences, and the four example phrases find answers that fit in 6 graphemes. ([#101](https://github.com/jordanpg/phonocompressor/issues/101))
+- [ ] Task 2.3: Make the spelled tiler (`tile.rs`) join-aware in the same way, so it can spell a phrase literally with a space or letter as the base and marks after it. Tests cover a 6-word phrase in 6 graphemes, and a word with j/q/y that falls back to plain letters. ([#102](https://github.com/jordanpg/phonocompressor/issues/102))
+
+### Verification
+
+- [ ] `phono eval` in codepoint mode is unchanged.
+- [ ] In grapheme mode, `phono eval` on the library and on the 34 is recorded against codepoint mode.
+- [ ] Search time per phrase is recorded for both modes.
+- [ ] `phono score` on the top grapheme-mode answers for the four example phrases is noted.
+- [ ] Gates pass.
+
+## Phase 3: Hangul jamo joining
+
+### Tasks
+
+- [ ] Task 3.1: Add conjoining jamo joins (UAX #29 GB6–GB8) to the chunk versions, the search's join state and the tiler.
+  - **Join state:** the last jamo's type, L, V, T, LV or LVT.
+  - **Precomposed syllables:** a syllable joins after an L jamo.
+  - **Defaults:** jamo stay off by default until exp22.
+  - **Tests:** extend the property test with jamo runs and syllables, and check `ᄂ테ᅦᆫᇣ` counts as one grapheme. ([#103](https://github.com/jordanpg/phonocompressor/issues/103))
+
+### Verification
+
+- [ ] The property test passes with jamo included.
+- [ ] `phono eval` in codepoint mode is unchanged.
+- [ ] Grapheme-mode eval with jamo turned on (`--scripts`) is recorded.
+- [ ] Gates pass.
+
+## Phase 4: Calibration (exp22)
+
+### Tasks
+
+- [ ] Task 4.1: Define exp22 on Flash v2.5 (and Turbo v2.5 if the harness supports it), 2 seeds. Show the dry-run credit estimate and wait for the user's approval. Cases:
+  - each combining letter in both blocks, on a plain base and on a space;
+  - stacks of 5, 10 and 20 marks;
+  - conjoining jamo runs;
+  - the user's examples;
+  - grapheme-mode top answers for a library subset, next to their codepoint-mode answers. ([#104](https://github.com/jordanpg/phonocompressor/issues/104))
+- [ ] Task 4.2: Synthesize, transcribe and report exp22, then write it up in PLAN.md (setup, credits, results, decision).
+  - **Scripts:** set the risks and default-on flags for combining letters, per block if they differ, and for jamo in grapheme mode.
+  - **Long stacks:** set a stack length limit if long stacks degrade.
+  - **Measure:** compare `phono eval` and `phono calibrate` before and after. ([#105](https://github.com/jordanpg/phonocompressor/issues/105))
+
+### Verification
+
+- [ ] The write-up exists, with no library phrases in committed files.
+- [ ] Risk changes are backed by the clips.
+- [ ] Gates pass.
+
+## Phase 5: Default, web UI and docs
+
+### Tasks
+
+- [ ] Task 5.1: Make grapheme mode the default in the core, CLI and WASM binding.
+  - **Tests:** update the e2e budget assertions and `wasm` option tests.
+  - **Messages:** say "graphemes" or "codepoints" as appropriate.
+  - **Help:** CLI help text describes both modes and the cap. ([#106](https://github.com/jordanpg/phonocompressor/issues/106))
+- [ ] Task 5.2: Update the web UI, after the web UI track merges: a mode selector (graphemes by default), the budget and count shown in the active unit, and the codepoint count when it's near the cap. ([#107](https://github.com/jordanpg/phonocompressor/issues/107))
+- [ ] Task 5.3: Update the docs.
+  - `docs/PLAN.md`: the design decision and grapheme- vs codepoint-mode results.
+  - `README.md`: both modes, with the budget's default unit.
+  - `conductor/product.md`: the "How it works" budget wording and success metrics. ([#108](https://github.com/jordanpg/phonocompressor/issues/108))
+
+### Verification
+
+- [ ] `//crates/cli:e2e`, `//crates/wasm:parity` and the web checks pass.
+- [ ] The web tool searches in both modes in a browser.
+
+## Final Verification
+
+- [ ] All acceptance criteria met
+- [ ] Tests passing (`mise run ci`, e2e, parity, notices)
+- [ ] `phono eval` in codepoint mode matches pre-track `main`, and the grapheme-mode gain is recorded
+- [ ] Documentation updated
+- [ ] Ready for review
+
+---
+
+_Generated by Conductor. Tasks will be marked [~] in progress and [x] complete._
