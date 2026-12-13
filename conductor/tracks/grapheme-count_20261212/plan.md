@@ -66,6 +66,12 @@ Make the search and tiler use combining letters that join the previous character
     - **Literal spellings:** generation rarely finds the hand-made literal spellings (e.g. `ꇌͭ ͥͭ ͬͥͩͤ`), because per-state pruning by the last two letters drops the joined path after a space. The spelled tiler (2.3) is the route for those.
     - **Follow-up:** [#111](https://github.com/jordanpg/phonocompressor/issues/111), duplicate beam entries, which predate this track.
 - [~] Task 2.3: Make the spelled tiler (`tile.rs`) join-aware in the same way, so it can spell a phrase literally with a space or letter as the base and marks after it. Tests cover a 6-word phrase in 6 graphemes, and a word with j/q/y that falls back to plain letters. ([#102](https://github.com/jordanpg/phonocompressor/issues/102))
+  - **As built:**
+    - **Shared budget:** the tiler takes the search's `Limits`, tracks units and join state per chunk, and takes a joining version wherever one may follow, as generation does. Each tiling then goes through the same swap-back (`spend_spare_graphemes`) before it is ranked.
+    - **Codepoint mode:** walks only start versions, in the same order as before.
+    - **Pool:** counting graphemes, one spelling has very many tilings (most letters can also be marks). So the pool counts distinct spellings and keeps the lowest-risk tiling of each. Each edit pass has its own pool and keeps only tilings with exactly its number of edits. Each pass sees at most 250,000 complete tilings. With a shared pool of raw tilings, the exact pass used it all and one-edit spellings were lost (`o하유미및한`, 0.953 → 0.907).
+    - **Spaces stay optional:** run together, a whole phrase can be marks on one letter (`lͤͭͥͭ…`). The re-rank decides whether a space is worth its grapheme.
+    - **Numbers:** a number token still needs one number chunk with its digits, so "let it ride 17 black" gets no spelled tiling in either mode (`7ͭͤͤᷠ` for "17" is a respelling, not a tiling).
 
 ### Verification
 

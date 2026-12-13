@@ -150,10 +150,20 @@ fn count_and_codepoint_cap_options() {
 }
 
 /// Any string within N codepoints is within N graphemes, so counting graphemes finds what
-/// counting codepoints does (`҈㌀s`, which a looser search alone lost).
+/// counting codepoints does (`҈㌀s`, which a looser search alone lost), and more: the spelled
+/// tiler writes letters as marks (`wͪͤͬͤ…` for "where").
 #[test]
 #[ignore = "needs phono.bin: mise run //crates/cli:e2e"]
 fn graphemes_find_what_codepoints_find() {
+    let phrase = "where is the skip button";
+    let graphemes = compress(phrase, &["--count", "graphemes"]);
+    let codepoints = compress(phrase, &["--count", "codepoints"]);
+    assert!(
+        graphemes[0].score > codepoints[0].score + 0.1,
+        "{phrase}: {:?} vs {:?}",
+        graphemes[0],
+        codepoints[0]
+    );
     for phrase in ["hundred thousand apartments", "bad dream"] {
         let codepoints = compress(phrase, &["--count", "codepoints"]);
         let graphemes = compress(phrase, &["--count", "graphemes"]);

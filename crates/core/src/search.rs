@@ -68,13 +68,6 @@ pub struct SearchConfig {
 }
 
 impl SearchConfig {
-    /// The most chunks a spelled tiling may have. The tiler uses start versions only, each one
-    /// codepoint and one grapheme, so this many fits the budget in either unit.
-    // TODO(#102): let the tiler join, as generation does.
-    fn max_chunks(&self) -> usize {
-        self.budget.min(self.max_codepoints)
-    }
-
     /// What ranking charges for a candidate's length ([`SearchConfig::codepoint_cost`],
     /// [`SearchConfig::grapheme_cost`]).
     pub fn length_cost(&self, graphemes: usize, codepoints: usize) -> f32 {
@@ -168,18 +161,19 @@ impl Join {
     }
 }
 
-/// The budget as generation applies it.
-#[derive(Clone, Copy)]
-struct Limits {
-    graphemes: bool,
+/// The budget as generation and the spelled tiler apply it.
+#[derive(Clone, Copy, Debug)]
+pub(crate) struct Limits {
+    /// Whether units are graphemes (else codepoints).
+    pub(crate) graphemes: bool,
     /// The most units (graphemes, or codepoints) a candidate may use.
-    max: usize,
+    pub(crate) max: usize,
     /// The most codepoints.
-    cap: usize,
+    pub(crate) cap: usize,
 }
 
 impl Limits {
-    fn new(cfg: &SearchConfig) -> Self {
+    pub(crate) fn new(cfg: &SearchConfig) -> Self {
         let graphemes = cfg.count == CountMode::Graphemes;
         Limits {
             graphemes,
@@ -500,14 +494,22 @@ impl<'a> Searcher<'a> {
         } else {
             1
         };
+        let lim = Limits::new(cfg);
         let spelled = crate::tile::tile(
             &self.engine.chunks,
             self.engine.profile,
             phrase,
-            cfg.max_chunks(),
-            cfg.spelled_edits,
-            cfg.spelled,
-            cfg.spaces,
+            &crate::tile::Spelling {
+                lim,
+                max_edits: cfg.spelled_edits,
+                limit: cfg.spelled,
+                spaces: cfg.spaces,
+            },
+            &|chunks: &mut Vec<u32>| {
+                if lim.graphemes {
+                    self.spend_spare_graphemes(chunks, cfg);
+                }
+            },
         );
         // Phonetic candidates first, then spelled ones not already among them.
         let mut seen: std::collections::HashSet<String> = std::collections::HashSet::new();
@@ -821,7 +823,7 @@ impl<'a> Searcher<'a> {
         out
     }
 
-    /// Counting graphemes, generation joins wherever it can. Where graphemes are left over,
+    /// Counting graphemes, generation and the spelled tiler join wherever they can. Where graphemes are left over,
     /// swap joining versions back to start versions (`ͭ` → `t`, the same reading) from the
     /// left, when the script risk saved is worth more than the grapheme it costs.
     fn spend_spare_graphemes(&self, chunks: &mut [u32], cfg: &SearchConfig) {
