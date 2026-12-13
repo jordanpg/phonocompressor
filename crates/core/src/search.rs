@@ -17,7 +17,7 @@
 //!    ([`crate::score`]). Generation costs only decide what gets re-read.
 
 use crate::Engine;
-use crate::chunks::{BOUNDARY, Chunk, ChunkKind, ChunkSet, Trie};
+use crate::chunks::{BOUNDARY, Chunk, ChunkKind, ChunkSet, Hangul, Script, Trie};
 use crate::count::{self, CountMode};
 use crate::phone::{PHONE_CODES, Phone};
 use crate::reading::Word;
@@ -138,14 +138,16 @@ const FLAG_SPACE: u8 = 1; // last emitted symbol was a space
 const FLAG_SILENT: u8 = 2; // a silent-letter unit was used at this position
 
 /// What the next chunk may join, counting graphemes (UAX #29). A combining mark joins any
-/// character before it, a space included, but not the start of the text.
-// TODO(#103): Hangul jamo join by type (L, V, T, LV, LVT: GB6–GB8).
+/// character before it, a space included, but not the start of the text. A Hangul jamo or
+/// syllable joins some Hangul types before it ([`Hangul::joins`]).
 #[derive(Clone, Copy, PartialEq, Eq, Hash, Debug, PartialOrd, Ord)]
 pub(crate) enum Join {
     /// Nothing before: the start of the text.
     Start,
-    /// After a character a combining mark can join.
+    /// After a character only a combining mark can join.
     Base,
+    /// After a Hangul jamo or syllable of this type.
+    Hangul(Hangul),
 }
 
 impl Join {
@@ -154,11 +156,79 @@ impl Join {
         self != Join::Start
     }
 
-    /// Graphemes `chunk` adds after this state, and the state after it.
-    pub(crate) fn after(self, chunk: &Chunk) -> (u16, Join) {
-        let joined = chunk.joins && self.joinable();
-        (u16::from(!joined), Join::Base)
+    /// Graphemes `chunk` adds after this state, and the state after it. Without `hangul`
+    /// (no conjoining jamo in the chunk set), Hangul syllables are like any other character:
+    /// they only join after a jamo, so tracking their type would only split states.
+    pub(crate) fn after(self, chunk: &Chunk, hangul: bool) -> (u16, Join) {
+        if chunk.script.joins() {
+            return (u16::from(self == Join::Start), Join::Base);
+        }
+        match Hangul::of(chunk.ch).filter(|_| hangul) {
+            Some(t) => {
+                let joined = matches!(self, Join::Hangul(prev) if prev.joins(t));
+                (u16::from(!joined), Join::Hangul(t))
+            }
+            None => (1, Join::Base),
+        }
     }
+}
+
+/// The versions a chunk may close as ([`versions`]): (chunk, units it adds, state after it).
+#[derive(Default)]
+pub(crate) struct Versions {
+    v: [(u32, u16, Option<Join>); 5],
+    n: usize,
+}
+
+impl IntoIterator for Versions {
+    type Item = (u32, u16, Join);
+    type IntoIter = std::iter::FilterMap<
+        std::iter::Take<std::array::IntoIter<(u32, u16, Option<Join>), 5>>,
+        fn((u32, u16, Option<Join>)) -> Option<(u32, u16, Join)>,
+    >;
+
+    fn into_iter(self) -> Self::IntoIter {
+        self.v
+            .into_iter()
+            .take(self.n)
+            .filter_map(|(c, u, j)| Some((c, u, j?)))
+    }
+}
+
+/// The versions the chunk ending at trie `node` may close as after `join`, at most one per
+/// state after it, with the fewest units (on a tie, the start version). Counting codepoints,
+/// just the start version. Counting graphemes, a combining letter that can join replaces its
+/// start version; a jamo that doesn't join is kept too when it leads to another state, as an
+/// L jamo does (`ᄂ` then `테` is one grapheme, `n` then `테` two). A combining letter never
+/// starts the text.
+pub(crate) fn versions(set: &ChunkSet, lim: &Limits, join: Join, node: u32) -> Versions {
+    let trie = &set.trie;
+    let mut out = Versions::default();
+    let start = trie.chunk_at(node);
+    if !lim.graphemes {
+        if let Some(c) = start {
+            out.v[0] = (c, 1, Some(Join::Base));
+            out.n = 1;
+        }
+        return out;
+    }
+    for c in start.into_iter().chain(trie.joins_at(node).iter().copied()) {
+        let chunk = set.get(c);
+        if chunk.script.joins() && !join.joinable() {
+            continue;
+        }
+        let (units, after) = join.after(chunk, lim.jamo);
+        match out.v[..out.n].iter().position(|v| v.2 == Some(after)) {
+            Some(i) if units < out.v[i].1 => out.v[i] = (c, units, Some(after)),
+            Some(_) => {}
+            None if out.n < out.v.len() => {
+                out.v[out.n] = (c, units, Some(after));
+                out.n += 1;
+            }
+            None => {}
+        }
+    }
+    out
 }
 
 /// The budget as generation and the spelled tiler apply it.
@@ -170,13 +240,16 @@ pub(crate) struct Limits {
     pub(crate) max: usize,
     /// The most codepoints.
     pub(crate) cap: usize,
+    /// Counting graphemes, whether the chunk set has conjoining jamo, so Hangul types matter.
+    pub(crate) jamo: bool,
 }
 
 impl Limits {
-    pub(crate) fn new(cfg: &SearchConfig) -> Self {
+    pub(crate) fn new(cfg: &SearchConfig, set: &ChunkSet) -> Self {
         let graphemes = cfg.count == CountMode::Graphemes;
         Limits {
             graphemes,
+            jamo: graphemes && set.chunks.iter().any(|c| c.script == Script::HangulJamo),
             max: if graphemes {
                 cfg.budget
             } else {
@@ -414,36 +487,32 @@ impl<'a> Searcher<'a> {
     /// The trie node after `symbol` from `node`, inside a chunk opened in state `join`. Joining
     /// versions are only reachable where one may close the chunk.
     fn step(&self, lim: &Limits, join: Join, node: u32, symbol: u8) -> Option<u32> {
-        if lim.graphemes && join.joinable() {
+        if lim.graphemes && (join.joinable() || lim.jamo) {
             self.trie().step_any(node, symbol)
         } else {
             self.trie().step(node, symbol)
         }
     }
 
-    /// Close `e`'s open chunk: its joining version if it can join, else its start version.
-    /// Returns the chunk and the entry after it, whose path the caller extends with the chunk
-    /// (`None` if no chunk ends here or the closed chunk doesn't fit).
-    fn close(&self, lim: &Limits, e: &Entry) -> Option<(u32, Entry)> {
-        let trie = self.trie();
-        let chunk = (lim.graphemes && e.join.joinable())
-            .then(|| trie.join_at(e.node))
-            .flatten()
-            .or_else(|| trie.chunk_at(e.node))?;
-        let (units, join) = if lim.graphemes {
-            e.join.after(self.engine.chunks.get(chunk))
-        } else {
-            (1, Join::Base)
-        };
-        let closed = Entry {
-            cost: e.cost + CLOSE_COST,
-            node: Trie::ROOT,
-            k: e.k + units,
-            cp: e.cp + 1,
-            join,
-            ..*e
-        };
-        lim.fits(&closed).then_some((chunk, closed))
+    /// Close `e`'s open chunk as each of its [`versions`] that fits. Gives the chunk and the
+    /// entry after it, whose path the caller extends with the chunk.
+    fn close(&self, lim: &Limits, e: &Entry) -> impl Iterator<Item = (u32, Entry)> {
+        let e = *e;
+        let lim = *lim;
+        let versions = versions(&self.engine.chunks, &lim, e.join, e.node);
+        versions
+            .into_iter()
+            .filter_map(move |(chunk, units, join)| {
+                let closed = Entry {
+                    cost: e.cost + CLOSE_COST,
+                    node: Trie::ROOT,
+                    k: e.k + units,
+                    cp: e.cp + 1,
+                    join,
+                    ..e
+                };
+                lim.fits(&closed).then_some((chunk, closed))
+            })
     }
 
     /// Walk `letters` from `e`, optionally closing the current chunk between letters. Results
@@ -465,23 +534,26 @@ impl<'a> Searcher<'a> {
         {
             self.walk(paths, lim, Entry { node: next, ..e }, rest, out);
         }
-        if e.node != Trie::ROOT
-            && let Some((chunk, closed)) = self.close(lim, &e)
-            && lim.open_fits(&closed)
-            && let Some(next) = self.step(lim, closed.join, Trie::ROOT, sym)
-        {
-            let path = paths.push(e.path, chunk);
-            self.walk(
-                paths,
-                lim,
-                Entry {
-                    node: next,
-                    path,
-                    ..closed
-                },
-                rest,
-                out,
-            );
+        if e.node == Trie::ROOT {
+            return;
+        }
+        for (chunk, closed) in self.close(lim, &e) {
+            if lim.open_fits(&closed)
+                && let Some(next) = self.step(lim, closed.join, Trie::ROOT, sym)
+            {
+                let path = paths.push(e.path, chunk);
+                self.walk(
+                    paths,
+                    lim,
+                    Entry {
+                        node: next,
+                        path,
+                        ..closed
+                    },
+                    rest,
+                    out,
+                );
+            }
         }
     }
 
@@ -494,7 +566,7 @@ impl<'a> Searcher<'a> {
         } else {
             1
         };
-        let lim = Limits::new(cfg);
+        let lim = Limits::new(cfg, &self.engine.chunks);
         let spelled = crate::tile::tile(
             &self.engine.chunks,
             self.engine.profile,
@@ -600,7 +672,7 @@ impl<'a> Searcher<'a> {
         if n == 0 {
             return Vec::new();
         }
-        let lim = Limits::new(cfg);
+        let lim = Limits::new(cfg, &self.engine.chunks);
         let g2p = &self.engine.g2p;
         let chunks = &self.engine.chunks;
         let mut paths = Paths::default();
@@ -641,21 +713,21 @@ impl<'a> Searcher<'a> {
             }
             while let Some(e) = work.pop() {
                 let mut next = Vec::new();
-                if e.node != Trie::ROOT
-                    && let Some((chunk, closed)) = self.close(&lim, &e)
-                {
-                    let ends_space = self.engine.chunks.get(chunk).latin.ends_with(' ');
-                    let flags = if ends_space {
-                        e.flags | FLAG_SPACE
-                    } else {
-                        e.flags & !FLAG_SPACE
-                    };
-                    let path = paths.push(e.path, chunk);
-                    next.push(Entry {
-                        flags,
-                        path,
-                        ..closed
-                    });
+                if e.node != Trie::ROOT {
+                    for (chunk, closed) in self.close(&lim, &e) {
+                        let ends_space = self.engine.chunks.get(chunk).latin.ends_with(' ');
+                        let flags = if ends_space {
+                            e.flags | FLAG_SPACE
+                        } else {
+                            e.flags & !FLAG_SPACE
+                        };
+                        let path = paths.push(e.path, chunk);
+                        next.push(Entry {
+                            flags,
+                            path,
+                            ..closed
+                        });
+                    }
                 }
                 let at_boundary = i > 0 && i < n && target[i].word_start;
                 if e.flags & FLAG_SPACE == 0 && i > 0 && i < n {
@@ -927,18 +999,31 @@ mod tests {
     /// both blocks, which may come first, follow a space or each other.
     #[test]
     fn running_count_matches_unicode_segmentation() {
-        let pool: Vec<Chunk> = [
-            'a', 't', ' ', '嬶', '바', 'ꀊ', '\u{363}', '\u{36D}', '\u{365}', '\u{1DE4}',
-            '\u{1DEF}',
-        ]
-        .map(|ch| Chunk {
+        let chunk = |ch: char| Chunk {
             ch,
             latin: String::new(),
             script: Script::of(ch),
             kind: ChunkKind::Spelling,
-            joins: Script::of(ch).joins(),
-        })
-        .to_vec();
+            joins: Script::of(ch).has_joining_versions(),
+        };
+        let count = |chars: &[char], hangul: bool| {
+            let mut join = Join::Start;
+            let mut graphemes = 0;
+            for &c in chars {
+                let (units, after) = join.after(&chunk(c), hangul);
+                graphemes += units as usize;
+                join = after;
+            }
+            graphemes
+        };
+        let marks = [
+            'a', 't', ' ', '嬶', '바', 'ꀊ', '\u{363}', '\u{36D}', '\u{365}', '\u{1DE4}',
+            '\u{1DEF}',
+        ];
+        // Jamo L `ᄂ` `ᄀ`, V `ᅦ` `ᅡ`, T `ᆫ` `ᇣ`; syllables LV `테` `바`, LVT `잍` `한`.
+        let jamo = [
+            'a', ' ', '\u{363}', '\u{36D}', 'ᄂ', 'ᄀ', 'ᅦ', 'ᅡ', 'ᆫ', 'ᇣ', '테', '바', '잍', '한',
+        ];
         let mut seed: u64 = 0x2545_F491_4F6C_DD1D;
         let mut next = |n: usize| {
             // xorshift64
@@ -947,17 +1032,20 @@ mod tests {
             seed ^= seed << 17;
             (seed % n as u64) as usize
         };
-        for _ in 0..5000 {
-            let (mut join, mut graphemes, mut text) = (Join::Start, 0, String::new());
-            for _ in 0..1 + next(12) {
-                let c = &pool[next(pool.len())];
-                let (units, after) = join.after(c);
-                graphemes += units as usize;
-                join = after;
-                text.push(c.ch);
+        // Without jamo in the set, Hangul types needn't be tracked.
+        for (pool, hangul) in [(&marks[..], false), (&jamo[..], true)] {
+            for _ in 0..5000 {
+                let chars: Vec<char> = (0..1 + next(12)).map(|_| pool[next(pool.len())]).collect();
+                let text: String = chars.iter().collect();
+                assert_eq!(
+                    count(&chars, hangul),
+                    text.graphemes(true).count(),
+                    "{text:?}"
+                );
             }
-            assert_eq!(graphemes, text.graphemes(true).count(), "{text:?}");
         }
+        assert_eq!(count(&['ᄂ', '테', 'ᅦ', 'ᆫ', 'ᇣ'], true), 1);
+        assert_eq!(count(&['n', '테'], true), 2);
     }
 
     #[test]

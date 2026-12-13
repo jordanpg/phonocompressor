@@ -211,6 +211,56 @@ impl Script {
             Script::CombiningLatin | Script::CombiningLatinSupplement
         )
     }
+
+    /// Whether the script gives joining versions: it [`joins`](Script::joins), or, like
+    /// conjoining jamo, joins some characters before it ([`Hangul`]) and starts a grapheme
+    /// after others, so it gives start versions too.
+    pub fn has_joining_versions(self) -> bool {
+        self.joins() || self == Script::HangulJamo
+    }
+}
+
+/// A character's Hangul syllable type (UAX #29): leading consonant, vowel or trailing
+/// consonant jamo, or a precomposed syllable with or without a trailing consonant.
+#[derive(Clone, Copy, PartialEq, Eq, Hash, Debug, PartialOrd, Ord)]
+pub enum Hangul {
+    L,
+    V,
+    T,
+    LV,
+    LVT,
+}
+
+impl Hangul {
+    pub fn of(c: char) -> Option<Hangul> {
+        match c as u32 {
+            0x1100..=0x115F | 0xA960..=0xA97C => Some(Hangul::L),
+            0x1160..=0x11A7 | 0xD7B0..=0xD7C6 => Some(Hangul::V),
+            0x11A8..=0x11FF | 0xD7CB..=0xD7FB => Some(Hangul::T),
+            n @ 0xAC00..=0xD7A3 if (n - 0xAC00) % 28 == 0 => Some(Hangul::LV),
+            0xAC00..=0xD7A3 => Some(Hangul::LVT),
+            _ => None,
+        }
+    }
+
+    /// Whether `next` continues a grapheme that ends in `self` (GB6–GB8).
+    pub fn joins(self, next: Hangul) -> bool {
+        use Hangul::*;
+        matches!(
+            (self, next),
+            (L, L | V | LV | LVT) | (V | LV, V | T) | (T | LVT, T)
+        )
+    }
+}
+
+/// How a joining version joins, which tells apart the joining versions of one Latin string.
+fn join_class(c: char) -> u8 {
+    match Hangul::of(c) {
+        None => 0,
+        Some(Hangul::L) => 1,
+        Some(Hangul::V) => 2,
+        Some(_) => 3,
+    }
 }
 
 fn names(scripts: impl IntoIterator<Item = Script>) -> String {
@@ -318,8 +368,9 @@ pub struct Chunk {
     pub latin: String,
     pub script: Script,
     pub kind: ChunkKind,
-    /// The joining version of its Latin string: `ch` joins the character before it into one
-    /// grapheme ([`Script::joins`]). The trie keeps it apart ([`Trie::join_at`]).
+    /// A joining version of its Latin string: `ch` joins the character before it into one
+    /// grapheme ([`Script::joins`]), or some characters before it (conjoining jamo,
+    /// [`Hangul`]). The trie keeps it apart ([`Trie::joins_at`]).
     pub joins: bool,
 }
 
@@ -367,8 +418,8 @@ struct TrieNode {
     children: Vec<(u8, u32)>,
     /// The start version that ends here.
     chunk: Option<u32>,
-    /// The joining version that ends here.
-    join: Option<u32>,
+    /// The joining versions that end here: a combining letter first, then jamo L, V, T.
+    join: Vec<u32>,
     /// A start version ends here or below, so [`Trie::step`] may enter.
     starts: bool,
 }
@@ -394,7 +445,7 @@ impl Trie {
     /// Add a joining version.
     pub fn insert_join(&mut self, symbols: &[u8], chunk: u32) {
         let node = self.path(symbols, false);
-        self.nodes[node as usize].join = Some(chunk);
+        self.nodes[node as usize].join.push(chunk);
     }
 
     /// The node for `symbols`, made if needed; `starts` marks the nodes on the way.
@@ -438,9 +489,9 @@ impl Trie {
         self.nodes[node as usize].chunk
     }
 
-    /// Joining version that ends exactly at this node, if any.
-    pub fn join_at(&self, node: u32) -> Option<u32> {
-        self.nodes[node as usize].join
+    /// Joining versions that end exactly at this node: a combining letter first, then jamo.
+    pub fn joins_at(&self, node: u32) -> &[u32] {
+        &self.nodes[node as usize].join
     }
 
     pub fn len(&self) -> usize {
@@ -491,8 +542,9 @@ impl ChunkSet {
         profile: &ModelProfile,
         allowed: impl Fn(Script) -> bool,
     ) -> Self {
-        // Start versions and joining versions.
-        let mut best: [HashMap<String, Chunk>; 2] = Default::default();
+        // Start versions, and joining versions by how they join (a jamo L "n" and T "n" join
+        // after different characters, so both are kept). Conjoining jamo give both.
+        let mut best: [HashMap<(String, u8), Chunk>; 2] = Default::default();
         for (&ch, raw) in &translit.map {
             let script = Script::of(ch);
             if profile.script(script).reading != ScriptReading::Transliterated
@@ -504,35 +556,42 @@ impl ChunkSet {
             let Some((latin, kind)) = normalize(raw) else {
                 continue;
             };
-            let joins = script.joins();
-            if joins && kind != ChunkKind::Spelling {
+            if script.has_joining_versions() && kind != ChunkKind::Spelling {
                 continue;
             }
-            let cand = Chunk {
-                ch,
-                latin: latin.clone(),
-                script,
-                kind,
-                joins,
+            let versions = match (script.joins(), script.has_joining_versions()) {
+                (true, _) => &[true][..],
+                (false, true) => &[false, true][..],
+                (false, false) => &[false][..],
             };
-            let best = &mut best[usize::from(joins)];
-            // Prefer the model's preferred scripts, then lowercase forms (Armenian `ճ` "ch" over `Ճ` "Ch").
-            let caps = |c: char| translit.get(c).chars().any(|x| x.is_ascii_uppercase());
-            let rank = |s: Script| profile.preference(s);
-            match best.get(&latin) {
-                Some(cur)
-                    if (rank(cur.script), caps(cur.ch), cur.ch) <= (rank(script), caps(ch), ch) => {
-                }
-                _ => {
-                    best.insert(latin, cand);
+            for &joins in versions {
+                let cand = Chunk {
+                    ch,
+                    latin: latin.clone(),
+                    script,
+                    kind,
+                    joins,
+                };
+                let best = &mut best[usize::from(joins)];
+                let key = (latin.clone(), if joins { join_class(ch) } else { 0 });
+                // Prefer the model's preferred scripts, then lowercase forms (Armenian `ճ` "ch" over `Ճ` "Ch").
+                let caps = |c: char| translit.get(c).chars().any(|x| x.is_ascii_uppercase());
+                let rank = |s: Script| profile.preference(s);
+                match best.get(&key) {
+                    Some(cur)
+                        if (rank(cur.script), caps(cur.ch), cur.ch)
+                            <= (rank(script), caps(ch), ch) => {}
+                    _ => {
+                        best.insert(key, cand);
+                    }
                 }
             }
         }
         let mut chunks: Vec<Chunk> = Vec::new();
         for versions in best {
-            let mut v: Vec<Chunk> = versions.into_values().collect();
-            v.sort_by(|a, b| a.latin.cmp(&b.latin));
-            chunks.extend(v);
+            let mut v: Vec<((String, u8), Chunk)> = versions.into_iter().collect();
+            v.sort_by(|a, b| a.0.cmp(&b.0));
+            chunks.extend(v.into_iter().map(|(_, c)| c));
         }
         let mut trie = Trie::new();
         for (i, c) in chunks.iter().enumerate() {
@@ -640,14 +699,17 @@ mod tests {
         // `t` has both versions; the start one is the plain letter.
         let t_node = walk(Trie::step, "t").unwrap();
         assert_eq!(ch(set.trie.chunk_at(t_node)), Some('t'));
-        assert_eq!(ch(set.trie.join_at(t_node)), Some('\u{36D}'));
-        assert!(set.get(set.trie.join_at(t_node).unwrap()).joins);
+        assert_eq!(
+            ch(set.trie.joins_at(t_node).first().copied()),
+            Some('\u{36D}')
+        );
+        assert!(set.get(set.trie.joins_at(t_node)[0]).joins);
         // `av` and `s` exist only as joining versions: `step` can't reach them.
         for latin in ["av", "s"] {
             assert!(walk(Trie::step, latin).is_none(), "{latin}");
             let node = walk(Trie::step_any, latin).unwrap();
             assert_eq!(set.trie.chunk_at(node), None, "{latin}");
-            assert!(set.trie.join_at(node).is_some(), "{latin}");
+            assert!(!set.trie.joins_at(node).is_empty(), "{latin}");
         }
         // Start versions keep the ids they had without joining versions.
         let starts = set.chunks.iter().take_while(|c| !c.joins).count();
@@ -661,6 +723,38 @@ mod tests {
             walk_len(&set),
             "same trie as seen by `step`"
         );
+    }
+
+    #[test]
+    fn jamo_give_start_and_joining_versions() {
+        let t = translit(&[
+            ('n', "n"),
+            ('ᄂ', "n"),
+            ('ᆫ', "n"),
+            ('ᅦ', "e"),
+            ('\u{364}', "e"),
+            ('테', "te"),
+        ]);
+        let p = &crate::model::FLASH_V2_5;
+        let set = ChunkSet::for_scripts(&t, p, &Scripts::All).unwrap();
+        let node = |s: &str| {
+            s.bytes()
+                .try_fold(Trie::ROOT, |n, b| set.trie.step_any(n, b))
+                .unwrap()
+        };
+        let chars = |ids: &[u32]| ids.iter().map(|&i| set.get(i).ch).collect::<Vec<_>>();
+        // Plain `n` is the start version; jamo L and T "n" join after different types.
+        assert_eq!(set.get(set.trie.chunk_at(node("n")).unwrap()).ch, 'n');
+        assert_eq!(chars(set.trie.joins_at(node("n"))), ['ᄂ', 'ᆫ']);
+        // The combining letter comes before the jamo V.
+        assert_eq!(chars(set.trie.joins_at(node("e"))), ['\u{364}', 'ᅦ']);
+        assert_eq!(Hangul::of('테'), Some(Hangul::LV));
+        assert_eq!(Hangul::of('잍'), Some(Hangul::LVT));
+        assert!(Hangul::L.joins(Hangul::LV) && !Hangul::LV.joins(Hangul::LV));
+        // Jamo off: no joining versions from them.
+        let plain = ChunkSet::new(&t, p, |s| s != Script::HangulJamo);
+        assert_eq!(plain.joining(), 1);
+        assert!(plain.chunks.iter().all(|c| c.script != Script::HangulJamo));
     }
 
     /// Nodes `step` can reach.

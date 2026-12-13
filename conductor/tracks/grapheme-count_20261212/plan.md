@@ -95,6 +95,10 @@ Make the search and tiler use combining letters that join the previous character
   - **Precomposed syllables:** a syllable joins after an L jamo.
   - **Defaults:** jamo stay off by default until exp22.
   - **Tests:** extend the property test with jamo runs and syllables, and check `ᄂ테ᅦᆫᇣ` counts as one grapheme. ([#103](https://github.com/jordanpg/phonocompressor/issues/103))
+  - **As built:**
+    - **Versions:** a conjoining jamo gives a start version as before, and a joining version keyed by Latin and join class (combining letter, L, V, T). So a jamo L "n" and a T "n" are both kept, and the trie holds several joining versions per node.
+    - **Join state:** `Join::Hangul(type)` follows a jamo or syllable (`Hangul::joins` is GB6–GB8). Without jamo in the chunk set, syllables leave the state at `Base`, so default-script results don't change.
+    - **Closing a chunk:** `versions()` gives at most one version per state after it, the one with the fewest graphemes. A jamo that doesn't join is still kept when it changes the state: `ᄂ` then `테` is one grapheme, `n` then `테` two. Generation and the tiler both close through it.
 
 ### Verification
 

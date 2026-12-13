@@ -22,7 +22,7 @@
 use crate::chunks::{BOUNDARY, ChunkKind, ChunkSet, Script, Trie};
 use crate::count::{self, CountMode};
 use crate::model::ModelProfile;
-use crate::search::{Join, Limits};
+use crate::search::{Join, Limits, versions};
 use std::collections::HashMap;
 
 /// One piece of the phrase to cover.
@@ -96,7 +96,8 @@ struct Tiler<'a> {
     /// Units used and the join state after each prefix of the path: `states[i]` is after
     /// `path[..i]`.
     states: Vec<(usize, Join)>,
-    /// Letters that have a one-letter joining version, so may cost no grapheme.
+    /// Letters that may cost no grapheme: they appear in a joining version, or, with conjoining
+    /// jamo, in a Hangul syllable (which joins after a jamo L).
     free: [bool; 256],
     /// Applied to each complete tiling before it is kept.
     relax: &'a dyn Fn(&mut Vec<u32>),
@@ -143,16 +144,11 @@ impl Tiler<'_> {
         (letters, need)
     }
 
-    /// Whether a chunk may join what is before it now.
-    fn joinable(&self) -> bool {
-        self.lim.graphemes && self.states.last().is_some_and(|s| s.1.joinable())
-    }
-
     /// Append `chunk` if it fits the budget.
     fn push(&mut self, path: &mut Vec<u32>, chunk: u32) -> bool {
         let (units, join) = *self.states.last().expect("the empty path has a state");
         let (add, next) = if self.lim.graphemes {
-            join.after(self.chunks.get(chunk))
+            join.after(self.chunks.get(chunk), self.lim.jamo)
         } else {
             (1, Join::Base)
         };
@@ -242,12 +238,12 @@ impl Tiler<'_> {
                 // Longest chunks first: fewer units. Of the same length, a joining version
                 // first: it costs no grapheme.
                 let mut found: Vec<Found> = Vec::new();
-                let joinable = self.joinable();
+                let join = self.states.last().expect("the empty path has a state").1;
                 self.walk(
                     &letters,
                     off,
                     (Trie::ROOT, 0, 0),
-                    (self.max_edits - edits, joinable),
+                    (self.max_edits - edits, join),
                     &mut found,
                 );
                 found.sort_by_key(|f| (f.edits, std::cmp::Reverse(f.len), !f.joined, f.spaced));
@@ -271,33 +267,33 @@ impl Tiler<'_> {
     }
 
     /// Chunks matching `letters[start..]`, found by walking the trie from `node` with `used`
-    /// letters covered and `edits` ≤ `budget` edits so far. `joinable`: the chunk may be a
-    /// joining version, which is taken where there is one.
+    /// letters covered and `edits` ≤ `budget` edits so far. Each match gives its
+    /// [`versions`] after `join`, the state before it.
     fn walk(
         &self,
         letters: &[u8],
         start: usize,
         (node, used, edits): (u32, usize, usize),
-        (budget, joinable): (usize, bool),
+        (budget, join): (usize, Join),
         found: &mut Vec<Found>,
     ) {
         let trie = &self.chunks.trie;
+        let any = self.lim.graphemes && (join.joinable() || self.lim.jamo);
         let step = |node: u32, symbol: u8| {
-            if joinable {
+            if any {
                 trie.step_any(node, symbol)
             } else {
                 trie.step(node, symbol)
             }
         };
         if used > 0 {
-            let joined = trie.join_at(node).filter(|_| joinable);
-            if let Some(chunk) = joined.or_else(|| trie.chunk_at(node)) {
+            for (chunk, units, _) in versions(self.chunks, &self.lim, join, node) {
                 found.push(Found {
                     len: used,
                     chunk,
                     edits,
                     spaced: false,
-                    joined: joined.is_some(),
+                    joined: units == 0,
                 });
             }
             if start + used == letters.len()
@@ -314,7 +310,7 @@ impl Tiler<'_> {
         }
         let rest = &letters[start + used..];
         let Some(&want) = rest.first() else { return };
-        let opts = (budget, joinable);
+        let opts = (budget, join);
         if let Some(next) = step(node, want) {
             self.walk(letters, start, (next, used + 1, edits), opts, found);
         }
@@ -422,12 +418,14 @@ pub(crate) fn tile(
     // Enumerate a wide pool, then keep the best `limit`. Depth-first order alone would fill the
     // cap with variants of whatever prefix it tries first (`푼Ճ…` before `푼ch…`).
     let pool = limit.saturating_mul(POOL_FACTOR);
-    let trie = &chunks.trie;
-    let free = std::array::from_fn(|b| {
-        trie.step_any(Trie::ROOT, b as u8)
-            .and_then(|n| trie.join_at(n))
-            .is_some()
-    });
+    let mut free = [false; 256];
+    for c in &chunks.chunks {
+        if c.joins || (lim.jamo && c.script == Script::Hangul) {
+            for b in c.latin.bytes() {
+                free[b as usize] = true;
+            }
+        }
+    }
     let mut t = Tiler {
         chunks,
         profile,
@@ -492,6 +490,7 @@ mod tests {
             graphemes: false,
             max,
             cap: 500,
+            jamo: false,
         };
         let how = Spelling {
             lim,
@@ -518,6 +517,7 @@ mod tests {
                 graphemes: true,
                 max,
                 cap: 500,
+                jamo: false,
             },
             max_edits: 0,
             limit: 1000,
@@ -669,6 +669,39 @@ mod tests {
             }
         };
         assert_eq!(tiles_relaxed(&set, "joy", 3, &plain)[0].0, "joy");
+    }
+
+    #[test]
+    fn jamo_join_by_type() {
+        let mut t = Translit::default();
+        for (c, l) in [
+            ('n', "n"),
+            ('t', "t"),
+            ('e', "e"),
+            ('ᄂ', "n"),
+            ('ᆫ', "n"),
+            ('테', "te"),
+        ] {
+            t.map.insert(c, l.into());
+        }
+        let set = ChunkSet::new(&t, &FLASH_V2_5, |_| true);
+        let how = |max| Spelling {
+            lim: Limits {
+                graphemes: true,
+                max,
+                cap: 500,
+                jamo: true,
+            },
+            max_edits: 0,
+            limit: 1000,
+            spaces: true,
+        };
+        // L `ᄂ`, LV `테`, T `ᆫ`: one grapheme. A jamo L that doesn't join still lets `테` join it.
+        let out = tile(&set, &FLASH_V2_5, "nten", &how(1), &|_| {});
+        assert_eq!(out, vec![("\u{1102}테\u{11AB}".to_string(), 0)]);
+        // With graphemes to spare, the same spelling with the least script risk.
+        let out = tile(&set, &FLASH_V2_5, "nten", &how(3), &|_| {});
+        assert_eq!(out, vec![("n테n".to_string(), 0)]);
     }
 
     #[test]
