@@ -1,4 +1,4 @@
-min_version = "2026.11.7"   # task templates in a project's config resolve from any directory
+min_version = "2026.12.1"   # [monorepo].affected_ignore; Cargo.lock changes attributed per crate
 monorepo_root = true
 
 # Each project has its own mise.toml and its tasks are named by path: `//tools:synth`,
@@ -9,21 +9,41 @@ monorepo_root = true
 config_roots = ["tools", "crates/core", "crates/cli", "crates/builder", "crates/wasm", "web"]
 
 # The project graph behind `mise run --affected`: the Cargo crates come from Cargo.toml, with
-# their path dependencies as edges. A changed file outside every project counts for all of them,
-# so the directories that aren't Cargo packages are declared here. Root files (mise.toml,
-# Cargo.lock, README.md, ...) and the submodules still count for everything.
+# their path dependencies as edges. A changed file outside every project selects all of them,
+# except that:
+# - a root Cargo.toml change selects only the crates (and their dependents);
+# - a Cargo.lock change selects only the crates whose locked dependencies changed;
+# - the files in affected_ignore select nothing.
+# mise.toml, .gitignore (Prettier and ruff read it), ci.yml, .gitmodules and the submodules
+# still select everything.
+#
+# affected_ignore lists files that no lint, test or check reads. It uses gitignore syntax, so a
+# bare name matches at any depth: README.md covers web/ and the crates too. If a crate ever
+# includes its README in its docs (`#![doc = include_str!("../README.md")]`, which doctests
+# run), add a `!crates/<name>/README.md` exception. rustfmt.toml only affects fmt:check, which
+# ci:affected runs on the whole repo anyway. CI never runs hk (hk.pkl) or the git hooks.
+affected_ignore = [
+  "README.md",
+  "THIRD_PARTY.md",
+  "LICENSE-*",
+  ".git-blame-ignore-revs",
+  ".githooks/**",
+  "hk.pkl",
+  "rustfmt.toml",
+  ".github/workflows/pages.yml",
+  ".github/workflows/release-data.yml",
+  "docs/**",
+  "conductor/**",
+]
+
 [monorepo.projects."custom:tools"]
 root = "tools"
 
-[monorepo.projects."custom:docs"]
-root = "docs"
-
-[monorepo.projects."custom:conductor"]
-root = "conductor"
-
-# mise infers Node projects only from a workspace at the root, which there isn't (web/ is a
-# standalone aube project), so web/ is declared here. It bundles the binding, so a change to
-# phono-wasm, or to phono-core through it, selects web too.
+# mise infers Node projects from a root pnpm-workspace.yaml or package.json `workspaces`, or,
+# with `task.auto_infer = ["node"]`, from config_roots (which also imports every package.json
+# script as a task). web/ is a standalone aube project and auto_infer is off, so web/ is
+# declared here. It bundles the binding, so a change to phono-wasm, or to phono-core through it,
+# selects web too.
 [monorepo.projects."custom:web"]
 root = "web"
 depends = ["cargo:phono-wasm"]
@@ -114,9 +134,10 @@ run = [
 ]
 
 # The same gates, in only the projects that changed since BASE (by merge base, plus uncommitted
-# and untracked files) and the projects that depend on them; see `[monorepo.projects]`. A change
-# to a root file (mise.toml, Cargo.lock, ...) selects every project. fmt:check stays whole-repo:
-# it takes under a second. The pre-push hook and CI on pull requests run this.
+# and untracked files) and the projects that depend on them; see `[monorepo]`. A change to
+# mise.toml, or to another root file that affected_ignore doesn't list, selects every project.
+# fmt:check stays whole-repo: it takes under a second. The pre-push hook and CI on pull requests
+# run this.
 [tasks."ci:affected"]
 description = "Run the ci gates only in projects changed since BASE (default origin/main) and their dependents"
 usage = 'arg "[base]" help="Git revision to compare against" default="origin/main"'
