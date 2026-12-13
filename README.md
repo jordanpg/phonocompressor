@@ -32,7 +32,7 @@ The full design, experiment write-ups and decision history are in [`docs/PLAN.md
 
 ## Status
 
-The native CLI works end to end (about 1.5–3 s per phrase in release). The browser binding (`crates/wasm`) works too: it returns the same guesses as the CLI and runs in Chrome and Firefox, about 0.4 s to start and 2–6 s for a first search (see PLAN.md, Phase 3). The web front end (`web/`, Svelte + Vite) is scaffolded: it does what the binding's test page does, with the engine in a Web Worker. Its real UI and its deployment are not built yet.
+The native CLI works end to end (about 1.5–3 s per phrase in release). The browser binding (`crates/wasm`) works too: it returns the same guesses as the CLI and runs in Chrome and Firefox, about 0.4 s to start and 2–6 s for a first search (see PLAN.md, Phase 3). The web front end (`web/`, Svelte + Vite) is scaffolded: it does what the binding's test page does, with the engine in a Web Worker. Its real UI is not built yet; `.github/workflows/pages.yml` deploys it to GitHub Pages on a manual run.
 
 **Scope today:** the engine targets two ElevenLabs models, each calibrated against its own recorded output:
 
@@ -137,7 +137,7 @@ mise run //web:preview           # serve the build at http://localhost:4173/; op
 mise run //web:lint              # ESLint; //web:fmt runs Prettier
 ```
 
-The build (`web/dist`) works from any path, such as `/phonocompressor/` on GitHub Pages. It includes the binding's third-party notices but not `phono.bin`, which a deploy adds from a `phono-data` release.
+The build (`web/dist`) works from any path, such as `/phonocompressor/` on GitHub Pages. It includes the third-party notices (the binding's, plus the npm packages the build bundled; see `THIRD_PARTY.md`) but not `phono.bin`, which a deploy adds from a `phono-data` release. The `pages` workflow (manual runs only) builds it, adds the newest `phono-data` release for the current data format, unpacked, and deploys it to https://jordanpg.github.io/phonocompressor/.
 
 ### Test harness
 
