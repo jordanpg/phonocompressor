@@ -8,12 +8,12 @@
 
 ## Summary
 
-Move the browser engine, the wasm-bindgen output of `crates/wasm` plus the framework-free Worker, protocol and `EngineClient` now in `web/src/lib/engine/`, into its own npm package, `phonocompressor`, in `packages/phonocompressor/`. `web/` consumes it as a `workspace:*` dependency through a root aube workspace with per-project lockfiles. The package is made complete enough to publish (metadata, types, license, notices, README, pack checks, a consumer smoke test and a dry-run-only publish workflow), but nothing is published.
+Move the browser engine, the wasm-bindgen output of `crates/wasm` plus the framework-free Worker, protocol and `EngineClient` now in `web/src/lib/engine/`, into its own npm package, `phonocompressor`, in `packages/phonocompressor/`. `web/` consumes it through a `link:` dependency; both stay standalone aube projects with their own lockfiles (no aube workspace: see the Phase-1 spike below). The package is made complete enough to publish (metadata, types, license, notices, README, pack checks, a consumer smoke test and a dry-run-only publish workflow), but nothing is published.
 
 ## Context
 
 - The scaffold track (`web-scaffold_20261129`, #88) kept `web/src/lib/engine/` free of Svelte so it could become a package as it is. The app imports the binding by the bare name `phonocompressor`, which `paths` in `web/tsconfig.app.json` maps to `target/wasm-pkg` (Vite reads it through `resolve.tsconfigPaths`).
-- `web/` is a standalone aube project because a root lockfile would count as a root file and select every project under `mise run --affected` (`tech-stack.md`, "aube as the front end's package manager"). Where an aube workspace goes was left to this track.
+- `web/` is a standalone aube project because a root lockfile would count as a root file and select every project under `mise run --affected` (`tech-stack.md`, "aube as the front end's package manager"). Where an aube workspace goes was left to this track; the spike below found that aube 2.11 can't give one per-project lockfiles, so there is none.
 - `worker.ts` has two Vite-only parts: the `?url` import of the `.wasm`, and the `import.meta.env.DEV` hints (also in `client.ts`).
 - The npm name `phonocompressor` is free (checked 2026-12-13). Releases are tagged `<name>/vX.Y.Z` (`tech-stack.md`), so this package's would be `phonocompressor/vX.Y.Z`. The Cargo workspace version is 0.1.0.
 - Hosts must serve `phono.bin` themselves, since GitHub Releases send no CORS headers (`docs/RELEASES.md`). They need the data format the package reads to pick a matching `phono-data` release; `pages.yml` does this today with `phono-build --format-version`.
@@ -24,13 +24,13 @@ As a developer embedding phonocompressor in a web page (first of all `web/`), I 
 
 ## Acceptance Criteria
 
-- [ ] **Workspace.** A root `aube-workspace.yaml` lists `web` and `packages/*` with `sharedWorkspaceLockfile: false`: each project keeps its own lockfile, and there is no root lockfile. Frozen installs work. `mise run --affected` selects the package and `web` for a `crates/wasm` or `crates/core` change, selects `web` for a package change, and selects neither for a `tools/` change.
+- [ ] **Project layout.** `web/` and `packages/phonocompressor/` are standalone aube projects, each with its own `aube-lock.yaml`; there is no root workspace file or lockfile. `web/` depends on the package with `link:../packages/phonocompressor`. Frozen installs work in both. `mise run --affected` selects the package and `web` for a `crates/wasm` or `crates/core` change, selects `web` for a package change, and selects neither for a `tools/` change.
 - [ ] **Package.** `packages/phonocompressor/` is ESM-only (`type: module`) and built with tsc to `dist/` (JS, `.d.ts`, source maps) with the wasm-bindgen output included. Exports:
   - `phonocompressor`: `EngineClient`, `CompressOptions`, `Guess`, `Startup`, `CompressResult` and `DATA_FORMAT`;
   - `phonocompressor/binding`: the raw `Engine`, `initSync` and `version`, for Node or custom hosts.
 
   It uses no Vite-only syntax: the Worker and the `.wasm` load through `new URL(..., import.meta.url)`.
-- [ ] **`web/` consumes it.** `web/` depends on `phonocompressor: workspace:*`, and the `paths` mapping and the `target/wasm-pkg` `fs.allow` entry are gone. Dev, build, preview and `?bench` behave as before, with top guesses matching the CLI. The engine module is gone from `web/src/lib/`. The dev hints (which mise task to run) move into `web/`. The notices plugins take the binding's notices from the package.
+- [ ] **`web/` consumes it.** `web/` depends on `phonocompressor: link:../packages/phonocompressor`, and the `paths` mapping and the `target/wasm-pkg` `fs.allow` entry are gone. Dev, build, preview and `?bench` behave as before, with top guesses matching the CLI. The engine module is gone from `web/src/lib/`. The dev hints (which mise task to run) move into `web/`. The notices plugins take the binding's notices from the package.
 - [ ] **Publish-ready.** `package.json` has:
   - a `version` equal to the Cargo workspace version, checked by a task;
   - Apache-2.0, `repository`, `files` and `exports`.
@@ -40,7 +40,7 @@ As a developer embedding phonocompressor in a web page (first of all `web/`), I 
   - a LICENSE, and `third-party-notices.html` for the `.wasm`'s crates.
 
   `aube pack --dry-run` gives exactly the expected file list, and publint and `@arethetypeswrong/cli` pass.
-- [ ] **Consumer smoke test.** The packed tarball is installed into a throwaway Vite app outside the workspace, which builds and runs one `compress` in headless Chrome, and the result matches the CLI. The parity check (`cases.json` against `phono compress --json`) moves into the package and runs on `phonocompressor/binding`. Both run in CI's `wasm` job; the pack checks run in `ci` / `ci:affected`.
+- [ ] **Consumer smoke test.** The packed tarball is installed into a throwaway Vite app outside both projects, which builds and runs one `compress` in headless Chrome, and the result matches the CLI. The parity check (`cases.json` against `phono compress --json`) moves into the package and runs on `phonocompressor/binding`. Both run in CI's `wasm` job; the pack checks run in `ci` / `ci:affected`.
 - [ ] **Publish workflow.** `.github/workflows/publish-npm.yml`, with actions pinned by SHA:
   - on a `phonocompressor/v*` tag, a real publish with `--provenance`;
   - on `workflow_dispatch`, always a dry run;
@@ -48,7 +48,7 @@ As a developer embedding phonocompressor in a web page (first of all `web/`), I 
 
   No tag is pushed and no npm credentials are created in this track. The dispatch dry run is run once after merge.
 - [ ] **Docs.**
-  - `tech-stack.md`: the package and workspace rows, the `web/` section, and decisions for the workspace layout and the package;
+  - `tech-stack.md`: the package and workspace rows, the `web/` section, and decisions for the project layout (no aube workspace) and the package;
   - the TypeScript style guide's engine boundary, now the package;
   - `workflow.md` commands and gates;
   - README, THIRD_PARTY.md, PLAN.md Phase 3, `docs/RELEASES.md` (`phonocompressor/v*` tags) and the `product.md` status.
@@ -69,12 +69,15 @@ As a developer embedding phonocompressor in a web page (first of all `web/`), I 
 
 ## Technical Notes
 
-- **Phase-1 spike:**
-  - Confirm that aube 2.11 handles `sharedWorkspaceLockfile: false`, giving per-project lockfiles and `--frozen-lockfile` installs, and that it rewrites `workspace:*` on pack.
-  - Check whether mise now infers Node projects from the root workspace, and reconcile that with the `custom:web` declaration.
-  - Fallback: a shared root lockfile, with its `--affected` cost recorded here.
+- **Phase-1 spike (2026-12-13, Task 1.1): no aube workspace.** The plan was a root `aube-workspace.yaml` with `sharedWorkspaceLockfile: false`. In aube 2.11.0 (and 2.11.3) that layout writes per-project lockfiles but doesn't read them back:
+  - `aube install --frozen-lockfile` fails in any member with "no lockfile found": the frozen path only looks for a root lockfile. `--filter` doesn't change that.
+  - A non-frozen install ignores the members' lockfiles and re-resolves everything; it moved all of `web/`'s dev dependencies to their latest versions.
+  - Two alternatives were tested:
+    - A shared root lockfile in pnpm format (`pnpm-workspace.yaml` + `pnpm-lock.yaml`, which aube reads and writes) works. mise 2026.11.14 infers both Node projects and the package → `web` edge from it, and for a `pnpm-lock.yaml` change it selects only the projects whose entries changed. It would add two root files and rename the lockfile, and the smoke-test app under `target/` would need its own workspace boundary.
+    - A shared `aube-lock.yaml` (the plan's fallback) would be an ordinary root file to mise, so any dependency change in `web/` or the package would select every project under `--affected`.
+  - **Decision (user, 2026-12-13):** no workspace. `web/` and the package stay standalone aube projects with their own `aube-lock.yaml`, and `web/` depends on `link:../packages/phonocompressor`. Frozen installs work in both, `web/`'s locked versions are unchanged, and nothing is written at the root. `workspace:*` (and its rewrite on pack) isn't needed: `web/` is private and never packed. The package's own dependencies aren't installed by `web/`'s install, so `web/`'s tasks run the package's `install` and `build` first (Task 1.2). mise doesn't infer Node projects without a root workspace, so both stay `custom:` projects.
 - **Build:** plain `tsc` (ESM + `.d.ts`), with no bundler, so `worker.js` stays its own file and `new URL("./worker.js", import.meta.url)` resolves in the consumer's bundler. The package's build copies the wasm-bindgen output and its notices from `target/wasm-pkg` into `dist/`.
-- **Vite pre-bundling:** linked workspace packages are not pre-bundled (Vite 8 docs, `optimizeDeps.include`), so `web/` is fine. A tarball install in `node_modules` is pre-bundled, which can break the Worker and `.wasm` URLs. The smoke test settles whether the README needs `optimizeDeps.exclude: ["phonocompressor"]`.
+- **Vite pre-bundling:** linked packages (a `link:` dependency resolves outside `node_modules`) are not pre-bundled (Vite 8 docs, `optimizeDeps.include`), so `web/` is fine. A tarball install in `node_modules` is pre-bundled, which can break the Worker and `.wasm` URLs. The smoke test settles whether the README needs `optimizeDeps.exclude: ["phonocompressor"]`.
 - **`DATA_FORMAT`:** generated at build time (from `phono-build --format-version` or the binding) and checked against `version()`'s `(data vN)`.
 - **Notices:**
   - The package ships the crates' `third-party-notices.html`.
