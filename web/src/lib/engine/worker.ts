@@ -52,6 +52,8 @@ async function start(dataUrl: string): Promise<Engine> {
 }
 
 let engine: Promise<Engine> | undefined;
+/** Set when the engine trapped (a Rust panic): its state can't be trusted, so it isn't called again. */
+let crashed = false;
 
 async function answer({ id, phrase, options }: CompressRequest): Promise<void> {
   if (!engine) {
@@ -64,12 +66,23 @@ async function answer({ id, phrase, options }: CompressRequest): Promise<void> {
   } catch {
     return; // start-up failure already reported as `failed`
   }
+  if (crashed) return; // already reported as `failed`
   const t = performance.now();
   try {
     const guesses = ready.compress(phrase, options);
     scope.postMessage({ type: "result", id, guesses, ms: since(t) });
   } catch (e) {
-    scope.postMessage({ type: "error", id, error: message(e) });
+    if (e instanceof WebAssembly.RuntimeError) {
+      // A panic aborts mid-call and leaves the Engine borrowed (every later call would fail with
+      // "recursive use of an object"), so the engine is done; the client fails every request.
+      crashed = true;
+      scope.postMessage({
+        type: "failed",
+        error: `the engine crashed (${message(e)}); reload the page`,
+      });
+    } else {
+      scope.postMessage({ type: "error", id, error: message(e) });
+    }
   }
 }
 

@@ -1,10 +1,11 @@
 // Serves the two files the app fetches that Vite doesn't build: the data file and the binding's
-// third-party notices. `dev` and `preview` serve both from where mise writes them; `build` copies
-// the notices into dist/. phono.bin stays out of dist/: the deploy adds it from a phono-data
+// third-party notices. `dev` serves both from where mise writes them; `build` copies the notices
+// into dist/, and `preview` serves phono.bin and leaves the notices to dist/. phono.bin stays out of dist/: the deploy adds it from a phono-data
 // release (docs/RELEASES.md).
 
 import { createReadStream, existsSync, readFileSync, statSync } from "node:fs";
 import type { IncomingMessage, ServerResponse } from "node:http";
+import { pipeline } from "node:stream";
 import { fileURLToPath } from "node:url";
 import type { Plugin } from "vite";
 
@@ -28,28 +29,37 @@ const FILES = [
 ] as const;
 
 type Next = (err?: unknown) => void;
+type Middleware = (req: IncomingMessage, res: ServerResponse, next: Next) => void;
 
-/** Connect middleware: answers a request for one of FILES under any base path, else passes it on. */
-function serveFiles(req: IncomingMessage, res: ServerResponse, next: Next): void {
-  const path = new URL(req.url ?? "/", "http://localhost").pathname;
-  const file = FILES.find((f) => path.endsWith(`/${f.name}`));
-  if (!file || (req.method !== "GET" && req.method !== "HEAD")) return next();
-  if (!existsSync(file.path)) {
-    res.writeHead(404, { "Content-Type": "text/plain; charset=utf-8" });
-    res.end(`${file.path} not found; ${file.fix}\n`);
-    return;
-  }
-  res.writeHead(200, {
-    "Content-Type": file.type,
-    "Content-Length": statSync(file.path).size,
-    "Cache-Control": "no-store",
-  });
-  if (req.method === "HEAD") {
-    res.end();
-    return;
-  }
-  createReadStream(file.path).pipe(res);
-}
+/**
+ * Connect middleware: answers a request for one of `files` under any base path, else passes it on.
+ * `preview` passes only phono.bin, so it serves the notices the build copied into dist/.
+ */
+const serveFiles =
+  (files: readonly (typeof FILES)[number][]): Middleware =>
+  (req, res, next) => {
+    const path = new URL(req.url ?? "/", "http://localhost").pathname;
+    const file = files.find((f) => path.endsWith(`/${f.name}`));
+    if (!file || (req.method !== "GET" && req.method !== "HEAD")) return next();
+    if (!existsSync(file.path)) {
+      res.writeHead(404, { "Content-Type": "text/plain; charset=utf-8" });
+      res.end(`${file.path} not found; ${file.fix}\n`);
+      return;
+    }
+    res.writeHead(200, {
+      "Content-Type": file.type,
+      "Content-Length": statSync(file.path).size,
+      "Cache-Control": "no-store",
+    });
+    if (req.method === "HEAD") {
+      res.end();
+      return;
+    }
+    // The file can vanish or change between the checks above and the read (`mise run data`).
+    pipeline(createReadStream(file.path), res, (err) => {
+      if (err) res.destroy(err);
+    });
+  };
 
 /** Warns at start-up about each missing file, with the command that makes it. */
 function warnMissing(warn: (msg: string) => void): void {
@@ -63,11 +73,11 @@ export function phonoAssets(): Plugin {
     name: "phono-assets",
     configureServer(server) {
       warnMissing((msg) => server.config.logger.warn(msg));
-      server.middlewares.use(serveFiles);
+      server.middlewares.use(serveFiles(FILES));
     },
     configurePreviewServer(server) {
       warnMissing((msg) => server.config.logger.warn(msg));
-      server.middlewares.use(serveFiles);
+      server.middlewares.use(serveFiles(FILES.filter((f) => f.name !== NOTICES)));
     },
     generateBundle() {
       const notices = FILES[1];

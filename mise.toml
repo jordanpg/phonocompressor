@@ -81,17 +81,17 @@ run = "cargo run --release -q -p phono-cli --"
 # the latter recurses. mise leaves a task out of its own dependencies.
 
 [tasks.fmt]
-description = "Format all code: rustfmt, then every project's fmt (ruff in tools/)"
+description = "Format all code: rustfmt, then every project's fmt (ruff in tools/, Prettier in web/)"
 run = "cargo fmt --all"
 depends_post = ["//...:fmt"]
 
 [tasks."fmt:check"]
-description = "Check formatting without changing files (for CI): rustfmt, then every project's fmt:check"
+description = "Check formatting without changing files (for CI): rustfmt, then every project's fmt:check (ruff, Prettier)"
 run = "cargo fmt --all --check"
 depends_post = ["//...:fmt:check"]
 
 [tasks.lint]
-description = "Lint every project: clippy per crate (warnings are errors), ruff in tools/"
+description = "Lint every project: clippy per crate (warnings are errors), ruff in tools/, ESLint in web/ (builds the binding first)"
 depends = ["//...:lint"]
 
 [tasks.test]

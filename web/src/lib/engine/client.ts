@@ -44,7 +44,8 @@ export class EngineClient {
 
   /**
    * Starts the engine Worker, which fetches the `.wasm` and the data file at `dataUrl`. A relative
-   * URL is resolved against the page (`document.baseURI`), not the Worker's script.
+   * URL is resolved against the page (`document.baseURI`, or `location` where there is no
+   * document), not the Worker's script.
    */
   constructor(dataUrl: string | URL) {
     let onReady!: (startup: Startup) => void;
@@ -79,7 +80,13 @@ export class EngineClient {
       this.#fail(new Error(`${e.message || "the engine Worker failed to load"}${hint}`));
     };
 
-    this.#send({ type: "init", dataUrl: new URL(dataUrl, document.baseURI).href });
+    // A reply that can't be deserialized would otherwise leave its request pending forever.
+    this.#worker.onmessageerror = () => {
+      this.#fail(new Error("a message from the engine Worker could not be read"));
+    };
+
+    const base = globalThis.document?.baseURI ?? globalThis.location.href;
+    this.#send({ type: "init", dataUrl: new URL(dataUrl, base).href });
   }
 
   /**

@@ -45,7 +45,7 @@ export interface ReadyMessage {
   sizes: StartupSizes;
 }
 
-/** The engine could not start; no request will be answered. */
+/** The engine could not start, or crashed; no request (pending or later) will be answered. */
 export interface FailedMessage {
   type: "failed";
   error: string;

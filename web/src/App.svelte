@@ -1,4 +1,5 @@
 <script lang="ts">
+  import { onDestroy } from "svelte";
   import Bench from "./lib/Bench.svelte";
   import CompressForm from "./lib/CompressForm.svelte";
   import Results from "./lib/Results.svelte";
@@ -9,6 +10,8 @@
 
   // Resolved against the page, so it works at / and under a sub-path.
   const engine = new EngineState("phono.bin");
+  // Hot reload in dev remounts App; without this, each reload would leave a Worker running.
+  onDestroy(() => engine.client.terminate());
 
   /** With `?bench` in the URL, the page times the parity phrases instead of showing the form. */
   const bench = new URLSearchParams(location.search).has("bench")
