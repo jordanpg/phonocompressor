@@ -1,7 +1,7 @@
 # Track: Extract the engine into the phonocompressor npm package
 
 **ID:** engine-package_20261213
-**Status:** Pending
+**Status:** In Progress
 **Issue:** [#112](https://github.com/jordanpg/phonocompressor/issues/112) (sub-issue of [#1](https://github.com/jordanpg/phonocompressor/issues/1))
 
 ## Documents

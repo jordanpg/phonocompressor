@@ -4,7 +4,7 @@
 **Spec:** [spec.md](./spec.md)
 **Issue:** [#112](https://github.com/jordanpg/phonocompressor/issues/112) (sub-issue of [#1](https://github.com/jordanpg/phonocompressor/issues/1))
 **Created:** 2026-12-13
-**Status:** [ ] Not Started
+**Status:** [~] In Progress
 
 ## Overview
 
@@ -21,7 +21,7 @@ An aube workspace with per-project lockfiles and an empty, buildable `packages/p
 
 ### Tasks
 
-- [ ] Task 1.1: Create the aube workspace and package skeleton ([#113](https://github.com/jordanpg/phonocompressor/issues/113)):
+- [~] Task 1.1: Create the aube workspace and package skeleton ([#113](https://github.com/jordanpg/phonocompressor/issues/113)):
   - a root `aube-workspace.yaml` listing `web` and `packages/*`, with `sharedWorkspaceLockfile: false`;
   - `packages/phonocompressor/package.json`: name, version 0.1.0, `type: module`, `packageManager: aube@2.11.0`, Apache-2.0;
   - a stub `src/index.ts`, a strict tsconfig, and the package's own `aube-lock.yaml`.

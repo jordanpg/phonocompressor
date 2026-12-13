@@ -2,9 +2,9 @@
   "id": "engine-package_20261213",
   "title": "Extract the engine into the phonocompressor npm package",
   "type": "feature",
-  "status": "pending",
+  "status": "in_progress",
   "created": "2026-12-13T00:00:00Z",
-  "updated": "2026-12-13T00:00:00Z",
+  "updated": "2026-12-13T21:00:00Z",
   "issue": 112,
   "parent_issue": 1,
   "task_issues": {
@@ -25,5 +25,7 @@
   "tasks": {
     "total": 9,
     "completed": 0
-  }
+  },
+  "current_phase": 1,
+  "current_task": "1.1"
 }
