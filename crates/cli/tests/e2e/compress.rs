@@ -112,13 +112,24 @@ fn budget_and_top_options() {
 #[test]
 #[ignore = "needs phono.bin: mise run //crates/cli:e2e"]
 fn count_and_codepoint_cap_options() {
-    let graphemes = compress("where is the skip button", &["--count", "graphemes"]);
-    assert!(!graphemes.is_empty());
-    for g in &graphemes {
-        assert_eq!(g.graphemes, count(&g.text, CountMode::Graphemes), "{g:?}");
-        assert_eq!(g.codepoints, g.text.chars().count(), "{g:?}");
-        assert!(g.graphemes <= 6, "{g:?}: over the budget of 6 graphemes");
+    let cfg = SearchConfig {
+        count: CountMode::Graphemes,
+        ..SearchConfig::default()
+    };
+    let rank = |g: &Guess| g.score - cfg.length_cost(g.graphemes, g.codepoints);
+    for phrase in ["where is the skip button", "let it ride 17 black"] {
+        let graphemes = compress(phrase, &["--count", "graphemes"]);
+        assert!(!graphemes.is_empty(), "{phrase}");
+        for g in &graphemes {
+            assert_eq!(g.graphemes, count(&g.text, CountMode::Graphemes), "{g:?}");
+            assert_eq!(g.codepoints, g.text.chars().count(), "{g:?}");
+            assert!(g.graphemes <= 6, "{g:?}: over the budget of 6 graphemes");
+        }
+        for w in graphemes.windows(2) {
+            assert!(rank(&w[0]) >= rank(&w[1]), "not ranked: {w:?}");
+        }
     }
+    let graphemes = compress("where is the skip button", &["--count", "graphemes"]);
     // The cap holds when it is tighter than the budget.
     let capped = compress("bad dream", &["--max", "8", "--max-codepoints", "5"]);
     assert!(!capped.is_empty());
@@ -136,6 +147,23 @@ fn count_and_codepoint_cap_options() {
         " 1. {:.3}  {}g {}cp  {}…",
         g.score, g.graphemes, g.codepoints, g.text
     ));
+}
+
+/// Any string within N codepoints is within N graphemes, so counting graphemes finds what
+/// counting codepoints does (`҈㌀s`, which a looser search alone lost).
+#[test]
+#[ignore = "needs phono.bin: mise run //crates/cli:e2e"]
+fn graphemes_find_what_codepoints_find() {
+    for phrase in ["hundred thousand apartments", "bad dream"] {
+        let codepoints = compress(phrase, &["--count", "codepoints"]);
+        let graphemes = compress(phrase, &["--count", "graphemes"]);
+        assert!(
+            graphemes[0].score >= codepoints[0].score - 0.01,
+            "{phrase}: {:?} vs {:?}",
+            graphemes[0],
+            codepoints[0]
+        );
+    }
 }
 
 #[test]

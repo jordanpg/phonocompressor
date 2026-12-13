@@ -59,6 +59,12 @@ Make the search and tiler use combining letters that join the previous character
   - **Lookahead:** rework the `walk` lookahead so it no longer assumes each chunk costs at least 1.
   - **Bounds and ranking:** apply the codepoint cap, and rank by a cost per grapheme with a smaller cost per codepoint as tie-break.
   - **Tests:** a property test checks the running count against `unicode-segmentation` on random chunk sequences, and the four example phrases find answers that fit in 6 graphemes. ([#101](https://github.com/jordanpg/phonocompressor/issues/101))
+  - **As built:**
+    - **Versions at close:** closing a chunk takes its joining version when it can join (0 graphemes), else its start version. A later pass swaps joined letters back to start versions while graphemes are left over and the risk saved beats `grapheme_cost`.
+    - **Ranking:** `grapheme_cost` 0.005 per grapheme, then `grapheme_codepoint_cost` 0.001 per codepoint (`SearchConfig::length_cost`).
+    - **Two passes:** counting graphemes, generation also runs under the same budget in codepoints, and re-ranks `rerank` candidates from each pass. On its own, the looser pass filled the beam with letter-by-letter spellings and lost `҈㌀s` for "hundred thousand apartments" (0.893 against 0.937). The two passes make a search 2–3 times as long (2.7 s → 8.2 s for "where is the skip button"); a full `phono eval` took 38 min against 19.
+    - **Literal spellings:** generation rarely finds the hand-made literal spellings (e.g. `ꇌͭ ͥͭ ͬͥͩͤ`), because per-state pruning by the last two letters drops the joined path after a space. The spelled tiler (2.3) is the route for those.
+    - **Follow-up:** [#111](https://github.com/jordanpg/phonocompressor/issues/111), duplicate beam entries, which predate this track.
 - [ ] Task 2.3: Make the spelled tiler (`tile.rs`) join-aware in the same way, so it can spell a phrase literally with a space or letter as the base and marks after it. Tests cover a 6-word phrase in 6 graphemes, and a word with j/q/y that falls back to plain letters. ([#102](https://github.com/jordanpg/phonocompressor/issues/102))
 
 ### Verification

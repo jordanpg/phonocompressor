@@ -8,13 +8,16 @@
 //!    new one start between any two letters; or drops a target phone at its scorer cost; or
 //!    matches a whole phonetic chunk (`҈` = "one hundred thousand", `㌀` = "apartment") against a
 //!    span of target phones. Spaces are optional chunks, free at word boundaries (or never
-//!    used, with [`SearchConfig::spaces`] off).
+//!    used, with [`SearchConfig::spaces`] off). Counting graphemes, a chunk that can join the
+//!    character before it uses its joining version (`ͭ` for `t`), which costs no grapheme;
+//!    graphemes left over are then spent on start versions where the risk says they read
+//!    more reliably.
 //! 2. **Re-rank.** Every finished candidate is re-read the way the TTS would read it
 //!    ([`crate::reading`]: unidecode, then English) and scored against the target
 //!    ([`crate::score`]). Generation costs only decide what gets re-read.
 
 use crate::Engine;
-use crate::chunks::{BOUNDARY, ChunkKind, ChunkSet, Trie};
+use crate::chunks::{BOUNDARY, Chunk, ChunkKind, ChunkSet, Trie};
 use crate::count::{self, CountMode};
 use crate::phone::{PHONE_CODES, Phone};
 use crate::reading::Word;
@@ -50,7 +53,12 @@ pub struct SearchConfig {
     /// Ranking cost per codepoint, so near-ties go to the shorter answer. Predictions are
     /// nowhere near precise to 0.005, and filler letters the scorer finds almost free (`e` in
     /// `gigamaxedong`) are still heard (exp3/exp5: "gigamaxidong"). Not part of `fidelity`.
+    /// Counting codepoints only; see [`SearchConfig::length_cost`].
     pub codepoint_cost: f32,
+    /// Counting graphemes: the ranking cost per grapheme, and a smaller one per codepoint, so
+    /// near-ties go to fewer graphemes, then fewer codepoints.
+    pub grapheme_cost: f32,
+    pub grapheme_codepoint_cost: f32,
     /// Whether a space codepoint may separate words. Off, words run together except where a
     /// chunk ends in a boundary itself (`嬶` "Kaka "), which costs nothing extra. For measuring
     /// what a space is worth (#11).
@@ -60,11 +68,28 @@ pub struct SearchConfig {
 }
 
 impl SearchConfig {
-    /// The most chunks a candidate may have. Every chunk is one codepoint and at most one
-    /// grapheme, so this many fits the budget in either unit.
-    // TODO(#101): in grapheme mode a chunk that joins the previous character costs no grapheme.
+    /// The most chunks a spelled tiling may have. The tiler uses start versions only, each one
+    /// codepoint and one grapheme, so this many fits the budget in either unit.
+    // TODO(#102): let the tiler join, as generation does.
     fn max_chunks(&self) -> usize {
         self.budget.min(self.max_codepoints)
+    }
+
+    /// What ranking charges for a candidate's length ([`SearchConfig::codepoint_cost`],
+    /// [`SearchConfig::grapheme_cost`]).
+    pub fn length_cost(&self, graphemes: usize, codepoints: usize) -> f32 {
+        match self.count {
+            CountMode::Codepoints => self.codepoint_cost * codepoints as f32,
+            CountMode::Graphemes => {
+                self.grapheme_cost * graphemes as f32
+                    + self.grapheme_codepoint_cost * codepoints as f32
+            }
+        }
+    }
+
+    /// A length to compare candidates by: the budget's unit, then codepoints.
+    fn size(&self, text: &str) -> (usize, usize) {
+        (count::count(text, self.count), text.chars().count())
     }
 
     /// Whether `text` fits the budget and the codepoint cap.
@@ -88,6 +113,8 @@ impl Default for SearchConfig {
             spelled: 400,
             spelled_edits: 2,
             codepoint_cost: 0.005,
+            grapheme_cost: 0.005,
+            grapheme_codepoint_cost: 0.001,
             spaces: true,
             predict: None,
         }
@@ -117,6 +144,71 @@ const NEAR_PER_PHONE: usize = 4;
 const FLAG_SPACE: u8 = 1; // last emitted symbol was a space
 const FLAG_SILENT: u8 = 2; // a silent-letter unit was used at this position
 
+/// What the next chunk may join, counting graphemes (UAX #29). A combining mark joins any
+/// character before it, a space included, but not the start of the text.
+// TODO(#103): Hangul jamo join by type (L, V, T, LV, LVT: GB6–GB8).
+#[derive(Clone, Copy, PartialEq, Eq, Hash, Debug, PartialOrd, Ord)]
+pub(crate) enum Join {
+    /// Nothing before: the start of the text.
+    Start,
+    /// After a character a combining mark can join.
+    Base,
+}
+
+impl Join {
+    /// Whether a joining version may follow.
+    pub(crate) fn joinable(self) -> bool {
+        self != Join::Start
+    }
+
+    /// Graphemes `chunk` adds after this state, and the state after it.
+    pub(crate) fn after(self, chunk: &Chunk) -> (u16, Join) {
+        let joined = chunk.joins && self.joinable();
+        (u16::from(!joined), Join::Base)
+    }
+}
+
+/// The budget as generation applies it.
+#[derive(Clone, Copy)]
+struct Limits {
+    graphemes: bool,
+    /// The most units (graphemes, or codepoints) a candidate may use.
+    max: usize,
+    /// The most codepoints.
+    cap: usize,
+}
+
+impl Limits {
+    fn new(cfg: &SearchConfig) -> Self {
+        let graphemes = cfg.count == CountMode::Graphemes;
+        Limits {
+            graphemes,
+            max: if graphemes {
+                cfg.budget
+            } else {
+                cfg.budget.min(cfg.max_codepoints)
+            },
+            cap: cfg.max_codepoints,
+        }
+    }
+
+    /// Whether a chunk opened after `e` can still fit: it costs a codepoint and, unless it
+    /// may close as a joining version, a unit.
+    fn open_fits(&self, e: &Entry) -> bool {
+        let unit = !(self.graphemes && e.join.joinable());
+        e.k as usize + usize::from(unit) <= self.max && (e.cp as usize) < self.cap
+    }
+
+    /// Whether `e`, with its open chunk if any, fits.
+    fn fits(&self, e: &Entry) -> bool {
+        if e.node == Trie::ROOT {
+            e.k as usize <= self.max && e.cp as usize <= self.cap
+        } else {
+            self.open_fits(e)
+        }
+    }
+}
+
 struct PhoneticChunk {
     chunk: u32,
     phones: Vec<Phone>,
@@ -132,13 +224,19 @@ pub struct Searcher<'a> {
     /// Trie node reached by a boundary from the root: an open space chunk (or one of the few
     /// chunks that start with a boundary, like `™` " tm ").
     space_node: Option<u32>,
+    /// For each joining version, the start version of the same Latin string, if there is one.
+    start_version: HashMap<u32, u32>,
 }
 
 #[derive(Clone, Copy)]
 struct Entry {
     cost: f32,
     node: u32,
+    /// Units used by the closed chunks: graphemes or codepoints ([`Limits`]).
     k: u16,
+    /// Codepoints used by the closed chunks.
+    cp: u16,
+    join: Join,
     flags: u8,
     path: u32,
 }
@@ -187,9 +285,9 @@ impl Paths {
     }
 }
 
-/// Entries at one target position, at most `per_state` per (node, k, flags, context).
+/// Entries at one target position, at most `per_state` per (node, k, join, flags, context).
 struct Layer {
-    states: HashMap<(u32, u16, u8, u16), Vec<Entry>>,
+    states: HashMap<(u32, u16, Join, u8, u16), Vec<Entry>>,
 }
 
 impl Layer {
@@ -207,7 +305,10 @@ impl Layer {
             cfg.per_state
         };
         let ctx = paths.context(chunks, e.path);
-        let v = self.states.entry((e.node, e.k, e.flags, ctx)).or_default();
+        let v = self
+            .states
+            .entry((e.node, e.k, e.join, e.flags, ctx))
+            .or_default();
         if v.len() >= cap {
             let worst = v
                 .iter()
@@ -228,9 +329,10 @@ impl Layer {
         let mut all: Vec<Entry> = self.states.drain().flat_map(|(_, v)| v).collect();
         // Full tie-break: HashMap order must not decide what survives the beam.
         all.sort_by(|a, b| {
-            a.cost
-                .total_cmp(&b.cost)
-                .then_with(|| (a.node, a.k, a.flags, a.path).cmp(&(b.node, b.k, b.flags, b.path)))
+            a.cost.total_cmp(&b.cost).then_with(|| {
+                (a.node, a.k, a.cp, a.join, a.flags, a.path)
+                    .cmp(&(b.node, b.k, b.cp, b.join, b.flags, b.path))
+            })
         });
         all.truncate(beam);
         all
@@ -283,13 +385,27 @@ impl<'a> Searcher<'a> {
                 space_chunk = Some(id as u32);
             }
         }
+        let trie = &engine.chunks.trie;
+        let start_version = (0..engine.chunks.chunks.len() as u32)
+            .filter(|&id| engine.chunks.get(id).joins)
+            .filter_map(|id| {
+                let node = engine
+                    .chunks
+                    .get(id)
+                    .latin
+                    .bytes()
+                    .try_fold(Trie::ROOT, |n, b| trie.step(n, b))?;
+                Some((id, trie.chunk_at(node)?))
+            })
+            .collect();
         Searcher {
             engine,
             scorer,
             near,
             phonetic,
             space_chunk,
-            space_node: engine.chunks.trie.step(Trie::ROOT, BOUNDARY),
+            space_node: trie.step(Trie::ROOT, BOUNDARY),
+            start_version,
         }
     }
 
@@ -301,36 +417,77 @@ impl<'a> Searcher<'a> {
         &self.engine.chunks.trie
     }
 
-    /// Walk `letters` from (node, k), optionally closing the current chunk between letters.
-    #[allow(clippy::too_many_arguments)]
+    /// The trie node after `symbol` from `node`, inside a chunk opened in state `join`. Joining
+    /// versions are only reachable where one may close the chunk.
+    fn step(&self, lim: &Limits, join: Join, node: u32, symbol: u8) -> Option<u32> {
+        if lim.graphemes && join.joinable() {
+            self.trie().step_any(node, symbol)
+        } else {
+            self.trie().step(node, symbol)
+        }
+    }
+
+    /// Close `e`'s open chunk: its joining version if it can join, else its start version.
+    /// Returns the chunk and the entry after it, whose path the caller extends with the chunk
+    /// (`None` if no chunk ends here or the closed chunk doesn't fit).
+    fn close(&self, lim: &Limits, e: &Entry) -> Option<(u32, Entry)> {
+        let trie = self.trie();
+        let chunk = (lim.graphemes && e.join.joinable())
+            .then(|| trie.join_at(e.node))
+            .flatten()
+            .or_else(|| trie.chunk_at(e.node))?;
+        let (units, join) = if lim.graphemes {
+            e.join.after(self.engine.chunks.get(chunk))
+        } else {
+            (1, Join::Base)
+        };
+        let closed = Entry {
+            cost: e.cost + CLOSE_COST,
+            node: Trie::ROOT,
+            k: e.k + units,
+            cp: e.cp + 1,
+            join,
+            ..*e
+        };
+        lim.fits(&closed).then_some((chunk, closed))
+    }
+
+    /// Walk `letters` from `e`, optionally closing the current chunk between letters. Results
+    /// keep `e`'s flags.
     fn walk(
         &self,
         paths: &mut Paths,
-        max: usize,
-        node: u32,
-        k: u16,
-        path: u32,
-        cost: f32,
+        lim: &Limits,
+        e: Entry,
         letters: &[u8],
-        out: &mut Vec<(u32, u16, u32, f32)>,
+        out: &mut Vec<Entry>,
     ) {
         let Some((&sym, rest)) = letters.split_first() else {
-            out.push((node, k, path, cost));
+            out.push(e);
             return;
         };
-        let trie = self.trie();
-        if let Some(next) = trie.step(node, sym)
-            && (k as usize) < max
+        if let Some(next) = self.step(lim, e.join, e.node, sym)
+            && lim.open_fits(&e)
         {
-            self.walk(paths, max, next, k, path, cost, rest, out);
+            self.walk(paths, lim, Entry { node: next, ..e }, rest, out);
         }
-        if node != Trie::ROOT
-            && let Some(chunk) = trie.chunk_at(node)
-            && (k as usize) + 2 <= max
-            && let Some(next) = trie.step(Trie::ROOT, sym)
+        if e.node != Trie::ROOT
+            && let Some((chunk, closed)) = self.close(lim, &e)
+            && lim.open_fits(&closed)
+            && let Some(next) = self.step(lim, closed.join, Trie::ROOT, sym)
         {
-            let p = paths.push(path, chunk);
-            self.walk(paths, max, next, k + 1, p, cost + CLOSE_COST, rest, out);
+            let path = paths.push(e.path, chunk);
+            self.walk(
+                paths,
+                lim,
+                Entry {
+                    node: next,
+                    path,
+                    ..closed
+                },
+                rest,
+                out,
+            );
         }
     }
 
@@ -338,6 +495,11 @@ impl<'a> Searcher<'a> {
     pub fn search(&self, phrase: &str, cfg: &SearchConfig) -> Vec<Candidate> {
         let target = self.engine.target_of(phrase);
         let generated = self.generate(&target.phones, cfg);
+        let passes = if cfg.count == CountMode::Graphemes {
+            2
+        } else {
+            1
+        };
         let spelled = crate::tile::tile(
             &self.engine.chunks,
             self.engine.profile,
@@ -351,7 +513,7 @@ impl<'a> Searcher<'a> {
         let mut seen: std::collections::HashSet<String> = std::collections::HashSet::new();
         let all = generated
             .into_iter()
-            .take(cfg.rerank)
+            .take(cfg.rerank * passes)
             .chain(spelled.into_iter().map(|(t, e)| (t, 1e6 + e as f32)))
             .filter(|(t, _)| seen.insert(t.clone()));
         self.rerank(&target, all, cfg)
@@ -380,7 +542,52 @@ impl<'a> Searcher<'a> {
         self.generate_traced(target, cfg, None)
     }
 
+    /// Counting graphemes, generation runs twice: under the grapheme budget, and under the
+    /// same number of codepoints, which fits it too. Under the looser count the beam fills
+    /// with letter-by-letter spellings the budget no longer prunes, and can lose a short
+    /// phonetic answer that the codepoint budget keeps (`҈㌀s` for "hundred thousand
+    /// apartments"). Generation costs aren't comparable across the passes (the loose one is
+    /// cheaper throughout), so the lists are interleaved, and [`Searcher::search`] re-ranks
+    /// [`SearchConfig::rerank`] candidates from each.
     fn generate_traced(
+        &self,
+        target: &[TargetPhone],
+        cfg: &SearchConfig,
+        trace: Option<&str>,
+    ) -> Vec<(String, f32)> {
+        let loose = self.generate_pass(target, cfg, trace);
+        if cfg.count != CountMode::Graphemes {
+            return loose;
+        }
+        let tight = SearchConfig {
+            count: CountMode::Codepoints,
+            ..cfg.clone()
+        };
+        let tight = self.generate_pass(target, &tight, None);
+        let (mut loose, mut tight) = (loose.into_iter(), tight.into_iter());
+        let all = std::iter::from_fn(|| match (loose.next(), tight.next()) {
+            (None, None) => None,
+            (a, b) => Some(a.into_iter().chain(b)),
+        })
+        .flatten();
+        let mut by_latin: HashMap<String, usize> = HashMap::new();
+        let mut out: Vec<(String, f32)> = Vec::new();
+        for (text, cost) in all {
+            let key = self.engine.translit.latin(&text).to_lowercase();
+            match by_latin.get(&key) {
+                Some(&i) if cfg.size(&out[i].0) > cfg.size(&text) => out[i].0 = text,
+                Some(_) => {}
+                None => {
+                    by_latin.insert(key, out.len());
+                    out.push((text, cost));
+                }
+            }
+        }
+        out
+    }
+
+    /// One generation pass under `cfg`'s count.
+    fn generate_pass(
         &self,
         target: &[TargetPhone],
         cfg: &SearchConfig,
@@ -391,7 +598,7 @@ impl<'a> Searcher<'a> {
         if n == 0 {
             return Vec::new();
         }
-        let max = cfg.max_chunks();
+        let lim = Limits::new(cfg);
         let g2p = &self.engine.g2p;
         let chunks = &self.engine.chunks;
         let mut paths = Paths::default();
@@ -401,6 +608,8 @@ impl<'a> Searcher<'a> {
                 cost: 0.0,
                 node: Trie::ROOT,
                 k: 0,
+                cp: 0,
+                join: Join::Start,
                 flags: 0,
                 path: NO_PATH,
             },
@@ -431,7 +640,7 @@ impl<'a> Searcher<'a> {
             while let Some(e) = work.pop() {
                 let mut next = Vec::new();
                 if e.node != Trie::ROOT
-                    && let Some(chunk) = self.trie().chunk_at(e.node)
+                    && let Some((chunk, closed)) = self.close(&lim, &e)
                 {
                     let ends_space = self.engine.chunks.get(chunk).latin.ends_with(' ');
                     let flags = if ends_space {
@@ -441,11 +650,9 @@ impl<'a> Searcher<'a> {
                     };
                     let path = paths.push(e.path, chunk);
                     next.push(Entry {
-                        cost: e.cost + CLOSE_COST,
-                        node: Trie::ROOT,
-                        k: e.k + 1,
                         flags,
                         path,
+                        ..closed
                     });
                 }
                 let at_boundary = i > 0 && i < n && target[i].word_start;
@@ -454,56 +661,39 @@ impl<'a> Searcher<'a> {
                     // Without spaces, a boundary may only extend an open chunk (`kaka` → `kaka `).
                     let banned = (!cfg.spaces).then_some(self.space_node).flatten();
                     walked.clear();
-                    self.walk(
-                        &mut paths,
-                        max,
-                        e.node,
-                        e.k,
-                        e.path,
-                        e.cost + space,
-                        &[BOUNDARY],
-                        &mut walked,
-                    );
-                    for &(node, k, path, cost) in &walked {
-                        if Some(node) == banned {
+                    let from = Entry {
+                        cost: e.cost + space,
+                        ..e
+                    };
+                    self.walk(&mut paths, &lim, from, &[BOUNDARY], &mut walked);
+                    for w in &walked {
+                        if Some(w.node) == banned {
                             continue;
                         }
                         next.push(Entry {
-                            cost,
-                            node,
-                            k,
                             flags: e.flags | FLAG_SPACE,
-                            path,
+                            ..*w
                         });
                     }
                 }
                 if e.flags & FLAG_SILENT == 0 {
                     for s in g2p.spellings(&[]).iter().take(3) {
                         walked.clear();
-                        let cost = e.cost + s.cost * SPELL_W + SILENT_COST;
-                        self.walk(
-                            &mut paths,
-                            max,
-                            e.node,
-                            e.k,
-                            e.path,
-                            cost,
-                            s.letters.as_bytes(),
-                            &mut walked,
-                        );
-                        for &(node, k, path, cost) in &walked {
+                        let from = Entry {
+                            cost: e.cost + s.cost * SPELL_W + SILENT_COST,
+                            ..e
+                        };
+                        self.walk(&mut paths, &lim, from, s.letters.as_bytes(), &mut walked);
+                        for w in &walked {
                             next.push(Entry {
-                                cost,
-                                node,
-                                k,
                                 flags: (e.flags | FLAG_SILENT) & !FLAG_SPACE,
-                                path,
+                                ..*w
                             });
                         }
                     }
                 }
                 for ne in next {
-                    if (ne.k as usize) + usize::from(ne.node != Trie::ROOT) > max {
+                    if !lim.fits(&ne) {
                         continue;
                     }
                     if i == n && ne.node == Trie::ROOT {
@@ -524,7 +714,11 @@ impl<'a> Searcher<'a> {
                         .map(|&c| chunks.get(c).latin.to_lowercase())
                         .collect();
                     let s = closed + &ns[e.node as usize];
-                    if want.starts_with(&s) && best.as_ref().is_none_or(|b| s.len() > b.0.len()) {
+                    if want.starts_with(&s)
+                        && best.as_ref().is_none_or(|b| {
+                            (s.len(), std::cmp::Reverse(e.k)) > (b.0.len(), std::cmp::Reverse(b.2))
+                        })
+                    {
                         best = Some((s, e.cost, e.k));
                     }
                 }
@@ -563,42 +757,27 @@ impl<'a> Searcher<'a> {
                     for (ph, extra) in options {
                         for s in g2p.spellings(&ph).iter().take(cfg.spellings_per_phone) {
                             walked.clear();
-                            let cost = e.cost + extra + s.cost * SPELL_W;
-                            self.walk(
-                                &mut paths,
-                                max,
-                                e.node,
-                                e.k,
-                                e.path,
-                                cost,
-                                s.letters.as_bytes(),
-                                &mut walked,
-                            );
-                            for &(node, k, path, cost) in &walked {
-                                layers[i + len].offer(
-                                    Entry {
-                                        cost,
-                                        node,
-                                        k,
-                                        flags,
-                                        path,
-                                    },
-                                    cfg,
-                                    &paths,
-                                    chunks,
-                                );
+                            let from = Entry {
+                                cost: e.cost + extra + s.cost * SPELL_W,
+                                ..e
+                            };
+                            self.walk(&mut paths, &lim, from, s.letters.as_bytes(), &mut walked);
+                            for w in &walked {
+                                layers[i + len].offer(Entry { flags, ..*w }, cfg, &paths, chunks);
                             }
                         }
                     }
                 }
-                // Whole phonetic chunks.
-                if e.node == Trie::ROOT && (e.k as usize) < max {
+                // Whole phonetic chunks: start versions, so one unit each.
+                if e.node == Trie::ROOT && (e.k as usize) < lim.max && (e.cp as usize) < lim.cap {
                     for &(j, chunk, c) in &phonetic_matches[i] {
                         let path = paths.push(e.path, chunk);
                         let ne = Entry {
                             cost: e.cost + c,
                             node: Trie::ROOT,
                             k: e.k + 1,
+                            cp: e.cp + 1,
+                            join: Join::Base,
                             flags,
                             path,
                         };
@@ -609,8 +788,8 @@ impl<'a> Searcher<'a> {
         }
 
         goals.sort_by(|a, b| a.cost.total_cmp(&b.cost).then_with(|| a.path.cmp(&b.path)));
-        // Many tilings spell the same Latin string; they read identically, so keep the one with
-        // the fewest codepoints and spend the re-ranking budget on distinct spellings.
+        // Many tilings spell the same Latin string; they read identically, so keep the shortest
+        // and spend the re-ranking budget on distinct spellings.
         let mut by_latin: HashMap<String, usize> = HashMap::new();
         let mut out: Vec<(String, f32)> = Vec::new();
         for g in goals {
@@ -618,6 +797,9 @@ impl<'a> Searcher<'a> {
             // A trailing space is wasted budget.
             while chunks.last().is_some_and(|&c| Some(c) == self.space_chunk) {
                 chunks.pop();
+            }
+            if lim.graphemes {
+                self.spend_spare_graphemes(&mut chunks, cfg);
             }
             let text: String = chunks
                 .iter()
@@ -628,7 +810,7 @@ impl<'a> Searcher<'a> {
             }
             let key = self.engine.translit.latin(&text).to_lowercase();
             match by_latin.get(&key) {
-                Some(&i) if out[i].0.chars().count() > text.chars().count() => out[i].0 = text,
+                Some(&i) if cfg.size(&out[i].0) > cfg.size(&text) => out[i].0 = text,
                 Some(_) => {}
                 None => {
                     by_latin.insert(key, out.len());
@@ -637,6 +819,33 @@ impl<'a> Searcher<'a> {
             }
         }
         out
+    }
+
+    /// Counting graphemes, generation joins wherever it can. Where graphemes are left over,
+    /// swap joining versions back to start versions (`ͭ` → `t`, the same reading) from the
+    /// left, when the script risk saved is worth more than the grapheme it costs.
+    fn spend_spare_graphemes(&self, chunks: &mut [u32], cfg: &SearchConfig) {
+        let set = &self.engine.chunks;
+        let risk_scale = cfg
+            .predict
+            .unwrap_or(self.engine.profile.predict)
+            .risk_scale;
+        let risk = |c: u32| self.engine.risks[set.get(c).script.index()] * risk_scale;
+        let text = |chunks: &[u32]| -> String { chunks.iter().map(|&c| set.get(c).ch).collect() };
+        for i in 0..chunks.len() {
+            let joined = chunks[i];
+            let Some(&start) = self.start_version.get(&joined) else {
+                continue;
+            };
+            if risk(joined) - risk(start) <= cfg.grapheme_cost {
+                continue;
+            }
+            chunks[i] = start;
+            if count::count(&text(chunks), CountMode::Graphemes) > cfg.budget {
+                chunks[i] = joined;
+                return;
+            }
+        }
     }
 
     /// For each start position: (end position, chunk, cost) of phonetic chunks that fit the span
@@ -685,11 +894,15 @@ impl<'a> Searcher<'a> {
                 gen_cost,
             });
         }
-        let rank = |c: &Candidate| c.fidelity - cfg.codepoint_cost * c.codepoints as f32;
+        let rank = |c: &Candidate| c.fidelity - cfg.length_cost(c.graphemes, c.codepoints);
+        let size = |c: &Candidate| match cfg.count {
+            CountMode::Codepoints => (c.codepoints, c.codepoints),
+            CountMode::Graphemes => (c.graphemes, c.codepoints),
+        };
         out.sort_by(|a, b| {
             rank(b)
                 .total_cmp(&rank(a))
-                .then(a.codepoints.cmp(&b.codepoints))
+                .then(size(a).cmp(&size(b)))
                 .then(a.gen_cost.total_cmp(&b.gen_cost))
                 .then_with(|| a.text.cmp(&b.text))
         });
@@ -704,6 +917,65 @@ impl<'a> Searcher<'a> {
 #[cfg(test)]
 mod tests {
     use super::*;
+    use crate::chunks::Script;
+    use unicode_segmentation::UnicodeSegmentation;
+
+    /// The search's running grapheme count ([`Join::after`]) agrees with UAX #29 on random
+    /// chunk sequences: plain letters, a space, CJK, Hangul, Yi and combining letters from
+    /// both blocks, which may come first, follow a space or each other.
+    #[test]
+    fn running_count_matches_unicode_segmentation() {
+        let pool: Vec<Chunk> = [
+            'a', 't', ' ', '嬶', '바', 'ꀊ', '\u{363}', '\u{36D}', '\u{365}', '\u{1DE4}',
+            '\u{1DEF}',
+        ]
+        .map(|ch| Chunk {
+            ch,
+            latin: String::new(),
+            script: Script::of(ch),
+            kind: ChunkKind::Spelling,
+            joins: Script::of(ch).joins(),
+        })
+        .to_vec();
+        let mut seed: u64 = 0x2545_F491_4F6C_DD1D;
+        let mut next = |n: usize| {
+            // xorshift64
+            seed ^= seed << 13;
+            seed ^= seed >> 7;
+            seed ^= seed << 17;
+            (seed % n as u64) as usize
+        };
+        for _ in 0..5000 {
+            let (mut join, mut graphemes, mut text) = (Join::Start, 0, String::new());
+            for _ in 0..1 + next(12) {
+                let c = &pool[next(pool.len())];
+                let (units, after) = join.after(c);
+                graphemes += units as usize;
+                join = after;
+                text.push(c.ch);
+            }
+            assert_eq!(graphemes, text.graphemes(true).count(), "{text:?}");
+        }
+    }
+
+    #[test]
+    fn grapheme_ranking_charges_graphemes_then_codepoints() {
+        let cfg = SearchConfig {
+            count: CountMode::Graphemes,
+            ..Default::default()
+        };
+        assert!(cfg.length_cost(5, 6) < cfg.length_cost(6, 6));
+        assert!(
+            cfg.length_cost(5, 9) < cfg.length_cost(6, 6),
+            "a grapheme outweighs a few codepoints"
+        );
+        assert!(cfg.length_cost(5, 6) < cfg.length_cost(5, 7));
+        let cfg = SearchConfig {
+            count: CountMode::Codepoints,
+            ..Default::default()
+        };
+        assert_eq!(cfg.length_cost(1, 6), cfg.codepoint_cost * 6.0);
+    }
 
     #[test]
     fn fits_counts_the_budget_in_its_unit_under_the_cap() {
