@@ -8,6 +8,8 @@ __pycache__/
 fnox.toml
 /web/node_modules/
 /web/dist/
+/packages/*/node_modules/
+/packages/*/dist/
 
 # Visual Studio Code
 .vscode/*
