@@ -161,7 +161,7 @@ Optional; self-review is fine. Before committing, read your own diff with the st
 | WASM parity | The binding still gives the CLI's guesses, if the core, `compress --json` or `crates/wasm` changed | `mise run //crates/wasm:parity` |
 | Web check | svelte-check clean and `vite build` succeeds, if `web/`, the binding or the core changed | `mise run //web:check` |
 | Web in a browser | If `web/`'s engine module or UI changed: the app works in a browser, and `?bench` on the built app gives the CLI's top guesses with start-up and search times in line with PLAN.md, Phase 3 | `mise run //web:preview`, then open `/?bench` |
-| Licensing | No GPL code or data in anything shipped. Crates in the `.wasm` only under a license accepted in `crates/wasm/about.toml` | `mise run //crates/wasm:notices` for the `.wasm`'s crates; `aube licenses` in `web/` for its packages; a manual check for other deps and data |
+| Licensing | No GPL code or data in anything shipped. Crates in the `.wasm` only under a license accepted in `crates/wasm/about.toml`; npm packages bundled into `web/dist` only under one in `ACCEPTED` (`web/vite/npm-notices.ts`) | `mise run //crates/wasm:notices` for the `.wasm`'s crates; `mise run //web:build` for the npm packages it bundles (both fail on a license not accepted); a manual check for other deps and data |
 
 The wasm32 gate needs the `wasm32-unknown-unknown` target, which `mise install` adds (`targets` on `rust` in the root `mise.toml`). The wasm-bindgen CLI is pinned in `crates/wasm/mise.toml`; the first `//crates/wasm:*` task installs it, or `mise install --monorepo` does.
 

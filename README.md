@@ -137,7 +137,7 @@ mise run //web:preview           # serve the build at http://localhost:4173/; op
 mise run //web:lint              # ESLint; //web:fmt runs Prettier
 ```
 
-The build (`web/dist`) works from any path, such as `/phonocompressor/` on GitHub Pages. It includes the binding's third-party notices but not `phono.bin`, which a deploy adds from a `phono-data` release.
+The build (`web/dist`) works from any path, such as `/phonocompressor/` on GitHub Pages. It includes the third-party notices (the binding's, plus the npm packages the build bundled; see `THIRD_PARTY.md`) but not `phono.bin`, which a deploy adds from a `phono-data` release.
 
 ### Test harness
 

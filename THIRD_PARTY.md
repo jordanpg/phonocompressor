@@ -42,8 +42,28 @@ license fails `//crates/wasm:notices`, and so `//crates/wasm:build`. Check the l
 them by checksum. The generator also fails if any crate would get cargo-about's generic license
 text instead of its own.
 
-The page covers the Rust and data parts of the bundle only. npm packages bundled by the front end
-need their notices added to it.
+### npm packages in the web app
+
+The web app's build (`mise run //web:build`) copies that page into `web/dist/` and adds a section
+for every npm package with code in the app's JavaScript, its page and its Web Worker
+(`web/vite/npm-notices.ts`, called from `web/vite/phono-assets.ts`). The list comes from the
+modules Rolldown rendered into the output, not from `package.json`: a module tree-shaken to
+nothing doesn't count, and dev tools (Vite's own dependencies, TypeScript, ESLint, Prettier,
+lightningcss) never reach the output. Today that is Svelte's runtime and Vite's module-preload
+polyfill, both MIT. Virtual modules the build adds are attributed by id: `\0vite/…` to Vite,
+`\0rolldown/runtime…` to Rolldown.
+
+Each package's text is its own `LICENSE*`, `LICENCE*`, `COPYING*` and `NOTICE*` files. Vite's and
+Rolldown's `LICENSE.md` go on to list the licenses of their own bundled dependencies, under
+`# Licenses of bundled dependencies`; that code is in their tools, not our output, so the text
+stops there.
+
+`ACCEPTED` in `web/vite/npm-notices.ts` lists the licenses we accept for these packages: MIT and
+Apache-2.0, as for the crates. A package that offers a choice is listed under the first accepted
+one. The build fails on a package under any other license (or an `AND`/`WITH` expression), on a
+package with no license file, and on a bundled module it can't attribute to a package or to the
+repo. It also fails if the page holds Workers whose modules weren't recorded. Check a license
+against `conductor/product-guidelines.md` before adding it.
 
 ## Notices shipped with the data releases
 
