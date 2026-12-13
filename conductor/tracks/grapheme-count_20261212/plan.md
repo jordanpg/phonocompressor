@@ -65,7 +65,7 @@ Make the search and tiler use combining letters that join the previous character
     - **Two passes:** counting graphemes, generation also runs under the same budget in codepoints, and re-ranks `rerank` candidates from each pass. On its own, the looser pass filled the beam with letter-by-letter spellings and lost `҈㌀s` for "hundred thousand apartments" (0.893 against 0.937). The two passes make a search 2–3 times as long (2.7 s → 8.2 s for "where is the skip button"); a full `phono eval` took 38 min against 19.
     - **Literal spellings:** generation rarely finds the hand-made literal spellings (e.g. `ꇌͭ ͥͭ ͬͥͩͤ`), because per-state pruning by the last two letters drops the joined path after a space. The spelled tiler (2.3) is the route for those.
     - **Follow-up:** [#111](https://github.com/jordanpg/phonocompressor/issues/111), duplicate beam entries, which predate this track.
-- [~] Task 2.3: Make the spelled tiler (`tile.rs`) join-aware in the same way, so it can spell a phrase literally with a space or letter as the base and marks after it. Tests cover a 6-word phrase in 6 graphemes, and a word with j/q/y that falls back to plain letters. ([#102](https://github.com/jordanpg/phonocompressor/issues/102))
+- [x] Task 2.3: Make the spelled tiler (`tile.rs`) join-aware in the same way, so it can spell a phrase literally with a space or letter as the base and marks after it. Tests cover a 6-word phrase in 6 graphemes, and a word with j/q/y that falls back to plain letters. ([#102](https://github.com/jordanpg/phonocompressor/issues/102))
   - **As built:**
     - **Shared budget:** the tiler takes the search's `Limits`, tracks units and join state per chunk, and takes a joining version wherever one may follow, as generation does. Each tiling then goes through the same swap-back (`spend_spare_graphemes`) before it is ranked.
     - **Codepoint mode:** walks only start versions, in the same order as before.
@@ -75,17 +75,22 @@ Make the search and tiler use combining letters that join the previous character
 
 ### Verification
 
-- [ ] `phono eval` in codepoint mode is unchanged.
-- [ ] In grapheme mode, `phono eval` on the library and on the 34 is recorded against codepoint mode.
-- [ ] Search time per phrase is recorded for both modes.
-- [ ] `phono score` on the top grapheme-mode answers for the four example phrases is noted.
-- [ ] Gates pass.
+- [x] `phono eval` in codepoint mode is unchanged.
+- [x] In grapheme mode, `phono eval` on the library and on the 34 is recorded against codepoint mode.
+- [x] Search time per phrase is recorded for both modes.
+- [x] `phono score` on the top grapheme-mode answers for the four example phrases is noted.
+- [x] Gates pass.
+- **Results** (Flash v2.5, default scripts; library mean and the 34):
+  - **Codepoint mode:** 0.954, 284/298; the 34: 0.961, 33/34. Identical to main.
+  - **Grapheme mode:** 0.979, 291/298; the 34: 0.987, 34/34. Against codepoint mode, 117 cases are better, 5 lower by ≤ 0.010 (each one grapheme shorter), 176 the same.
+  - **Search time:** grapheme mode takes 2–3.5 times as long, 5–8 s against 2–3 s per phrase. A full eval took about 25 minutes against 12.
+  - **Example phrases:** "where is the skip button" goes from 0.731 (codepoint mode) to 0.909 in grapheme mode, and 0.947 with `combining-latin-supplement` on. "let it ride 17 black" stays at 0.736 in both modes: the tiler needs one number chunk for "17" and has none. All scores are predictions that rely on the provisional combining-letter risk of 0.01, pending exp22.
 
 ## Phase 3: Hangul jamo joining
 
 ### Tasks
 
-- [ ] Task 3.1: Add conjoining jamo joins (UAX #29 GB6–GB8) to the chunk versions, the search's join state and the tiler.
+- [~] Task 3.1: Add conjoining jamo joins (UAX #29 GB6–GB8) to the chunk versions, the search's join state and the tiler.
   - **Join state:** the last jamo's type, L, V, T, LV or LVT.
   - **Precomposed syllables:** a syllable joins after an L jamo.
   - **Defaults:** jamo stay off by default until exp22.
