@@ -90,7 +90,7 @@ Make the search and tiler use combining letters that join the previous character
 
 ### Tasks
 
-- [~] Task 3.1: Add conjoining jamo joins (UAX #29 GB6–GB8) to the chunk versions, the search's join state and the tiler.
+- [x] Task 3.1: Add conjoining jamo joins (UAX #29 GB6–GB8) to the chunk versions, the search's join state and the tiler.
   - **Join state:** the last jamo's type, L, V, T, LV or LVT.
   - **Precomposed syllables:** a syllable joins after an L jamo.
   - **Defaults:** jamo stay off by default until exp22.
@@ -102,16 +102,21 @@ Make the search and tiler use combining letters that join the previous character
 
 ### Verification
 
-- [ ] The property test passes with jamo included.
-- [ ] `phono eval` in codepoint mode is unchanged.
-- [ ] Grapheme-mode eval with jamo turned on (`--scripts`) is recorded.
-- [ ] Gates pass.
+- [x] The property test passes with jamo included.
+- [x] `phono eval` in codepoint mode is unchanged.
+- [x] Grapheme-mode eval with jamo turned on (`--scripts`) is recorded.
+- [x] Gates pass.
+- **Results:**
+  - **Codepoint mode:** identical to main. Grapheme mode with default scripts is identical to Phase 2.
+  - **Grapheme mode with `hangul-jamo` on:** 0.978, 289/298; the 34: 0.984, 34/34. 39 answers use jamo; 15 cases are better and 21 worse than with jamo off.
+  - **Why some cases are worse:** the worst drops (0.957 → 0.895) are one-edit spellings the tiler never reaches. Jamo add so many tilings per spelling that each pass hits its cap of 250,000 first. Follow-up: [#122](https://github.com/jordanpg/phonocompressor/issues/122).
+  - **Eval time:** 41 min with jamo, against 32 without, run three at a time.
 
 ## Phase 4: Calibration (exp22)
 
 ### Tasks
 
-- [ ] Task 4.1: Define exp22 on Flash v2.5 (and Turbo v2.5 if the harness supports it), 2 seeds. Show the dry-run credit estimate and wait for the user's approval. Cases:
+- [~] Task 4.1: Define exp22 on Flash v2.5 (and Turbo v2.5 if the harness supports it), 2 seeds. Show the dry-run credit estimate and wait for the user's approval. Cases:
   - each combining letter in both blocks, on a plain base and on a space;
   - stacks of 5, 10 and 20 marks;
   - conjoining jamo runs;
