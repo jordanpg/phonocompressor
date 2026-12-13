@@ -31,7 +31,7 @@ Live-chat TTS messages (e.g. Twitch) have a tiny character budget, and no tool f
 
 ## Goals
 
-1. **Ship the WASM web tool (Phase 3).** Run the engine fully in the browser. The binding (`crates/wasm`) works and matches the CLI; the front end and its deploy are next.
+1. **Ship the WASM web tool (Phase 3).** Run the engine fully in the browser. The binding (`crates/wasm`) works and matches the CLI; the front end (`web/`) is scaffolded at parity with the test page, and its real UI and deploy are next.
 2. **Add more TTS models.** Calibrate more ElevenLabs models as new `ModelProfile`s. `eleven_multilingual_v2` is the second (`multilingual-v2_20261125`). Each needs an exp0-style probe, a community-message run, a replay of earlier answers for fitting, and a live check. v3/v4 also need reading model N.
 3. **Beat hand-made messages.** Keep matching or beating hand-crafted reference messages on intelligibility of real TTS output.
 
@@ -39,7 +39,7 @@ Live-chat TTS messages (e.g. Twitch) have a tiny character budget, and no tool f
 
 - Phase 0 (harness, reading-model experiment) and Phase 1 (native CLI search) are done. The CLI runs end to end in about 1.5–3 s per phrase (release build).
 - Phase 2 is partly done: an order-5 Kneser-Ney G2P handles unknown words. Reading model N (native readings for v3/v4) is not started.
-- Phase 3 (WASM): the binding is done (`wasm-binding_20261125`, #14): typed `compress()`, CLI parity, a Worker test page, measured in Chrome and Firefox. The Svelte front end and the GitHub Pages deploy are not started.
+- Phase 3 (WASM): the binding is done (`wasm-binding_20261125`, #14): typed `compress()`, CLI parity, a Worker test page, measured in Chrome and Firefox. The Svelte front end is scaffolded (`web-scaffold_20261129`, #88): `web/` does what the test page does, with the engine in a Web Worker. Its real UI, the notices for its bundled JavaScript (#96) and its GitHub Pages deploy are not started.
 - Two models have profiles: `eleven_flash_v2_5` (the default, also covering `eleven_turbo_v2_5`) and `eleven_multilingual_v2` (since `multilingual-v2_20261125`, #6). The CLI and the binding reject other models.
 - On Multilingual v2 (exp14), the engine's answers beat the community's messages (phone fidelity 0.774 vs 0.739, Whisper 0.803 vs 0.734), level with Flash's answers played on that model. The model reads everything about 0.07 worse than Flash.
 
