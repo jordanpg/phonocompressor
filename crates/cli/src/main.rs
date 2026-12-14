@@ -5,10 +5,11 @@ mod fit;
 mod progress;
 mod risks;
 
-use clap::builder::PossibleValuesParser;
+use clap::builder::{PossibleValuesParser, TypedValueParser};
 use clap::{CommandFactory, Parser, Subcommand};
 use phono_core::Engine;
 use phono_core::chunks::{Script, Scripts};
+use phono_core::count::{self, CountMode};
 use phono_core::data::FORMAT_VERSION;
 use phono_core::phone::{fmt_phones, fmt_word_phones};
 use phono_core::reading::Word;
@@ -89,7 +90,7 @@ Examples:
   Short strings that sound like the phrase:
     phono compress 'hundred thousand apartments'
   At most 4 codepoints, as JSON:
-    phono compress 'bad dream' --max 4 --json
+    phono compress 'bad dream' --max 4 --count codepoints --json
   How close one string sounds to the phrase, with the alignment:
     phono score '҈㌀s' 'hundred thousand apartments'
   How the TTS should read a string:
@@ -248,11 +249,13 @@ enum Command {
         /// Number of results.
         #[arg(short = 'n', long, default_value_t = 10)]
         top: usize,
-        /// Codepoint budget (spaces count).
-        #[arg(short, long, default_value_t = 6)]
+        /// Budget in --count's unit (spaces count).
+        #[arg(short, long, default_value_t = SearchConfig::default().budget)]
         max: usize,
+        #[command(flatten)]
+        count: CountArgs,
         /// Print the results as a JSON array of `{text, latin, phones, score, closeEnough,
-        /// codepoints}`.
+        /// graphemes, codepoints}`.
         #[arg(long, conflicts_with = "want")]
         json: bool,
         /// Search entries kept per target position.
@@ -264,7 +267,7 @@ enum Command {
         /// Entries kept per search state at chunk boundaries.
         #[arg(long, default_value_t = SearchConfig::default().per_root, help_heading = "Search tuning")]
         per_root: usize,
-        /// Never spend a codepoint on a space between words.
+        /// Never spend the budget on a space between words.
         ///
         /// Words still split where a character's own reading ends in a space (CJK `嬶` "Kaka ").
         #[arg(long, help_heading = "Search tuning")]
@@ -411,10 +414,35 @@ enum Command {
         /// exists.
         #[arg(long, default_value = "tools/library-keys.tsv")]
         named_subset: PathBuf,
-        /// Search without spending a codepoint on a space between words (#11).
+        /// Search without spending the budget on a space between words (#11).
         #[arg(long)]
         no_spaces: bool,
+        #[command(flatten)]
+        count: CountArgs,
     },
+}
+
+/// How the budget is counted, and the codepoint cap.
+#[derive(clap::Args)]
+struct CountArgs {
+    /// Count the budget in graphemes, as the chat's character counter does, or in codepoints,
+    /// as the long-form TTS does.
+    ///
+    /// A grapheme is what a reader sees as one character: a base character plus any combining
+    /// marks or conjoining Hangul jamo after it. Counting graphemes, the search writes letters
+    /// as combining marks where that saves graphemes, so its strings run to more codepoints;
+    /// --max-codepoints caps them. Use codepoints for long-form TTS.
+    #[arg(
+        long,
+        value_name = "UNIT",
+        default_value = SearchConfig::default().count.name(),
+        value_parser = PossibleValuesParser::new(CountMode::ALL.map(CountMode::name))
+            .map(|s: String| CountMode::from_name(&s).expect("a possible value"))
+    )]
+    count: CountMode,
+    /// Never return more codepoints than this, in either --count unit.
+    #[arg(long, value_name = "N", default_value_t = count::MAX_CODEPOINTS)]
+    max_codepoints: usize,
 }
 
 /// How `calibrate --fit-risks` and `fit --refit-risks` estimate script risks.
@@ -469,8 +497,8 @@ impl RiskArgs {
     }
 }
 
-/// One `phono compress --json` result. The wasm binding returns the same fields except
-/// `codepoints`, and `//crates/wasm:parity` compares the two.
+/// One `phono compress --json` result. The wasm binding returns the same fields, and
+/// `//crates/wasm:parity` compares the two.
 #[derive(Serialize)]
 #[serde(rename_all = "camelCase")]
 struct Guess<'a> {
@@ -480,6 +508,7 @@ struct Guess<'a> {
     score: f32,
     /// `score` reaches the model profile's close-enough cut.
     close_enough: bool,
+    graphemes: usize,
     codepoints: usize,
 }
 
@@ -491,6 +520,7 @@ impl<'a> Guess<'a> {
             phones: fmt_word_phones(c.words.iter().map(|w| w.phones.as_slice())),
             score: c.fidelity,
             close_enough: profile.is_close_enough(c.fidelity),
+            graphemes: c.graphemes,
             codepoints: c.codepoints,
         }
     }
@@ -635,6 +665,7 @@ fn run(cli: Cli) -> Result<(), String> {
             phrase,
             top,
             max,
+            count,
             beam,
             per_state,
             per_root,
@@ -644,7 +675,9 @@ fn run(cli: Cli) -> Result<(), String> {
         } => {
             let searcher = Searcher::new(&engine);
             let cfg = SearchConfig {
-                max_codepoints: max,
+                budget: max,
+                count: count.count,
+                max_codepoints: count.max_codepoints,
                 top_n: top,
                 beam,
                 per_state,
@@ -691,17 +724,20 @@ fn run(cli: Cli) -> Result<(), String> {
                 fmt_word_phones(engine.target(&phrase).iter().map(Vec::as_slice))
             );
             for (i, c) in results.iter().enumerate() {
+                let size = match cfg.count {
+                    CountMode::Codepoints => format!("{}cp", c.codepoints),
+                    CountMode::Graphemes => format!("{}g {}cp", c.graphemes, c.codepoints),
+                };
                 println!(
-                    "{:2}. {:.3}  {}cp  {:<8}  {:<28} {}",
+                    "{:2}. {:.3}  {size}  {:<8}  {:<28} {}",
                     i + 1,
                     c.fidelity,
-                    c.codepoints,
                     c.text,
                     format!("{:?}", c.latin),
                     words_str(&c.words)
                 );
             }
-            if let Some(note) = no_good_result(&results, max, engine.profile) {
+            if let Some(note) = no_good_result(&results, &cfg, engine.profile) {
                 println!("{note}");
             }
         }
@@ -816,6 +852,7 @@ fn run(cli: Cli) -> Result<(), String> {
             subset,
             named_subset,
             no_spaces,
+            count,
         } => eval(
             &engine,
             &messages,
@@ -826,6 +863,8 @@ fn run(cli: Cli) -> Result<(), String> {
             &SearchConfig {
                 top_n: 1,
                 spaces: !no_spaces,
+                count: count.count,
+                max_codepoints: count.max_codepoints,
                 ..Default::default()
             },
             progress,
@@ -837,15 +876,17 @@ fn run(cli: Cli) -> Result<(), String> {
 /// What to tell the user when no guess reaches the profile's close-enough cut, or `None`.
 fn no_good_result(
     results: &[Candidate],
-    max: usize,
+    cfg: &SearchConfig,
     profile: &phono_core::model::ModelProfile,
 ) -> Option<String> {
     if results.iter().any(|c| profile.is_close_enough(c.fidelity)) {
         return None;
     }
     Some(format!(
-        "No string of {max} codepoints or fewer scores well (close enough on {} is {:.2} or \
-         more). Try a higher budget or a shorter phrase.",
+        "No string of {} {} or fewer scores well (close enough on {} is {:.2} or more). Try a \
+         higher budget or a shorter phrase.",
+        cfg.budget,
+        cfg.count.name(),
         profile.id(),
         profile.close_enough
     ))
@@ -1670,8 +1711,9 @@ mod tests {
         parse_messages, scripts_in,
     };
     use phono_core::chunks::Script;
+    use phono_core::count::CountMode;
     use phono_core::model::FLASH_V2_5;
-    use phono_core::search::Candidate;
+    use phono_core::search::{Candidate, SearchConfig};
 
     #[test]
     fn messages_prefer_target_and_fall_back_to_spoken() {
@@ -1792,18 +1834,33 @@ mod tests {
             latin: "x".into(),
             words: Vec::new(),
             fidelity,
+            graphemes: 1,
             codepoints: 1,
             gen_cost: 0.0,
         };
+        let cfg = SearchConfig {
+            count: CountMode::Codepoints,
+            ..Default::default()
+        };
         assert_eq!(
-            no_good_result(&[guess(0.8), guess(0.9)], 6, &FLASH_V2_5),
+            no_good_result(&[guess(0.8), guess(0.9)], &cfg, &FLASH_V2_5),
             None
         );
-        let note = no_good_result(&[guess(0.8)], 6, &FLASH_V2_5).unwrap();
+        let note = no_good_result(&[guess(0.8)], &cfg, &FLASH_V2_5).unwrap();
         assert!(
             note.starts_with("No string of 6 codepoints or fewer scores well"),
             "{note}"
         );
-        assert!(no_good_result(&[], 6, &FLASH_V2_5).is_some());
+        assert!(no_good_result(&[], &cfg, &FLASH_V2_5).is_some());
+        let cfg = SearchConfig {
+            budget: 4,
+            count: CountMode::Graphemes,
+            ..Default::default()
+        };
+        let note = no_good_result(&[guess(0.8)], &cfg, &FLASH_V2_5).unwrap();
+        assert!(
+            note.starts_with("No string of 4 graphemes or fewer scores well"),
+            "{note}"
+        );
     }
 }

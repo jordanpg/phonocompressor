@@ -1,8 +1,13 @@
 # phonocompressor
 
-Turn an English phrase into a **very short string of Unicode characters** that sounds like the phrase when read aloud by ElevenLabs text-to-speech. The codepoint budget is configurable (default 6, spaces count).
+Turn an English phrase into a **very short string of Unicode characters** that sounds like the phrase when read aloud by ElevenLabs text-to-speech. The budget is configurable (default 6, spaces count) and is counted in one of two units:
 
-For example, "hundred thousand apartments" can be written as `҈㌀s` (3 codepoints): `҈` reads as "*100.000*", `㌀` reads as "apartment", and `s` pluralizes it.
+- **graphemes** (the default), as a live chat's character counter counts them (`Intl.Segmenter`): a letter plus any combining marks or conjoining Hangul jamo after it is one character;
+- **codepoints**, as the long-form TTS counts them (`--count codepoints`).
+
+Either way, a result never has more than 500 codepoints (`--max-codepoints`).
+
+For example, "hundred thousand apartments" can be written as `҈㌀s` (3 characters in either unit): `҈` reads as "*100.000*", `㌀` reads as "apartment", and `s` pluralizes it. Counting graphemes, combining Latin letters ride on the character before them for free: "where is the skip button" in 6 graphemes is `wͪͤͬͤ잇ͭͪͣs킾붙톤` (13 codepoints; `wͪͤͬͤ` reads "where"), against `趰잇咜싶붙탄` in 6 codepoints.
 
 This project searches for short strings of exotic characters whose TTS reading lands on the intended sound. (It was built for short messages read aloud by a TTS in a live chat, hence the small default budget.)
 
@@ -15,10 +20,10 @@ English phrase
   │  CMUdict (+ order-5 Kneser-Ney G2P for unknown words)
   ▼
 target phones
-  │  ① beam search: spell phones with transliteration chunks, ≤ 6 codepoints
+  │  ① beam search: spell phones with transliteration chunks, ≤ 6 graphemes (or codepoints)
   │  ② re-rank: predict how the TTS reads each candidate, score against target
   ▼
-top-N codepoint strings with scores
+top-N strings with scores
 ```
 
 - **Phone distance** uses [Phoible](https://phoible.org/) feature vectors, with a weighted edit distance that cares about stress and position.
@@ -73,7 +78,7 @@ Tasks are split across mise configs: the root (`data`, `phono`, `fmt`, `fmt:chec
 ### CLI
 
 ```sh
-mise run phono compress 'hundred thousand apartments'   # find strings (-n top, -m codepoint budget, --json)
+mise run phono compress 'hundred thousand apartments'   # find strings (-n top, -m budget, --count graphemes|codepoints, --json)
 mise run phono score '҈㌀s' 'hundred thousand apartments' # fidelity + alignment
 mise run phono read 'ꀠddꏒꀊm'                            # how the TTS should read a string
 mise run phono phones 'bad dream'                        # target pronunciation
@@ -111,11 +116,11 @@ import init, { Engine } from "./pkg/phono_wasm.js";
 
 await init();
 const engine = new Engine(new Uint8Array(await (await fetch("phono.bin")).arrayBuffer()));
-engine.compress("bad dream", { maxCodepoints: 6, topN: 10 });
-// → [{ text, latin, phones, score, closeEnough }, …]
+engine.compress("bad dream", { budget: 6, topN: 10 });
+// → [{ text, latin, phones, score, closeEnough, graphemes, codepoints }, …]
 ```
 
-Options: `model` (default `eleven_flash_v2_5`), `maxCodepoints` (1–30, default 6), `topN` (1–50, default 10) and `allowedScripts` (names such as `latin`, `hangul`, `yi`; default: the model's default scripts). Invalid input throws an `Error` that says what to change. When no guess has `closeEnough`, no string within the budget scores well, and the page should say so. The TypeScript types are generated into `phono_wasm.d.ts`.
+Options: `model` (default `eleven_flash_v2_5`), `budget` (1–30, default 6), `count` (the budget's unit, `"graphemes"` or `"codepoints"`, default `"graphemes"`), `maxCodepoints` (a cap in either unit, 1–500, default 500), `topN` (1–50, default 10) and `allowedScripts` (names such as `latin`, `hangul`, `yi`; default: the model's default scripts). Invalid input throws an `Error` that says what to change. When no guess has `closeEnough`, no string within the budget scores well, and the page should say so. The TypeScript types are generated into `phono_wasm.d.ts`.
 
 ```sh
 mise run //crates/wasm:build     # target/wasm-pkg: .wasm, JS glue, .d.ts, third-party notices
@@ -127,7 +132,7 @@ mise run //crates/wasm:serve     # test page at http://127.0.0.1:8000/; open /?b
 
 ### Web tool
 
-`web/` is the browser front end: TypeScript, Svelte 5 and Vite 8 (no SvelteKit), with [aube](https://aube.sh/) as its package manager. For now it does what the binding's test page does: a phrase, a codepoint budget and a result count; the results table; the start-up times; and `?bench`, which times the four parity phrases and sets `window.benchResult`. The engine runs in a module Web Worker (`web/src/lib/engine/`, no Svelte in it), and the app imports the binding as `phonocompressor`, which points at `target/wasm-pkg` until it is published as a package.
+`web/` is the browser front end: TypeScript, Svelte 5 and Vite 8 (no SvelteKit), with [aube](https://aube.sh/) as its package manager. For now it does what the binding's test page does, plus the budget's unit: a phrase, the unit (graphemes or codepoints), a budget and a result count; the results table, with each guess's length in that unit; the start-up times; and `?bench`, which times the four parity phrases and sets `window.benchResult`. The engine runs in a module Web Worker (`web/src/lib/engine/`, no Svelte in it), and the app imports the binding as `phonocompressor`, which points at `target/wasm-pkg` until it is published as a package.
 
 ```sh
 mise run data                    # phono.bin, which dev and preview serve at /phono.bin
@@ -153,7 +158,7 @@ Cost per clip is `ceil(codepoints × model multiplier)`, so it follows the codep
 
 Multilingual v2 bills at 1×, so the same clip costs twice as much there (one credit per codepoint).
 
-At the default budget of 6, a candidate costs at most 3 credits per seed, so two seeds is at most 6. The free tier's 10,000 credits would cover roughly 3,300 clips of that length, before counting reruns. `//tools:synth` prints the same estimate on a dry run and refuses to spend past an experiment's `max_credits`. These figures are the harness's estimate, and ElevenLabs' own usage counter has not always agreed with it, so treat the dashboard as authoritative.
+At a budget of 6 codepoints, a candidate costs at most 3 credits per seed, so two seeds is at most 6. Grapheme-mode answers run to more codepoints, but combining marks were billed far below this rate in exp22 (1570 credits charged against an estimate of 3996), so for them the estimate is an upper bound. The free tier's 10,000 credits would cover roughly 3,300 clips of that length, before counting reruns. `//tools:synth` prints the same estimate on a dry run and refuses to spend past an experiment's `max_credits`. These figures are the harness's estimate, and ElevenLabs' own usage counter has not always agreed with it, so treat the dashboard as authoritative.
 
 ```sh
 mise run //tools:credits               # credit usage (free API call)

@@ -12,6 +12,9 @@ import type {
 
 export type { CompressOptions, Guess, StartupSizes, StartupTimings };
 
+/** The unit a budget is counted in: graphemes as the chat counts, or codepoints. */
+export type CountUnit = NonNullable<CompressOptions["count"]>;
+
 /** The engine has started: the Worker's `ready`, plus when the page saw it. */
 export interface Startup {
   version: string;

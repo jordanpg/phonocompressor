@@ -3,7 +3,7 @@
   import Bench from "./lib/Bench.svelte";
   import CompressForm from "./lib/CompressForm.svelte";
   import Results from "./lib/Results.svelte";
-  import type { CompressOptions, CompressResult } from "./lib/engine/client";
+  import type { CompressOptions, CompressResult, CountUnit } from "./lib/engine/client";
   import { BenchState } from "./lib/bench.svelte";
   import { EngineState } from "./lib/engine-state.svelte";
   import { secs, size } from "./lib/format";
@@ -18,8 +18,8 @@
     ? new BenchState(engine)
     : undefined;
 
-  /** The last successful search. Replaced, never mutated. */
-  let result = $state.raw<CompressResult | undefined>();
+  /** The last successful search, and the unit it counted in. Replaced, never mutated. */
+  let result = $state.raw<(CompressResult & { count: CountUnit }) | undefined>();
   let requestError = $state<string | undefined>();
   let searching = $state(false);
 
@@ -41,7 +41,8 @@
     requestError = undefined;
     engine.status = "Searching…";
     try {
-      result = await engine.client.request(phrase, options);
+      const answer = await engine.client.request(phrase, options);
+      result = { ...answer, count: options.count ?? "graphemes" };
       engine.status = `Searched in ${secs(result.ms)}.`;
     } catch (e) {
       result = undefined; // the previous search's guesses don't answer this one
@@ -76,7 +77,7 @@
   {#if bench}
     <Bench {bench} />
   {:else if result && !error}
-    <Results guesses={result.guesses} ms={result.ms} />
+    <Results guesses={result.guesses} ms={result.ms} count={result.count} />
   {/if}
 </main>
 

@@ -53,6 +53,19 @@ fn read_and_score_agree_with_compress() {
     }
 }
 
+/// Flash/Turbo v2.5 read a combining letter as its plain letter, and drop the supplement's
+/// (exp22): `pͣp` is "pap", `pᷰp` is "pp".
+#[test]
+#[ignore = "needs phono.bin: mise run //crates/cli:e2e"]
+fn combining_letters_read_as_the_model_does() {
+    phono(&["read", "p\u{363}p"])
+        .ok()
+        .has_line("latin: \"pap\"");
+    phono(&["read", "p\u{1DF0}p"])
+        .ok()
+        .has_line("latin: \"pp\"");
+}
+
 #[test]
 #[ignore = "needs phono.bin: mise run //crates/cli:e2e"]
 fn plain_english_scores_perfectly_against_itself() {

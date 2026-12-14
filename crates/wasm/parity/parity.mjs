@@ -2,9 +2,9 @@
 //
 // For every case in cases.json, runs the release CLI and the `--target web` package (under
 // Node, with initSync) on the same phrase and options, then compares the results: the same
-// text, Latin, phones and close-enough flag in the same order, and scores within TOLERANCE (native and wasm
-// floating point may differ in the last bits). Exits 1 on any difference, 2 if an input is
-// missing.
+// text, Latin, phones, close-enough flag and lengths in the same order, and scores within
+// TOLERANCE (native and wasm floating point may differ in the last bits). Exits 1 on any
+// difference, 2 if an input is missing.
 //
 // Usage: mise run //crates/wasm:parity (builds both sides first), or
 //   node crates/wasm/parity/parity.mjs [--skew-wasm '{"topN": 3}']
@@ -40,7 +40,9 @@ function cliArgs(phrase, options) {
   const args = ["--data", DATA, "compress", phrase, "--json"];
   for (const [key, value] of Object.entries(options)) {
     if (key === "model") args.push("--model", value);
-    else if (key === "maxCodepoints") args.push("--max", String(value));
+    else if (key === "budget") args.push("--max", String(value));
+    else if (key === "count") args.push("--count", value);
+    else if (key === "maxCodepoints") args.push("--max-codepoints", String(value));
     else if (key === "topN") args.push("--top", String(value));
     else if (key === "allowedScripts") args.push("--scripts", value.join(","));
     else throw new Error(`cases.json: no CLI flag for option ${key}`);
@@ -75,7 +77,7 @@ function compare(native, wasm) {
   let maxDelta = 0;
   for (let i = 0; i < Math.min(native.length, wasm.length); i++) {
     const [n, w] = [native[i], wasm[i]];
-    for (const key of ["text", "latin", "phones", "closeEnough"]) {
+    for (const key of ["text", "latin", "phones", "closeEnough", "graphemes", "codepoints"]) {
       if (n[key] !== w[key]) {
         const [a, b] = [JSON.stringify(n[key]), JSON.stringify(w[key])];
         problems.push(`#${i + 1} ${key}: native ${a}, wasm ${b}`);

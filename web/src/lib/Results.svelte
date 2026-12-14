@@ -1,5 +1,5 @@
 <script lang="ts">
-  import type { Guess } from "./engine/client";
+  import type { CountUnit, Guess } from "./engine/client";
   import { secs } from "./format";
 
   interface Props {
@@ -7,9 +7,25 @@
     guesses: Guess[];
     /** Time the search took, in milliseconds. */
     ms: number;
+    /** The unit the search counted its budget in. */
+    count: CountUnit;
   }
 
-  let { guesses, ms }: Props = $props();
+  let { guesses, ms, count }: Props = $props();
+
+  /**
+   * The binding's codepoint cap (`maxCodepoints`, which the form leaves at its default). Counting
+   * graphemes, a guess this close to it also shows its codepoints.
+   */
+  const CODEPOINT_CAP = 500;
+  const NEAR_CAP = 0.9 * CODEPOINT_CAP;
+
+  const length = (g: Guess): string =>
+    count === "codepoints"
+      ? `${g.codepoints}`
+      : g.codepoints >= NEAR_CAP
+        ? `${g.graphemes} (${g.codepoints} of ${CODEPOINT_CAP} codepoints)`
+        : `${g.graphemes}`;
 
   const caption = $derived.by(() => {
     const none = guesses.some((g) => g.closeEnough)
@@ -25,6 +41,7 @@
     <tr>
       <th>#</th>
       <th>Text</th>
+      <th>{count === "codepoints" ? "Codepoints" : "Graphemes"}</th>
       <th>Latin</th>
       <th>Phones (predicted reading)</th>
       <th>Score</th>
@@ -37,6 +54,7 @@
       <tr>
         <td>{i + 1}</td>
         <td class="text">{guess.text}</td>
+        <td class="num">{length(guess)}</td>
         <td class="mono">{JSON.stringify(guess.latin)}</td>
         <td class="mono">{guess.phones}</td>
         <td class="score">{guess.score.toFixed(3)}</td>
@@ -57,7 +75,8 @@
     font-size: 0.9rem;
   }
 
-  .score {
+  .score,
+  .num {
     font-variant-numeric: tabular-nums;
   }
 </style>

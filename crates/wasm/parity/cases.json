@@ -5,10 +5,12 @@
     { "phrase": "hundred thousand apartments" },
     { "phrase": "good morning everyone" },
     { "phrase": "zorblax is here" },
-    { "phrase": "bad dream", "options": { "maxCodepoints": 4 } },
-    { "phrase": "hundred thousand apartments", "options": { "maxCodepoints": 3 } },
+    { "phrase": "bad dream", "options": { "budget": 4 } },
+    { "phrase": "hundred thousand apartments", "options": { "budget": 3 } },
     { "phrase": "good morning everyone", "options": { "topN": 25 } },
-    { "phrase": "zorblax is here", "options": { "maxCodepoints": 8, "topN": 25 } },
+    { "phrase": "where is the skip button", "options": { "count": "graphemes" } },
+    { "phrase": "bad dream", "options": { "count": "codepoints", "budget": 8, "maxCodepoints": 5 } },
+    { "phrase": "zorblax is here", "options": { "budget": 8, "topN": 25 } },
     {
       "phrase": "hundred thousand apartments",
       "options": {

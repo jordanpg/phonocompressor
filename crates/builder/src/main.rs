@@ -94,10 +94,12 @@ fn main() -> Result<(), String> {
         .filter(|c| c.kind == ChunkKind::Spelling)
         .count();
     println!(
-        "translit: {} codepoints → {} chunks ({} spelling, {} phonetic), trie {} nodes",
+        "translit: {} codepoints → {} chunks ({} spelling, {} of them joining; {} phonetic), \
+         trie {} nodes",
         translit.map.len(),
         chunks.chunks.len(),
         spelling,
+        chunks.joining(),
         chunks.chunks.len() - spelling,
         chunks.trie.len()
     );

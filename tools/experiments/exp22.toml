@@ -1,0 +1,618 @@
+name = "exp22"
+description = """
+Calibration for grapheme counting (#98, #104). Chat counts graphemes, so a combining Latin letter
+(U+0363–036F, U+1DD3–1DF4) or a conjoining Hangul jamo can join the character before it for free.
+phono gives combining letters a provisional risk of 0.01 (supplement off) and keeps jamo off
+until this measures how Flash v2.5 and Turbo v2.5 read them. Cases:
+1. Each combining letter in both blocks in a carrier, `pa_o` (`p_p` for vowels), joined to a
+   plain letter and to a space (`pa _o`). `target` is the plain-letter spelling.
+2. Stacks of 5, 10 and 20 marks on one base letter, and a 6-word phrase in 6 graphemes.
+3. Conjoining jamo: runs (L + LV + V + T), and decomposed syllables next to precomposed ones.
+4. The user's examples from chat, with our grapheme-mode answers for the same phrases (default
+   scripts, and with combining-latin-supplement on). The non-neutral ones are in
+   data/generated/exp22-user.json (gitignored).
+5. Library entries (keys in exp22.keys: the 34 hand-picked, plus the 40 with the largest
+   predicted grapheme-mode gain): our top answer in codepoint mode, grapheme mode, grapheme mode
+   with the supplement, and grapheme mode with hangul-jamo, from `phono eval --subset
+   tools/experiments/exp22.keys --export` (data/generated/ours-exp22-*.json, gitignored: they
+   contain the library's phrases). A text already in an earlier arm is not repeated.
+Same voice and seeds as exp1; both models.
+"""
+# Stand-in for "weeb" (Edward), which free accounts can't use via the API. See exp0.toml.
+voice_id = "pNInz6obpgDQGcFmaJgB"
+models = ["eleven_flash_v2_5", "eleven_turbo_v2_5"]
+seeds = [1, 2]
+max_credits = 4000
+cases_from = [
+    "data/generated/exp22-user.json",
+    "data/generated/ours-exp22-codepoints.json",
+    "data/generated/ours-exp22-graphemes.json",
+    "data/generated/ours-exp22-supplement.json",
+    "data/generated/ours-exp22-jamo.json",
+]
+cases_keys = "tools/experiments/exp22.keys"
+
+
+# --- 1a. U+0363–036F: each letter on a plain base, then on a space ---
+
+[[cases]]
+id = "m0363_base"
+text = "p\u0363p"
+target = "pap"
+t = "pap"
+[[cases]]
+id = "m0363_space"
+text = "pa \u0363p"
+target = "pa ap"
+t = "pa ap"
+[[cases]]
+id = "m0364_base"
+text = "p\u0364p"
+target = "pep"
+t = "pep"
+[[cases]]
+id = "m0364_space"
+text = "pa \u0364p"
+target = "pa ep"
+t = "pa ep"
+[[cases]]
+id = "m0365_base"
+text = "p\u0365p"
+target = "pip"
+t = "pip"
+[[cases]]
+id = "m0365_space"
+text = "pa \u0365p"
+target = "pa ip"
+t = "pa ip"
+[[cases]]
+id = "m0366_base"
+text = "p\u0366p"
+target = "pop"
+t = "pop"
+[[cases]]
+id = "m0366_space"
+text = "pa \u0366p"
+target = "pa op"
+t = "pa op"
+[[cases]]
+id = "m0367_base"
+text = "p\u0367p"
+target = "pup"
+t = "pup"
+[[cases]]
+id = "m0367_space"
+text = "pa \u0367p"
+target = "pa up"
+t = "pa up"
+[[cases]]
+id = "m0368_base"
+text = "pa\u0368o"
+target = "paco"
+t = "paco"
+[[cases]]
+id = "m0368_space"
+text = "pa \u0368o"
+target = "pa co"
+t = "pa co"
+[[cases]]
+id = "m0369_base"
+text = "pa\u0369o"
+target = "pado"
+t = "pado"
+[[cases]]
+id = "m0369_space"
+text = "pa \u0369o"
+target = "pa do"
+t = "pa do"
+[[cases]]
+id = "m036a_base"
+text = "pa\u036Ao"
+target = "paho"
+t = "paho"
+[[cases]]
+id = "m036a_space"
+text = "pa \u036Ao"
+target = "pa ho"
+t = "pa ho"
+[[cases]]
+id = "m036b_base"
+text = "pa\u036Bo"
+target = "pamo"
+t = "pamo"
+[[cases]]
+id = "m036b_space"
+text = "pa \u036Bo"
+target = "pa mo"
+t = "pa mo"
+[[cases]]
+id = "m036c_base"
+text = "pa\u036Co"
+target = "paro"
+t = "paro"
+[[cases]]
+id = "m036c_space"
+text = "pa \u036Co"
+target = "pa ro"
+t = "pa ro"
+[[cases]]
+id = "m036d_base"
+text = "pa\u036Do"
+target = "pato"
+t = "pato"
+[[cases]]
+id = "m036d_space"
+text = "pa \u036Do"
+target = "pa to"
+t = "pa to"
+[[cases]]
+id = "m036e_base"
+text = "pa\u036Eo"
+target = "pavo"
+t = "pavo"
+[[cases]]
+id = "m036e_space"
+text = "pa \u036Eo"
+target = "pa vo"
+t = "pa vo"
+[[cases]]
+id = "m036f_base"
+text = "pa\u036Fo"
+target = "paxo"
+t = "paxo"
+[[cases]]
+id = "m036f_space"
+text = "pa \u036Fo"
+target = "pa xo"
+t = "pa xo"
+
+# --- 1b. U+1DD3–1DF4: each letter on a plain base, then on a space ---
+
+[[cases]]
+id = "m1dd3_base"
+text = "p\u1DD3p"
+target = "pap"
+t = "pap"
+[[cases]]
+id = "m1dd3_space"
+text = "pa \u1DD3p"
+target = "pa ap"
+t = "pa ap"
+[[cases]]
+id = "m1dd4_base"
+text = "p\u1DD4p"
+target = "paep"
+t = "paep"
+[[cases]]
+id = "m1dd4_space"
+text = "pa \u1DD4p"
+target = "pa aep"
+t = "pa aep"
+[[cases]]
+id = "m1dd5_base"
+text = "p\u1DD5p"
+target = "paop"
+t = "paop"
+[[cases]]
+id = "m1dd5_space"
+text = "pa \u1DD5p"
+target = "pa aop"
+t = "pa aop"
+[[cases]]
+id = "m1dd6_base"
+text = "pa\u1DD6o"
+target = "paavo"
+t = "paavo"
+[[cases]]
+id = "m1dd6_space"
+text = "pa \u1DD6o"
+target = "pa avo"
+t = "pa avo"
+[[cases]]
+id = "m1dd7_base"
+text = "pa\u1DD7o"
+target = "paco"
+t = "paco"
+[[cases]]
+id = "m1dd7_space"
+text = "pa \u1DD7o"
+target = "pa co"
+t = "pa co"
+[[cases]]
+id = "m1dd8_base"
+text = "pa\u1DD8o"
+target = "pado"
+t = "pado"
+[[cases]]
+id = "m1dd8_space"
+text = "pa \u1DD8o"
+target = "pa do"
+t = "pa do"
+[[cases]]
+id = "m1dd9_base"
+text = "pa\u1DD9o"
+target = "pado"
+t = "pado"
+[[cases]]
+id = "m1dd9_space"
+text = "pa \u1DD9o"
+target = "pa do"
+t = "pa do"
+[[cases]]
+id = "m1dda_base"
+text = "pa\u1DDAo"
+target = "pago"
+t = "pago"
+[[cases]]
+id = "m1dda_space"
+text = "pa \u1DDAo"
+target = "pa go"
+t = "pa go"
+[[cases]]
+id = "m1ddb_base"
+text = "pa\u1DDBo"
+target = "pago"
+t = "pago"
+[[cases]]
+id = "m1ddb_space"
+text = "pa \u1DDBo"
+target = "pa go"
+t = "pa go"
+[[cases]]
+id = "m1ddc_base"
+text = "pa\u1DDCo"
+target = "pako"
+t = "pako"
+[[cases]]
+id = "m1ddc_space"
+text = "pa \u1DDCo"
+target = "pa ko"
+t = "pa ko"
+[[cases]]
+id = "m1ddd_base"
+text = "pa\u1DDDo"
+target = "palo"
+t = "palo"
+[[cases]]
+id = "m1ddd_space"
+text = "pa \u1DDDo"
+target = "pa lo"
+t = "pa lo"
+[[cases]]
+id = "m1dde_base"
+text = "pa\u1DDEo"
+target = "palo"
+t = "palo"
+[[cases]]
+id = "m1dde_space"
+text = "pa \u1DDEo"
+target = "pa lo"
+t = "pa lo"
+[[cases]]
+id = "m1ddf_base"
+text = "pa\u1DDFo"
+target = "pamo"
+t = "pamo"
+[[cases]]
+id = "m1ddf_space"
+text = "pa \u1DDFo"
+target = "pa mo"
+t = "pa mo"
+[[cases]]
+id = "m1de0_base"
+text = "pa\u1DE0o"
+target = "pano"
+t = "pano"
+[[cases]]
+id = "m1de0_space"
+text = "pa \u1DE0o"
+target = "pa no"
+t = "pa no"
+[[cases]]
+id = "m1de1_base"
+text = "pa\u1DE1o"
+target = "pano"
+t = "pano"
+[[cases]]
+id = "m1de1_space"
+text = "pa \u1DE1o"
+target = "pa no"
+t = "pa no"
+[[cases]]
+id = "m1de2_base"
+text = "pa\u1DE2o"
+target = "paro"
+t = "paro"
+[[cases]]
+id = "m1de2_space"
+text = "pa \u1DE2o"
+target = "pa ro"
+t = "pa ro"
+[[cases]]
+id = "m1de3_base"
+text = "pa\u1DE3o"
+target = "paro"
+t = "paro"
+[[cases]]
+id = "m1de3_space"
+text = "pa \u1DE3o"
+target = "pa ro"
+t = "pa ro"
+[[cases]]
+id = "m1de4_base"
+text = "pa\u1DE4o"
+target = "paso"
+t = "paso"
+[[cases]]
+id = "m1de4_space"
+text = "pa \u1DE4o"
+target = "pa so"
+t = "pa so"
+[[cases]]
+id = "m1de5_base"
+text = "pa\u1DE5o"
+target = "paso"
+t = "paso"
+[[cases]]
+id = "m1de5_space"
+text = "pa \u1DE5o"
+target = "pa so"
+t = "pa so"
+[[cases]]
+id = "m1de6_base"
+text = "pa\u1DE6o"
+target = "pazo"
+t = "pazo"
+[[cases]]
+id = "m1de6_space"
+text = "pa \u1DE6o"
+target = "pa zo"
+t = "pa zo"
+[[cases]]
+id = "m1de7_base"
+text = "p\u1DE7p"
+target = "pap"
+t = "pap"
+[[cases]]
+id = "m1de7_space"
+text = "pa \u1DE7p"
+target = "pa ap"
+t = "pa ap"
+[[cases]]
+id = "m1de8_base"
+text = "pa\u1DE8o"
+target = "pabo"
+t = "pabo"
+[[cases]]
+id = "m1de8_space"
+text = "pa \u1DE8o"
+target = "pa bo"
+t = "pa bo"
+[[cases]]
+id = "m1de9_base"
+text = "pa\u1DE9o"
+target = "pabo"
+t = "pabo"
+[[cases]]
+id = "m1de9_space"
+text = "pa \u1DE9o"
+target = "pa bo"
+t = "pa bo"
+[[cases]]
+id = "m1dea_base"
+text = "p\u1DEAp"
+target = "pep"
+t = "pep"
+[[cases]]
+id = "m1dea_space"
+text = "pa \u1DEAp"
+target = "pa ep"
+t = "pa ep"
+[[cases]]
+id = "m1deb_base"
+text = "pa\u1DEBo"
+target = "pafo"
+t = "pafo"
+[[cases]]
+id = "m1deb_space"
+text = "pa \u1DEBo"
+target = "pa fo"
+t = "pa fo"
+[[cases]]
+id = "m1dec_base"
+text = "pa\u1DECo"
+target = "palo"
+t = "palo"
+[[cases]]
+id = "m1dec_space"
+text = "pa \u1DECo"
+target = "pa lo"
+t = "pa lo"
+[[cases]]
+id = "m1ded_base"
+text = "p\u1DEDp"
+target = "pop"
+t = "pop"
+[[cases]]
+id = "m1ded_space"
+text = "pa \u1DEDp"
+target = "pa op"
+t = "pa op"
+[[cases]]
+id = "m1dee_base"
+text = "pa\u1DEEo"
+target = "papo"
+t = "papo"
+[[cases]]
+id = "m1dee_space"
+text = "pa \u1DEEo"
+target = "pa po"
+t = "pa po"
+[[cases]]
+id = "m1def_base"
+text = "pa\u1DEFo"
+target = "pasho"
+t = "pasho"
+[[cases]]
+id = "m1def_space"
+text = "pa \u1DEFo"
+target = "pa sho"
+t = "pa sho"
+[[cases]]
+id = "m1df0_base"
+text = "p\u1DF0p"
+target = "pup"
+t = "pup"
+[[cases]]
+id = "m1df0_space"
+text = "pa \u1DF0p"
+target = "pa up"
+t = "pa up"
+[[cases]]
+id = "m1df1_base"
+text = "pa\u1DF1o"
+target = "pawo"
+t = "pawo"
+[[cases]]
+id = "m1df1_space"
+text = "pa \u1DF1o"
+target = "pa wo"
+t = "pa wo"
+[[cases]]
+id = "m1df2_base"
+text = "p\u1DF2p"
+target = "pap"
+t = "pap"
+[[cases]]
+id = "m1df2_space"
+text = "pa \u1DF2p"
+target = "pa ap"
+t = "pa ap"
+[[cases]]
+id = "m1df3_base"
+text = "p\u1DF3p"
+target = "pop"
+t = "pop"
+[[cases]]
+id = "m1df3_space"
+text = "pa \u1DF3p"
+target = "pa op"
+t = "pa op"
+[[cases]]
+id = "m1df4_base"
+text = "p\u1DF4p"
+target = "pup"
+t = "pup"
+[[cases]]
+id = "m1df4_space"
+text = "pa \u1DF4p"
+target = "pa up"
+t = "pa up"
+
+# --- 2. Stacks of 5, 10 and 20 marks on one base; then a phrase of words that each start on a space ---
+
+[[cases]]
+id = "stack5"
+text = "c\u0363\u036C\u036C\u0366\u036D"
+target = "carrot"
+t = "carrot"
+[[cases]]
+id = "stack10"
+text = "r\u0363\u0369\u0365\u0363\u036D\u0366\u036C\u0368\u0363\u036C"
+target = "radiator car"
+t = "radiatorcar"
+[[cases]]
+id = "stack20"
+text = "t\u036A\u0364\u036C\u0364\u0369\u0368\u0363\u036D\u0363\u036D\u0364\u036A\u0366\u036D\u036D\u0366\u036B\u0363\u036D\u0366"
+target = "the red cat ate hot tomato"
+t = "theredcatatehottomato"
+[[cases]]
+id = "stack_words"
+text = "l\u0364\u036D \u0365\u036D \u036C\u0365\u0369\u0364 \u036D\u0366 \u036D\u036A\u0364 \u0368\u0363\u036C"
+target = "let it ride to the car"
+t = "let it ride to the car"
+note = "The tiler's unit test phrase: 6 words in 6 graphemes."
+
+# --- 3. Conjoining jamo: runs, and decomposed syllables next to precomposed ones ---
+
+[[cases]]
+id = "jamo_nteen"
+text = "\u1102\uD14C\u1166\u11AB"
+target = "nteen"
+t = "nteen"
+[[cases]]
+id = "jamo_nte"
+text = "\u1102\uD14C"
+target = "nte"
+t = "nte"
+[[cases]]
+id = "jamo_ski"
+text = "\u1109\uD0A4"
+target = "ski"
+t = "ski"
+[[cases]]
+id = "jamo_tak_pre"
+text = "\uD0C1"
+target = "tag"
+t = "tag"
+[[cases]]
+id = "jamo_tak_dec"
+text = "\u1110\u1161\u11A8"
+target = "tag"
+t = "tag"
+[[cases]]
+id = "jamo_han_pre"
+text = "\uD55C"
+target = "han"
+t = "han"
+[[cases]]
+id = "jamo_han_dec"
+text = "\u1112\u1161\u11AB"
+target = "han"
+t = "han"
+[[cases]]
+id = "jamo_bap_pre"
+text = "\uBC25"
+target = "bab"
+t = "bab"
+[[cases]]
+id = "jamo_bap_dec"
+text = "\u1107\u1161\u11B8"
+target = "bab"
+t = "bab"
+[[cases]]
+id = "jamo_lll"
+text = "\u1102\u1102\u1102\uD14C"
+target = "nnnte"
+t = "nnnte"
+
+# --- 4. The user's examples (Turbo v2.5 in chat) and our grapheme-mode answers, default
+# scripts and with the supplement. Only the neutral phrases are here; the others are in
+# data/generated/exp22-user.json (gitignored), under keys user_chat* and user_kill*. ---
+
+[[cases]]
+id = "user_ride"
+text = "\uA1CC\u036D \u0365\u036D \u036C\u0365\u0369\u0364S\u0364\u036E\u0364\u1102\uD14C\u1166\u11AB\u11E3\u0363\u0368k"
+target = "let it ride 17 black"
+t = "let it rideSeventeenblack"
+[[cases]]
+id = "user_ride_ours"
+text = "\uA1CC\uD2F0\uD2F7\u33F0 \uBC2C"
+target = "let it ride 17 black"
+t = "letitid17d bak"
+[[cases]]
+id = "user_skip"
+text = "w\u036A\u0364\u036C\u0364I\u6056\u036D\u036A\u0364 \u1109\uD0A4\u11F3\u0367\u036D\u036D\uC628"
+target = "where is the skip button"
+t = "whereIS the skipbutton"
+[[cases]]
+id = "user_skip_ours"
+text = "w\u036A\u0364\u036C\u0364\uC787\u036D\u036A\u0363s\uD0BE\uBD99\uD1A4"
+target = "where is the skip button"
+t = "whereisthaskipbutton"
+[[cases]]
+id = "user_skip_ours_supp"
+text = "w\u036A\u0364\u036C\u0364\u0365\u1DE4 \u036D\uD5E4\u1DE4\uD0BE\uBD99\uD1A4"
+target = "where is the skip button"
+t = "whereis theskipbutton"
+

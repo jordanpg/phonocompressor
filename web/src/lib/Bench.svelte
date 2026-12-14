@@ -14,7 +14,7 @@
 <section>
   <h2>Benchmark</h2>
   <p class="muted">
-    Defaults (6 codepoints, top 10). Run 1 is cold; later runs reuse the engine's G2P cache.
+    Defaults (6 graphemes, top 10). Run 1 is cold; later runs reuse the engine's G2P cache.
   </p>
   {#if bench.error}
     <p class="error" role="alert">{bench.error}</p>

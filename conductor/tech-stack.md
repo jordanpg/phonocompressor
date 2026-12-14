@@ -22,7 +22,7 @@ Cargo workspace, `resolver = "3"`, version 0.1.0, license `Apache-2.0`.
 
 | Crate | Binary | Purpose | Dependencies |
 |---|---|---|---|
-| `crates/core` (`phono-core`) | — | Phone features, G2P, reader, scorer, search. No I/O; builds for `wasm32`. | `serde` 1 (derive), `postcard` 1 (alloc) |
+| `crates/core` (`phono-core`) | — | Phone features, G2P, reader, scorer, search. No I/O; builds for `wasm32`. | `serde` 1 (derive), `postcard` 1 (alloc), `unicode-segmentation` 1.14 (graphemes for the budget) |
 | `crates/builder` (`phono-builder`) | `phono-build` | Builds `data/generated/phono.bin` from Phoible, CMUdict, the G2P model and the transliteration table; `--format-version` prints the data format. Tasks `repro` (two builds must be byte-identical) and `release-data` (`release-data.mjs`: writes a `phono-data` release) | `phono-core`, `clap` 4, `deunicode` 1.6 |
 | `crates/cli` (`phono-cli`) | `phono` | `compress` (`--json`), `score`, `read`, `phones`, `spell`, `eval`, `calibrate`, `fit` | `phono-core`, `clap` 4, `serde_json` 1 |
 | `crates/wasm` (`phono-wasm`) | — | Browser binding: `Engine` from the data file's bytes and a typed `compress()`; option checks. Also a test page (`www/`), its dev server (`serve.mjs`), the CLI parity check (`parity/`) and the third-party notices generator (`notices.mjs`, `about.toml`) | `phono-core`, `wasm-bindgen` =0.2.130, `tsify` 0.5 (`js`), `serde-wasm-bindgen` 0.6, `js-sys` 0.3 |

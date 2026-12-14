@@ -3,21 +3,22 @@
 
 use crate::common::{Guess, compress, phono};
 use phono_core::chunks::Script;
+use phono_core::count::{CountMode, count};
 use phono_core::model::{ModelProfile, profile};
 use phono_core::phone::parse_pron;
 use phono_core::search::SearchConfig;
 use std::collections::HashSet;
 
 /// Checks what every result list must satisfy, whatever the weights: at most `top` results,
-/// within the codepoint budget, ranked by score less the search's cost per codepoint, one string
-/// per reading, the close-enough flag matching the profile's cut, readable phones, and only
-/// scripts `allowed` accepts.
+/// lengths that match the text, within a budget of `max` in `unit` and the 500-codepoint cap,
+/// ranked by score less the search's length cost, one string per reading, the close-enough
+/// flag matching the profile's cut, readable phones, and only scripts `allowed` accepts.
 #[track_caller]
 fn check(
     guesses: &[Guess],
     model: &ModelProfile,
     top: usize,
-    max: usize,
+    (max, unit): (usize, CountMode),
     allowed: impl Fn(Script) -> bool,
 ) {
     assert!(!guesses.is_empty(), "no results");
@@ -31,7 +32,17 @@ fn check(
             g.latin
         );
         assert_eq!(g.codepoints, g.text.chars().count(), "{g:?}");
-        assert!(g.codepoints <= max, "{g:?}: over the budget of {max}");
+        assert_eq!(g.graphemes, count(&g.text, CountMode::Graphemes), "{g:?}");
+        let size = match unit {
+            CountMode::Graphemes => g.graphemes,
+            CountMode::Codepoints => g.codepoints,
+        };
+        assert!(
+            size <= max,
+            "{g:?}: over the budget of {max} {}",
+            unit.name()
+        );
+        assert!(g.codepoints <= 500, "{g:?}: over the codepoint cap");
         assert!((0.0..=1.0).contains(&g.score), "{g:?}");
         assert_eq!(g.close_enough, model.is_close_enough(g.score), "{g:?}");
         assert!(!g.latin.is_empty(), "{g:?}");
@@ -49,8 +60,11 @@ fn check(
             );
         }
     }
-    let per_codepoint = SearchConfig::default().codepoint_cost;
-    let rank = |g: &Guess| g.score - per_codepoint * g.codepoints as f32;
+    let cfg = SearchConfig {
+        count: unit,
+        ..SearchConfig::default()
+    };
+    let rank = |g: &Guess| g.score - cfg.length_cost(g.graphemes, g.codepoints);
     for w in guesses.windows(2) {
         assert!(
             rank(&w[0]) >= rank(&w[1]),
@@ -61,12 +75,14 @@ fn check(
     }
 }
 
-/// `check` at the defaults (top 10, 6 codepoints, the profile's default scripts).
+/// `check` at the defaults (top 10, 6 graphemes, the profile's default scripts).
 #[track_caller]
 fn check_defaults(phrase: &str, model_id: &str) -> Vec<Guess> {
     let model = profile(model_id).unwrap();
     let guesses = compress(phrase, &["--model", model_id]);
-    check(&guesses, model, 10, 6, |s| model.script(s).default_on);
+    check(&guesses, model, 10, (6, CountMode::Graphemes), |s| {
+        model.script(s).default_on
+    });
     guesses
 }
 
@@ -95,16 +111,101 @@ fn multilingual_defaults() {
 fn budget_and_top_options() {
     let flash = profile("eleven_flash_v2_5").unwrap();
     let default_on = |s: Script| flash.script(s).default_on;
+    let graphemes = (4, CountMode::Graphemes);
     check(
         &compress("bad dream", &["--max", "4"]),
         flash,
         10,
-        4,
+        graphemes,
+        default_on,
+    );
+    let codepoints = compress("bad dream", &["--max", "4", "--count", "codepoints"]);
+    check(
+        &codepoints,
+        flash,
+        10,
+        (4, CountMode::Codepoints),
         default_on,
     );
     let wide = compress("zorblax is here", &["--max", "8", "--top", "25"]);
-    check(&wide, flash, 25, 8, default_on);
+    check(&wide, flash, 25, (8, CountMode::Graphemes), default_on);
     assert!(wide.len() > 10, "--top 25 gave {} results", wide.len());
+}
+
+#[test]
+#[ignore = "needs phono.bin: mise run //crates/cli:e2e"]
+fn count_and_codepoint_cap_options() {
+    let cfg = SearchConfig {
+        count: CountMode::Graphemes,
+        ..SearchConfig::default()
+    };
+    let rank = |g: &Guess| g.score - cfg.length_cost(g.graphemes, g.codepoints);
+    for phrase in ["where is the skip button", "let it ride 17 black"] {
+        let graphemes = compress(phrase, &["--count", "graphemes"]);
+        assert!(!graphemes.is_empty(), "{phrase}");
+        for g in &graphemes {
+            assert_eq!(g.graphemes, count(&g.text, CountMode::Graphemes), "{g:?}");
+            assert_eq!(g.codepoints, g.text.chars().count(), "{g:?}");
+            assert!(g.graphemes <= 6, "{g:?}: over the budget of 6 graphemes");
+        }
+        for w in graphemes.windows(2) {
+            assert!(rank(&w[0]) >= rank(&w[1]), "not ranked: {w:?}");
+        }
+    }
+    // Graphemes are the default.
+    for phrase in ["where is the skip button", "bad dream"] {
+        let json = |extra: &[&str]| {
+            let mut args = vec!["compress", phrase, "--json"];
+            args.extend_from_slice(extra);
+            phono(&args).ok().stdout
+        };
+        assert_eq!(json(&[]), json(&["--count", "graphemes"]), "{phrase}");
+    }
+    let graphemes = compress("where is the skip button", &["--count", "graphemes"]);
+    // The cap holds when it is tighter than the budget.
+    let capped = compress("bad dream", &["--max", "8", "--max-codepoints", "5"]);
+    assert!(!capped.is_empty());
+    assert!(capped.iter().all(|g| g.codepoints <= 5), "{capped:?}");
+    // The text output shows graphemes, then codepoints.
+    let run = phono(&[
+        "compress",
+        "where is the skip button",
+        "--count",
+        "graphemes",
+    ])
+    .ok();
+    let g = &graphemes[0];
+    run.has_line(&format!(
+        " 1. {:.3}  {}g {}cp  {}…",
+        g.score, g.graphemes, g.codepoints, g.text
+    ));
+}
+
+/// Any string within N codepoints is within N graphemes, so counting graphemes finds what
+/// counting codepoints does (`҈㌀s`, which a looser search alone lost), and more: the spelled
+/// tiler writes letters as marks (`wͪͤͬͤ…` for "where").
+#[test]
+#[ignore = "needs phono.bin: mise run //crates/cli:e2e"]
+fn graphemes_find_what_codepoints_find() {
+    let phrase = "where is the skip button";
+    let graphemes = compress(phrase, &["--count", "graphemes"]);
+    let codepoints = compress(phrase, &["--count", "codepoints"]);
+    assert!(
+        graphemes[0].score > codepoints[0].score + 0.1,
+        "{phrase}: {:?} vs {:?}",
+        graphemes[0],
+        codepoints[0]
+    );
+    for phrase in ["hundred thousand apartments", "bad dream"] {
+        let codepoints = compress(phrase, &["--count", "codepoints"]);
+        let graphemes = compress(phrase, &["--count", "graphemes"]);
+        assert!(
+            graphemes[0].score >= codepoints[0].score - 0.01,
+            "{phrase}: {:?} vs {:?}",
+            graphemes[0],
+            codepoints[0]
+        );
+    }
 }
 
 #[test]
@@ -113,15 +214,11 @@ fn scripts_option_limits_the_characters() {
     let flash = profile("eleven_flash_v2_5").unwrap();
     let only = [Script::Hangul, Script::Yi];
     let guesses = compress("bad dream", &["--scripts", "hangul,yi"]);
-    check(&guesses, flash, 10, 6, |s| only.contains(&s));
+    let six = (6, CountMode::Graphemes);
+    check(&guesses, flash, 10, six, |s| only.contains(&s));
     // --all-scripts may use scripts the profile leaves off, and still keeps the other rules.
-    check(
-        &compress("bad dream", &["--all-scripts"]),
-        flash,
-        10,
-        6,
-        |_| true,
-    );
+    let all = compress("bad dream", &["--all-scripts"]);
+    check(&all, flash, 10, six, |_| true);
 }
 
 /// Quality floors: phrases the engine has answered well since v5. If a deliberate change drops
@@ -147,44 +244,52 @@ fn familiar_phrases_get_a_close_enough_answer() {
 #[test]
 #[ignore = "needs phono.bin: mise run //crates/cli:e2e"]
 fn text_output_lists_the_json_results() {
-    let guesses = compress("bad dream", &[]);
-    let run = phono(&["compress", "bad dream"]).ok();
-    run.has_line("target: B AE1 D | D R IY1 M");
-    let ranked: Vec<&str> = run
-        .lines()
-        .into_iter()
-        .filter(|l| l.as_bytes().get(2) == Some(&b'.'))
-        .collect();
-    assert_eq!(ranked.len(), guesses.len(), "{}", run.stdout);
-    for (i, (line, g)) in ranked.iter().zip(&guesses).enumerate() {
-        let start = format!(
-            "{:2}. {:.3}  {}cp  {}",
-            i + 1,
-            g.score,
-            g.codepoints,
-            g.text
+    // Counting graphemes, each line shows graphemes, then codepoints; counting codepoints,
+    // codepoints only.
+    for extra in [&[][..], &["--count", "codepoints"]] {
+        let guesses = compress("bad dream", extra);
+        let mut args = vec!["compress", "bad dream"];
+        args.extend_from_slice(extra);
+        let run = phono(&args).ok();
+        run.has_line("target: B AE1 D | D R IY1 M");
+        let ranked: Vec<&str> = run
+            .lines()
+            .into_iter()
+            .filter(|l| l.as_bytes().get(2) == Some(&b'.'))
+            .collect();
+        assert_eq!(ranked.len(), guesses.len(), "{}", run.stdout);
+        for (i, (line, g)) in ranked.iter().zip(&guesses).enumerate() {
+            let size = if extra.is_empty() {
+                format!("{}g {}cp", g.graphemes, g.codepoints)
+            } else {
+                format!("{}cp", g.codepoints)
+            };
+            let start = format!("{:2}. {:.3}  {size}  {}", i + 1, g.score, g.text);
+            assert!(line.starts_with(&start), "{line:?} vs {start:?}");
+        }
+        assert!(
+            run.line("No string of").is_none(),
+            "unexpected note:\n{}",
+            run.stdout
         );
-        assert!(line.starts_with(&start), "{line:?} vs {start:?}");
     }
-    assert!(
-        run.line("No string of").is_none(),
-        "unexpected note:\n{}",
-        run.stdout
-    );
 }
 
 #[test]
 #[ignore = "needs phono.bin: mise run //crates/cli:e2e"]
 fn a_tight_budget_says_nothing_scores_well() {
-    let guesses = compress("good morning everyone", &["--max", "2"]);
-    assert!(guesses.iter().all(|g| !g.close_enough), "{guesses:?}");
     let cut = profile("eleven_flash_v2_5").unwrap().close_enough;
-    phono(&["compress", "good morning everyone", "--max", "2"])
-        .ok()
-        .has_line(&format!(
-            "No string of 2 codepoints or fewer scores well (close enough on eleven_flash_v2_5 \
+    for unit in ["graphemes", "codepoints"] {
+        let extra = ["--max", "2", "--count", unit];
+        let guesses = compress("good morning everyone", &extra);
+        assert!(guesses.iter().all(|g| !g.close_enough), "{guesses:?}");
+        let mut args = vec!["compress", "good morning everyone"];
+        args.extend_from_slice(&extra);
+        phono(&args).ok().has_line(&format!(
+            "No string of 2 {unit} or fewer scores well (close enough on eleven_flash_v2_5 \
              is {cut:.2} or more). Try a higher budget or a shorter phrase."
         ));
+    }
 }
 
 #[test]

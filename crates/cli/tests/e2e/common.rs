@@ -174,6 +174,7 @@ pub struct Guess {
     pub phones: String,
     pub score: f32,
     pub close_enough: bool,
+    pub graphemes: usize,
     pub codepoints: usize,
 }
 

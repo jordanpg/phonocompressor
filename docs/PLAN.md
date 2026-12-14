@@ -4,7 +4,9 @@
 
 Take an English phrase and produce **≤ 6 Unicode codepoints** that, when posted to
 Twitch chat and read by ElevenLabs TTS, sound like the phrase. Spaces and
-punctuation count toward the 6. TTS output is not deterministic, so we return
+punctuation count toward the 6. (Since #98 the 6 are graphemes, as the chat's
+counter counts them, with codepoints kept for long-form TTS: see "Counting
+graphemes".) TTS output is not deterministic, so we return
 the **top N guesses**, not one answer. Ships as a WASM bundle; a native CLI
 comes first.
 
@@ -1815,6 +1817,81 @@ So spaces stay as they are (`SearchConfig::spaces` defaults on).
 `--no-spaces` on `phono compress` and `phono eval` remains for experiments like
 this one.
 
+**exp22 result (real TTS, 2026-12-13, 1570 credits; 1577/32924 used after):
+grapheme counting is heard better, combining letters of the main block read
+as their plain letters, and the supplement is never said (#98, #105).** Chat
+counts graphemes (`Intl.Segmenter`), so a combining Latin letter
+(U+0363–036F, U+1DD3–1DF4) or a conjoining Hangul jamo can join the character
+before it for free. Setup (`tools/experiments/exp22.toml`): 305 texts on Flash
+v2.5 and Turbo v2.5, seeds 1 and 2, same voice as exp1; 1220 clips (1070 new).
+- each combining letter in a carrier (`paͭo`, `pͦp` for vowels), joined to a
+  letter and to a space (`pa ͭo`);
+- stacks of 5, 10 and 20 marks on one letter, and "let it ride to the car" in 6
+  graphemes;
+- conjoining jamo runs, and decomposed syllables next to precomposed ones;
+- the user's four chat examples (Turbo v2.5), with our grapheme-mode answers;
+- our top answers for 74 library keys (`exp22.keys`: the 34, plus the 40 with
+  the largest predicted grapheme-mode gain) in codepoint mode, grapheme mode,
+  grapheme mode with the supplement on, and grapheme mode with jamo on.
+
+ElevenLabs returns the text its normalization produced
+(`normalized_alignment`), which shows what the model is given:
+
+| what | clips | normalized as predicted | truth (Flash / Turbo) |
+|---|---|---|---|
+| main block on a letter (`paͭo`) | 52 | 52 | 0.808 / 0.799 |
+| main block on a space (`pa ͭo`) | 52 | 52 | 0.591 / 0.624 |
+| supplement on a letter | 136 | 0 (dropped: `pᷰp` → "pp") | 0.377 / 0.335 |
+| supplement on a space | 136 | 0 | 0.259 / 0.402 |
+
+The carriers are pseudo-words, so their truth is low either way; what matters
+is the normalized text.
+
+| library answers (74 keys) | truth Flash | truth Turbo | predicted |
+|---|---|---|---|
+| codepoint mode | 0.796 | 0.794 | 0.897 |
+| grapheme mode (default scripts) | **0.856** | **0.864** | 0.969 |
+| grapheme mode + supplement | 0.807 | 0.812 | 0.975 |
+| grapheme mode + jamo | 0.861 | 0.868 | 0.968 |
+
+- **Grapheme mode is heard better:** +0.060 (Flash) and +0.070 (Turbo) over
+  the 74, and +0.094/+0.110 over the 40 where the predicted gain was largest.
+  Where the answer changes (54 keys), it gains 0.083/0.096 heard against 0.098
+  predicted. 28/30 are clearly better, 6 clearly worse, and the predictor orders
+  29 of 34 (31 of 36) such pairs right.
+- **The main block reads as plain letters** on a letter or a space, on both
+  models. `calibrate --fit-risks` on the real-phrase clips puts its risk at
+  +0.014 (90% interval 0 to 0.023), so 0.01 stays. The user's hand-made strings
+  are heard at 0.98 ("let it ride 17 black") and 0.97 ("where is the skip
+  button"); our grapheme-mode answer for the latter at 0.89.
+- **Long stacks are fine.** 5 and 10 marks on one letter are heard at 0.79–0.91;
+  20 at 0.60–0.71, but that is a 21-letter run-on word. 17 marks spread over
+  words (the user's "let it ride") are heard at 0.98. No stack limit.
+- **The supplement is dropped** by the normalization, so the model never sees
+  it: its answers lose 0.05 against default grapheme mode.
+- **Jamo:** a decomposed syllable gives the same audio as the precomposed one,
+  and jamo runs normalize as transliterated. Isolated runs like `ᄂ테` "nte" are
+  heard badly, but as unpronounceable English, not as jamo. The fit puts their
+  risk at −0.020 (−0.036 to −0.004). With jamo on, answers are heard no better
+  (+0.005).
+- **Billing** doesn't follow codepoints: the dry run estimated ≤ 3996 credits
+  (0.5 × codepoints, rounded up per clip), and the account was charged 1570.
+
+Decisions (`model::flash_v2_5_scripts`, shared by Turbo v2.5):
+- `combining-latin` stays transliterated, risk 0.01, on by default (it only
+  matters when counting graphemes).
+- `combining-latin-supplement` becomes `ScriptReading::Dropped`: the search
+  never uses it, `--scripts` refuses it, and the reader leaves it out
+  (`Engine::latin`).
+- `hangul-jamo` risk 0.03 → 0, still off by default (no measured gain; with
+  jamo on the spelled tiler loses some spellings, #122).
+
+Measured on the change: `phono eval` gives the same answers in codepoint mode
+and grapheme mode (default scripts). The community mean moves 0.861 → 0.863
+(the 34: 0.848 → 0.850): three community texts contain jamo. `phono calibrate` on exp22's clips: pearson
+0.066 → 0.692, within-phrase ranking 38.3% → 88.7% (the supplement was
+predicted as read). On `clips-all9.tsv` (580 clips): 84.1% → 84.6%.
+
 Known limitations / next steps (in priority order after exp2; status as of exp9):
 
 0. ~~**Make re-ranking robust to reading uncertainty.**~~ Done in v2–v4:
@@ -1946,6 +2023,11 @@ phrase or one with nothing to pronounce, a number out of range, an unknown model
 option name. Options are read field by field because serde-wasm-bindgen ignores unknown keys,
 which would let a typo like `maxCodepoint` pass silently.
 
+**Update (2026-12-12, #99):** for grapheme counting the budget option is now `budget`, in the
+unit `count` names (`"graphemes"` or `"codepoints"`), and `maxCodepoints` is a codepoint cap
+(1–500, default 500) that holds in both units. Guesses also report `graphemes` and `codepoints`.
+Since #106, `count` defaults to `"graphemes"`.
+
 **Decision: fetch the data file at run time instead of embedding it.** The plan was to embed
 `phono.bin` in the `.wasm`. The page fetches it instead and passes the bytes to `new Engine`.
 The `.wasm` stays small (150 KB gzipped, against 7.5 MB for the data then and 3.0 MB since data
@@ -2011,6 +2093,58 @@ What this says:
   in line with the Chrome ranges above.
 - Decoding `phono.bin` costs 0.3–0.4 s once per page load; compiling the `.wasm` is negligible.
 - Native search here took 1.5–3.2 s per phrase, slower than the "about 2.4 s" Phase 1 noted.
+
+## Counting graphemes (#98, 2026-12-13)
+
+**Finding.** The chat's character counter trims the message and counts extended grapheme
+clusters (`Intl.Segmenter` with `granularity: "grapheme"`), falling back to codepoints where
+`Intl.Segmenter` is missing. A combining mark, or a conjoining Hangul jamo that continues a
+syllable, joins the character before it and costs nothing. Hand-made Turbo v2.5 messages use
+this: "let it ride 17 black" in 6 graphemes stacks combining Latin letters (U+0363–036F) on
+letters and spaces. The long-form TTS still counts codepoints.
+
+**Decision.** `CountMode { Graphemes, Codepoints }` (`crates/core/src/count.rs`), default
+graphemes, in `SearchConfig`, the CLI (`--count`) and the binding (`count`). The budget
+(default 6) is in the active unit; `max_codepoints` (default 500, the long-form TTS's limit)
+caps both. Codepoint mode gives `main`'s answers before #98, byte for byte in `phono eval`.
+
+How the search uses it:
+- **Joining versions.** A chunk that can join the character before it (a combining Latin
+  letter, or a jamo of the right type) gets a joining version as well as its start version
+  (`ChunkSet`, `Trie::joins_at`). Jamo join by UAX #29's rules GB6–GB8: L before L, V, LV or
+  LVT; V or LV before V or T; T or LVT before T. The search and the spelled tiler carry a join
+  state (`Join { Start, Base, Hangul }`) and keep, per resulting state, the version with the
+  fewest units. A property test checks the running count against `unicode-segmentation`.
+- **Two passes.** Generation runs the beam once at the grapheme budget and once at the same
+  number of codepoints, interleaved, and re-ranks both: the tighter pass finds short answers
+  (`҈㌀s`) that the looser one's beam drops.
+- **Spare graphemes.** When an answer has graphemes to spare, joined letters go back to start
+  versions where that lowers the script risk by more than a grapheme's ranking cost.
+- **Ranking.** 0.005 per grapheme plus 0.001 per codepoint, so near-ties go to fewer
+  graphemes, then fewer codepoints. Codepoint mode keeps 0.005 per codepoint.
+- **Scripts** (exp22, see "exp22 result"): the main combining Latin block is on by default on
+  Flash/Turbo v2.5 (risk 0.01). The supplement (U+1DD3–1DF4) is never said, so the search never
+  uses it. Conjoining jamo have no risk but stay off by default. Multilingual v2 hasn't been
+  measured on either.
+
+**Results.** `phono eval` on the library, predicted fidelity (default scripts, Flash v2.5):
+
+| | all 298 | ours ≥ community | the 34 | ours ≥ community |
+|---|---|---|---|---|
+| community | 0.863 | | 0.850 | |
+| codepoint mode | 0.954 | 284 | 0.961 | 33 |
+| grapheme mode | **0.979** | **291** | **0.987** | **34** |
+
+Heard (exp22, 74 keys): grapheme-mode answers 0.856 (Flash) and 0.864 (Turbo) against 0.796
+and 0.794 for codepoint mode; where the answer changes, the heard gain (+0.083/+0.096) is close
+to the predicted one (+0.098). For "where is the skip button" the top answer goes from
+`趰잇咜싶붙탄` (predicted 0.731) to `wͪͤͬͤ잇ͭͪͣs킾붙톤` (0.909, 13 codepoints).
+
+Cost: a grapheme-mode search takes 2–3.5× as long as a codepoint-mode one (the CLI e2e suite
+went from 56 s to 138 s).
+
+Follow-ups: other grapheme-joining sequences (#109), duplicate beam entries (#111), and pruning
+dominated partial tilings, which loses spellings when jamo are on (#122).
 
 ## Data and licenses
 
