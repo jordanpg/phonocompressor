@@ -140,11 +140,12 @@ Results: exp22 written up in `docs/PLAN.md` (keys, synthetic cases and the two n
 
 ### Tasks
 
-- [~] Task 5.1: Make grapheme mode the default in the core, CLI and WASM binding.
+- [x] Task 5.1: Make grapheme mode the default in the core, CLI and WASM binding.
   - **Tests:** update the e2e budget assertions and `wasm` option tests.
   - **Messages:** say "graphemes" or "codepoints" as appropriate.
   - **Help:** CLI help text describes both modes and the cap. ([#106](https://github.com/jordanpg/phonocompressor/issues/106))
-- [ ] Task 5.2: Update the web UI, after the web UI track merges: a mode selector (graphemes by default), the budget and count shown in the active unit, and the codepoint count when it's near the cap. ([#107](https://github.com/jordanpg/phonocompressor/issues/107))
+  - **As built:** `CountMode`'s default moved to `Graphemes`, which `SearchConfig`, the CLI's `--count` and the WASM option all take. The web form's budget label and benchmark note say graphemes (the selector is 5.2). e2e `check` takes the budget's unit; the text-output and tight-budget tests cover both units, and a test checks the default equals `--count graphemes`. `phono eval` default = grapheme mode (0.979, 291/298); `--count codepoints` gives main's answers. e2e takes 2.5× longer (138 s).
+- [~] Task 5.2: Update the web UI, after the web UI track merges: a mode selector (graphemes by default), the budget and count shown in the active unit, and the codepoint count when it's near the cap. ([#107](https://github.com/jordanpg/phonocompressor/issues/107))
 - [ ] Task 5.3: Update the docs.
   - `docs/PLAN.md`: the design decision and grapheme- vs codepoint-mode results.
   - `README.md`: both modes, with the budget's default unit.

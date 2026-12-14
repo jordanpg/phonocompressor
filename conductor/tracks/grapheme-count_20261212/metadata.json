@@ -4,7 +4,7 @@
   "type": "feature",
   "status": "in_progress",
   "created": "2026-12-12T00:00:00Z",
-  "updated": "2026-12-14T02:11:24Z",
+  "updated": "2026-12-14T02:59:20Z",
   "issue": 98,
   "task_issues": {
     "1.1": 99,
@@ -29,10 +29,10 @@
   },
   "tasks": {
     "total": 10,
-    "completed": 7
+    "completed": 8
   },
   "current_phase": 5,
-  "current_task": "5.1",
+  "current_task": "5.2",
   "commits": [
     "4c76d56: feat(search): add a grapheme count mode and a codepoint cap (grapheme-count_20261212)",
     "f77a676: feat(model): add combining latin scripts and joining chunk versions (grapheme-count_20261212)",
@@ -41,6 +41,7 @@
     "ae8ba73: feat(search): join conjoining jamo by type (grapheme-count_20261212)",
     "757c3f7: exp: define exp22, grapheme-counting calibration (grapheme-count_20261212)",
     "e73e6c9: feat(model): set combining letter and jamo readings from exp22 (grapheme-count_20261212)",
-    "bb5ce95: docs(plan): write up exp22 (grapheme-count_20261212)"
+    "bb5ce95: docs(plan): write up exp22 (grapheme-count_20261212)",
+    "5e9c891: feat(search): count the budget in graphemes by default (grapheme-count_20261212)"
   ]
 }
