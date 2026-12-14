@@ -6,7 +6,7 @@
 
 **One line:** A phonetic compression engine (Rust: a native CLI and a browser binding, with the web tool planned) that searches for short exotic-character strings whose TTS reading matches a target phrase.
 
-**How it works, briefly:** ElevenLabs' Flash v2.5 and Turbo v2.5, and for most scripts Multilingual v2, transliterate unfamiliar scripts into Latin letters and read the result as English spelling. The engine turns an English phrase into target phones, searches for codepoint strings whose transliteration spells those sounds within a codepoint budget (configurable, default 6, spaces count), predicts how the TTS will read each candidate, and returns the top N. TTS output is not deterministic, so it returns several guesses rather than one answer. Example: "hundred thousand apartments" → `҈㌀s` (3 codepoints).
+**How it works, briefly:** ElevenLabs' Flash v2.5 and Turbo v2.5, and for most scripts Multilingual v2, transliterate unfamiliar scripts into Latin letters and read the result as English spelling. The engine turns an English phrase into target phones, searches for strings whose transliteration spells those sounds within a budget (configurable, default 6, spaces count) counted in graphemes as the chat's character counter counts them, or in codepoints for long-form TTS, predicts how the TTS will read each candidate, and returns the top N. TTS output is not deterministic, so it returns several guesses rather than one answer. Example: "hundred thousand apartments" → `҈㌀s` (3 characters). Counting graphemes, combining Latin letters ride free on the character before them (`wͪͤͬͤ` reads "where" in one grapheme).
 
 Full design, experiments and decision history: [`docs/PLAN.md`](../docs/PLAN.md).
 
@@ -55,6 +55,8 @@ All measured on real ElevenLabs clips (Flash v2.5), transcribed locally, over th
 
 Over the whole library the engine is only level with the community. Its lead on the 34 (exp5–exp8) does not carry over: see `docs/PLAN.md`, "exp16 result".
 
+Since grapheme counting (#98), the metrics are measured in the chat's unit. On 74 library keys in exp22 (the 34, plus the 40 with the largest predicted gain), grapheme-mode answers are heard at Whisper/phone mean 0.856 on Flash v2.5 and 0.864 on Turbo v2.5, against 0.796 and 0.794 for codepoint-mode answers. See `docs/PLAN.md`, "exp22 result" and "Counting graphemes".
+
 **North star:** a viewer hears the intended phrase on the first try.
 
 Secondary measures: prediction quality of the scorer on unseen clips (Pearson/Spearman), within-phrase ranking accuracy, native time per phrase, and (for the web tool) data file and bundle size. The data file is 5.8 MB, 3.0 MB gzipped, since data format 3 (#3); it was 12.6 MB.
@@ -65,7 +67,7 @@ Secondary measures: prediction quality of the scorer on unseen clips (Pearson/Sp
 
 - English input phrases.
 - ElevenLabs TTS models that have a calibrated `ModelProfile`.
-- A configurable codepoint budget (default 6).
+- A configurable budget (default 6), in graphemes (the default, as the chat counts) or codepoints (long-form TTS), with a 500-codepoint cap in both.
 - Top-N results with scores.
 
 ### Out of scope today
