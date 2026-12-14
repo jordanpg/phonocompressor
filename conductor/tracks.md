@@ -8,7 +8,7 @@
 | [x] | [data-release_20261127](./tracks/_archive/data-release_20261127/index.md) | [Publish the runtime data release](https://github.com/jordanpg/phonocompressor/issues/9) | 2026-11-27 | 2026-11-27 |
 | [x] | [shrink-data_20261128](./tracks/_archive/shrink-data_20261128/index.md) | [Shrink phono.bin](https://github.com/jordanpg/phonocompressor/issues/3) | 2026-11-28 | 2026-11-29 |
 | [x] | [web-scaffold_20261129](./tracks/_archive/web-scaffold_20261129/index.md) | [Scaffold the Svelte front end](https://github.com/jordanpg/phonocompressor/issues/88) | 2026-11-29 | 2026-11-29 |
-| [~] | [grapheme-count_20261212](./tracks/grapheme-count_20261212/index.md) | [Count the budget in grapheme clusters](https://github.com/jordanpg/phonocompressor/issues/98) | 2026-12-12 | 2026-12-12 |
+| [x] | [grapheme-count_20261212](./tracks/grapheme-count_20261212/index.md) | [Count the budget in grapheme clusters](https://github.com/jordanpg/phonocompressor/issues/98) | 2026-12-12 | 2026-12-13 |
 
 <!-- Tracks registered by /conductor:new-track -->
 

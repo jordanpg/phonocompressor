@@ -4,7 +4,7 @@
 **Spec:** [spec.md](./spec.md)
 **Issue:** [#98](https://github.com/jordanpg/phonocompressor/issues/98)
 **Created:** 2026-12-12
-**Status:** [~] In Progress
+**Status:** [x] Complete
 
 ## Overview
 
@@ -162,11 +162,13 @@ Results: e2e 37/37, parity 15/15, web check, lint and build pass (`//:ci`). The 
 
 ## Final Verification
 
-- [ ] All acceptance criteria met
-- [ ] Tests passing (`mise run ci`, e2e, parity, notices)
-- [ ] `phono eval` in codepoint mode matches pre-track `main`, and the grapheme-mode gain is recorded
-- [ ] Documentation updated
-- [ ] Ready for review
+- [x] All acceptance criteria met
+- [x] Tests passing (`mise run ci`, e2e, parity, notices)
+- [x] `phono eval` in codepoint mode matches pre-track `main`, and the grapheme-mode gain is recorded
+- [x] Documentation updated
+- [x] Ready for review
+
+Results (2026-12-13): `//:ci`, e2e 37/37, parity 15/15, notices and harness tests pass. `phono eval --count codepoints` gives main's answers (community scores move on five texts with jamo, from 4.2's risk change); grapheme mode 0.979 / 291 of 298 against 0.954 / 284 (the 34: 0.987 against 0.961), recorded in `docs/PLAN.md`. No library phrases in the track's committed changes.
 
 ---
 

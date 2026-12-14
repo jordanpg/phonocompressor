@@ -35,12 +35,13 @@ As a chat viewer sending TTS messages, I want the search to count characters the
 
 ## Acceptance Criteria
 
-- [ ] **Counting.** Grapheme mode is the default in `SearchConfig`, the CLI and the WASM binding. Its count is the JS rule: trim, then count extended graphemes with `unicode-segmentation`. A property test checks the search's running count against `unicode-segmentation` on random chunk sequences, and the user's four examples count as 6.
-- [ ] **Joining characters.** In grapheme mode the search and spelled tiling use combining Latin letters (U+0363–036F, and U+1DD3–1DF4 if exp22 shows the TTS reads them) and conjoining Hangul jamo where they join the character before them at no grapheme cost. Results report graphemes and codepoints, and never go over the grapheme budget or the codepoint cap (default 500).
-- [ ] **Codepoint mode unchanged.** With `--count codepoints`, `phono eval` and the CLI e2e tests give the same output as `main` before this track.
-- [ ] **Calibration.** A live experiment (exp22) measures how Flash/Turbo v2.5 read combining Latin letters (both blocks, including long stacks and marks on a space) and conjoining jamo runs. Their risks and default-on flags are set from the results. It runs only after the user approves its exact dry-run credit estimate.
-- [ ] **Better results.** In grapheme mode, `phono eval` on the library and on the hand-picked 34 scores clearly higher than codepoint mode, and the difference is recorded in PLAN.md.
-- [ ] **Surfaces and docs.** The web UI offers the mode and shows the count in the active unit. `docs/PLAN.md`, `README.md` and `conductor/product.md` describe both modes.
+- [x] **Counting.** Grapheme mode is the default in `SearchConfig`, the CLI and the WASM binding. Its count is the JS rule: trim, then count extended graphemes with `unicode-segmentation`. A property test checks the search's running count against `unicode-segmentation` on random chunk sequences, and the user's four examples count as 6.
+- [x] **Joining characters.** In grapheme mode the search and spelled tiling use combining Latin letters (U+0363–036F, and U+1DD3–1DF4 if exp22 shows the TTS reads them) and conjoining Hangul jamo where they join the character before them at no grapheme cost. Results report graphemes and codepoints, and never go over the grapheme budget or the codepoint cap (default 500).
+  - As built: exp22 found the TTS drops U+1DD3–1DF4, so the search never uses them. Jamo join by type when enabled (`--scripts`/`--all-scripts`) but stay off by default: no measured gain, and #122.
+- [x] **Codepoint mode unchanged.** With `--count codepoints`, `phono eval` and the CLI e2e tests give the same output as `main` before this track.
+- [x] **Calibration.** A live experiment (exp22) measures how Flash/Turbo v2.5 read combining Latin letters (both blocks, including long stacks and marks on a space) and conjoining jamo runs. Their risks and default-on flags are set from the results. It runs only after the user approves its exact dry-run credit estimate.
+- [x] **Better results.** In grapheme mode, `phono eval` on the library and on the hand-picked 34 scores clearly higher than codepoint mode, and the difference is recorded in PLAN.md.
+- [x] **Surfaces and docs.** The web UI offers the mode and shows the count in the active unit. `docs/PLAN.md`, `README.md` and `conductor/product.md` describe both modes.
 
 ## Dependencies
 
