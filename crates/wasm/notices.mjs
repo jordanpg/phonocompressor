@@ -13,6 +13,10 @@
 // Data: the CMUdict and deunicode license texts are read from cmudict/ and the crate's source,
 // and the submodule commits from git, so they match what `mise run data` builds from.
 //
+// The bundle page leaves two marks, `<!-- web-app:toc -->` and `<!-- web-app:body -->`, where the
+// web app's build (web/vite/phono-assets.ts) adds the npm packages it bundles. Elsewhere, such as
+// the binding's test page, they stay as comments.
+//
 // Usage: mise run //crates/wasm:notices [--data-only] [--out <file>]
 // (default: target/wasm-pkg/third-party-notices.html, or target/phono-data/ with --data-only)
 
@@ -248,13 +252,15 @@ function content() {
   const licenses = crateLicenses(shippedCrates());
   const crates = crateSection(licenses);
   return {
-    what: `phonocompressor runs in your browser from a WebAssembly module and a data file,
-  <code>phono.bin</code>. Both contain other people's work, under the licenses below.`,
+    what: `phonocompressor runs in your browser from JavaScript, a WebAssembly module and a data
+  file, <code>phono.bin</code>. They contain other people's work, under the licenses below.`,
     toc: `<li><a href="#data">Data in <code>phono.bin</code></a></li>
 <li><a href="#crates">Rust crates in the WebAssembly module</a></li>
-<li><a href="#licenses">License texts</a></li>`,
+<li><a href="#licenses">License texts</a></li>
+<!-- web-app:toc -->`,
     body: `${dataSection()}
-${crates.body}`,
+${crates.body}
+<!-- web-app:body -->`,
     summary: `${crates.count} crates, ${licenses.length} license texts, 3 data sources`,
   };
 }

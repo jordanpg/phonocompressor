@@ -46,6 +46,13 @@ pub fn out_dir(test: &str) -> PathBuf {
     dir
 }
 
+/// `text` with Cargo's scratch directory for tests replaced by `<tmp>`, for checks on the words
+/// the CLI writes itself: the paths it prints (under `out_dir`) contain the checkout's own path,
+/// which can hold any word (a worktree named after its branch, say).
+pub fn without_scratch_dir(text: &str) -> String {
+    text.replace(env!("CARGO_TARGET_TMPDIR"), "<tmp>")
+}
+
 /// The working directory every run uses: empty, so the CLI's relative defaults
 /// (`data/generated/phono.bin`, `tools/library-keys.tsv`) never find the repo's files. It is
 /// also the runs' home and user data directory, so the CLI never finds the user's own data file.

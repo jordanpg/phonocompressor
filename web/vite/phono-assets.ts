@@ -1,16 +1,21 @@
 // Serves the two files the app fetches that Vite doesn't build: the data file and the binding's
 // third-party notices. `dev` serves both from where mise writes them; `build` copies the notices
-// into dist/, and `preview` serves phono.bin and leaves the notices to dist/. phono.bin stays out of dist/: the deploy adds it from a phono-data
-// release (docs/RELEASES.md).
+// into dist/, with the npm packages the build bundled added (npm-notices.ts), and `preview` serves
+// phono.bin and leaves the notices to dist/. phono.bin stays out of dist/: the deploy adds it from
+// a phono-data release (docs/RELEASES.md).
 
 import { createReadStream, existsSync, readFileSync, statSync } from "node:fs";
 import type { IncomingMessage, ServerResponse } from "node:http";
 import { pipeline } from "node:stream";
 import { fileURLToPath } from "node:url";
 import type { Plugin } from "vite";
+import { type BundledModules, npmNotices } from "./npm-notices.ts";
 
 const REPO = fileURLToPath(new URL("../../", import.meta.url));
 const NOTICES = "third-party-notices.html";
+// Where notices.mjs leaves room for the bundled npm packages: in the contents and after the crates.
+const TOC_MARK = "<!-- web-app:toc -->";
+const BODY_MARK = "<!-- web-app:body -->";
 
 /** Each served file: its URL name, where it is on disk, its type and how to make it. */
 const FILES = [
@@ -68,9 +73,22 @@ function warnMissing(warn: (msg: string) => void): void {
   }
 }
 
-export function phonoAssets(): Plugin {
+/** Puts `html` where `mark` is in `page`, which must hold it exactly once. */
+function fill(page: string, mark: string, html: string): string {
+  const parts = page.split(mark);
+  if (parts.length !== 2) {
+    throw new Error(`${NOTICES} holds ${mark} ${parts.length - 1} times, not once`);
+  }
+  return parts.join(html);
+}
+
+/** `modules` collects what the build bundled; its `workerPlugin()` goes in `worker.plugins`. */
+export function phonoAssets(modules: BundledModules): Plugin {
   return {
     name: "phono-assets",
+    buildStart() {
+      modules.reset();
+    },
     configureServer(server) {
       warnMissing((msg) => server.config.logger.warn(msg));
       server.middlewares.use(serveFiles(FILES));
@@ -79,10 +97,20 @@ export function phonoAssets(): Plugin {
       warnMissing((msg) => server.config.logger.warn(msg));
       server.middlewares.use(serveFiles(FILES.filter((f) => f.name !== NOTICES)));
     },
-    generateBundle() {
+    generateBundle(_options, bundle) {
       const notices = FILES[1];
       if (!existsSync(notices.path)) this.error(`${notices.path} not found; ${notices.fix}`);
-      this.emitFile({ type: "asset", fileName: NOTICES, source: readFileSync(notices.path) });
+      let page: string;
+      try {
+        modules.checkWorkers(bundle);
+        modules.add(bundle);
+        const npm = npmNotices(modules.packages());
+        page = readFileSync(notices.path, "utf8");
+        page = fill(fill(page, TOC_MARK, npm.toc), BODY_MARK, npm.body);
+      } catch (e) {
+        this.error(`third-party notices: ${e instanceof Error ? e.message : String(e)}`);
+      }
+      this.emitFile({ type: "asset", fileName: NOTICES, source: page });
     },
   };
 }

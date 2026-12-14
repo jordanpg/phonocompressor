@@ -1,6 +1,6 @@
 //! Argument handling that needs no data file: these run under plain `cargo test`.
 
-use crate::common::{empty_cwd, out_dir, phono_env, phono_raw};
+use crate::common::{empty_cwd, out_dir, phono_env, phono_raw, without_scratch_dir};
 use phono_core::data::FORMAT_VERSION;
 
 const COMMANDS: [&str; 6] = [
@@ -39,16 +39,18 @@ fn help_lists_the_commands_and_hides_the_research_ones() {
         .has_line("Research commands, not listed above: …");
 }
 
-/// The CLI ships on its own, so its help names nothing from this repo's tooling.
+/// The CLI ships on its own, so its help names nothing from this repo's tooling. The data paths
+/// it prints are left out: they contain the checkout's path.
 #[test]
 fn help_names_no_repo_tooling() {
     let mut pages = vec![vec!["--help"]];
     pages.extend(COMMANDS.iter().chain(&RESEARCH).map(|c| vec![*c, "--help"]));
     for args in pages {
         let run = phono_raw(&args).ok();
+        let text = without_scratch_dir(&run.stdout);
         for word in ["mise", "//tools", "exp0", "v1–v5", "v6"] {
             assert!(
-                !run.stdout.contains(word),
+                !text.contains(word),
                 "phono {args:?} mentions {word:?}:\n{}",
                 run.stdout
             );
@@ -124,7 +126,11 @@ fn a_missing_data_file_says_where_to_get_it() {
     let run = phono_raw(&["--data", &missing, "phones", "x"]).fails(1, &[&missing, &release]);
     // A plain message, not `main`'s Debug-quoted `Error: "…"`.
     assert!(run.stderr.starts_with("error: "), "{}", run.stderr);
-    assert!(!run.stderr.contains("mise"), "{}", run.stderr);
+    assert!(
+        !without_scratch_dir(&run.stderr).contains("mise"),
+        "{}",
+        run.stderr
+    );
 }
 
 #[test]
