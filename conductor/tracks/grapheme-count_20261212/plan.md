@@ -122,22 +122,25 @@ Make the search and tiler use combining letters that join the previous character
   - conjoining jamo runs;
   - the user's examples;
   - grapheme-mode top answers for a library subset, next to their codepoint-mode answers. ([#104](https://github.com/jordanpg/phonocompressor/issues/104))
-- [~] Task 4.2: Synthesize, transcribe and report exp22, then write it up in PLAN.md (setup, credits, results, decision).
+- [x] Task 4.2: Synthesize, transcribe and report exp22, then write it up in PLAN.md (setup, credits, results, decision).
   - **Scripts:** set the risks and default-on flags for combining letters, per block if they differ, and for jamo in grapheme mode.
   - **Long stacks:** set a stack length limit if long stacks degrade.
   - **Measure:** compare `phono eval` and `phono calibrate` before and after. ([#105](https://github.com/jordanpg/phonocompressor/issues/105))
+  - **As built:** 1570 credits. The supplement is `ScriptReading::Dropped`: the normalization never says it. `combining-latin` keeps 0.01. `hangul-jamo` risk goes to 0 and stays off by default. No stack limit. Our answers are unchanged in both modes; `calibrate` on exp22: ranking 38.3% → 88.7%. Write-up in `docs/PLAN.md`.
 
 ### Verification
 
-- [ ] The write-up exists, with no library phrases in committed files.
-- [ ] Risk changes are backed by the clips.
-- [ ] Gates pass.
+- [x] The write-up exists, with no library phrases in committed files.
+- [x] Risk changes are backed by the clips.
+- [x] Gates pass.
+
+Results: exp22 written up in `docs/PLAN.md` (keys, synthetic cases and the two neutral phrases only). Risks follow the normalized-text counts and `calibrate --fit-risks`. e2e 37/37, parity 15/15, `//:ci` and harness tests pass.
 
 ## Phase 5: Default, web UI and docs
 
 ### Tasks
 
-- [ ] Task 5.1: Make grapheme mode the default in the core, CLI and WASM binding.
+- [~] Task 5.1: Make grapheme mode the default in the core, CLI and WASM binding.
   - **Tests:** update the e2e budget assertions and `wasm` option tests.
   - **Messages:** say "graphemes" or "codepoints" as appropriate.
   - **Help:** CLI help text describes both modes and the cap. ([#106](https://github.com/jordanpg/phonocompressor/issues/106))
