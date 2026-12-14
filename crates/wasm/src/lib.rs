@@ -42,7 +42,7 @@ pub struct CompressOptions {
     #[tsify(optional)]
     pub budget: Option<f64>,
     /// How the budget is counted: `"graphemes"`, as the chat's character counter does, or
-    /// `"codepoints"`, as the long-form TTS does. Default: `"codepoints"`.
+    /// `"codepoints"`, as the long-form TTS does. Default: `"graphemes"`.
     #[tsify(optional, type = "\"graphemes\" | \"codepoints\"")]
     pub count: Option<String>,
     /// A codepoint cap that holds in either unit: a whole number from 1 to 500. Default: 500.
@@ -315,7 +315,7 @@ mod tests {
         assert!(std::ptr::eq(r.profile, model::DEFAULT));
         assert_eq!(r.scripts, Scripts::Default);
         assert_eq!(r.config.budget, 6);
-        assert_eq!(r.config.count, CountMode::Codepoints);
+        assert_eq!(r.config.count, CountMode::Graphemes);
         assert_eq!(r.config.max_codepoints, 500);
         assert_eq!(r.config.top_n, 10);
         assert_eq!(r.config.beam, SearchConfig::default().beam);

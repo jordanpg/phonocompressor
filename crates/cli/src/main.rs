@@ -267,7 +267,7 @@ enum Command {
         /// Entries kept per search state at chunk boundaries.
         #[arg(long, default_value_t = SearchConfig::default().per_root, help_heading = "Search tuning")]
         per_root: usize,
-        /// Never spend a codepoint on a space between words.
+        /// Never spend the budget on a space between words.
         ///
         /// Words still split where a character's own reading ends in a space (CJK `嬶` "Kaka ").
         #[arg(long, help_heading = "Search tuning")]
@@ -414,7 +414,7 @@ enum Command {
         /// exists.
         #[arg(long, default_value = "tools/library-keys.tsv")]
         named_subset: PathBuf,
-        /// Search without spending a codepoint on a space between words (#11).
+        /// Search without spending the budget on a space between words (#11).
         #[arg(long)]
         no_spaces: bool,
         #[command(flatten)]
@@ -429,7 +429,9 @@ struct CountArgs {
     /// as the long-form TTS does.
     ///
     /// A grapheme is what a reader sees as one character: a base character plus any combining
-    /// marks or conjoining Hangul jamo after it.
+    /// marks or conjoining Hangul jamo after it. Counting graphemes, the search writes letters
+    /// as combining marks where that saves graphemes, so its strings run to more codepoints;
+    /// --max-codepoints caps them. Use codepoints for long-form TTS.
     #[arg(
         long,
         value_name = "UNIT",

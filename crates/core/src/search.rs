@@ -95,7 +95,7 @@ impl Default for SearchConfig {
     fn default() -> Self {
         SearchConfig {
             budget: 6,
-            count: CountMode::Codepoints,
+            count: CountMode::Graphemes,
             max_codepoints: count::MAX_CODEPOINTS,
             top_n: 10,
             beam: 20000,

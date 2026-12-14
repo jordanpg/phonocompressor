@@ -32,7 +32,7 @@
     <input class="phrase" autocomplete="off" bind:value={phrase} />
   </label>
   <label>
-    Budget (codepoints)
+    Budget (graphemes)
     <input type="number" bind:value={max} />
   </label>
   <label>

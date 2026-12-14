@@ -14,10 +14,10 @@ use unicode_segmentation::UnicodeSegmentation;
 #[derive(Clone, Copy, Debug, Default, PartialEq, Eq, Hash)]
 pub enum CountMode {
     /// Extended grapheme clusters (UAX #29), as the chat counts: a combining mark or a
-    /// conjoining Hangul jamo that joins the character before it costs nothing.
+    /// conjoining Hangul jamo that joins the character before it costs nothing. The default.
+    #[default]
     Graphemes,
     /// Unicode codepoints, as the long-form TTS counts.
-    #[default]
     Codepoints,
 }
 
