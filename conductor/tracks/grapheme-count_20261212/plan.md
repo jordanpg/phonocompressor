@@ -147,15 +147,18 @@ Results: exp22 written up in `docs/PLAN.md` (keys, synthetic cases and the two n
   - **As built:** `CountMode`'s default moved to `Graphemes`, which `SearchConfig`, the CLI's `--count` and the WASM option all take. The web form's budget label and benchmark note say graphemes (the selector is 5.2). e2e `check` takes the budget's unit; the text-output and tight-budget tests cover both units, and a test checks the default equals `--count graphemes`. `phono eval` default = grapheme mode (0.979, 291/298); `--count codepoints` gives main's answers. e2e takes 2.5× longer (138 s).
 - [x] Task 5.2: Update the web UI, after the web UI track merges: a mode selector (graphemes by default), the budget and count shown in the active unit, and the codepoint count when it's near the cap. ([#107](https://github.com/jordanpg/phonocompressor/issues/107))
   - **As built:** the web UI track had merged already; this branch also merges `origin/main` (#110, #123). A Count select (graphemes by default) labels the budget and sends `count`. Results add a length column in the search's unit, and in grapheme mode show codepoints at 450 or more (90% of the cap). Lightpanda renders the form and the label follows the select, but can't start the engine Worker, so the in-browser search check needs a real browser.
-- [~] Task 5.3: Update the docs.
+- [x] Task 5.3: Update the docs.
   - `docs/PLAN.md`: the design decision and grapheme- vs codepoint-mode results.
   - `README.md`: both modes, with the budget's default unit.
   - `conductor/product.md`: the "How it works" budget wording and success metrics. ([#108](https://github.com/jordanpg/phonocompressor/issues/108))
+  - **As built:** README: both units, the cap, a grapheme example for "where is the skip button", the binding's `count` default, the web unit select, and that marks bill below the harness estimate. product.md: budget wording, scope, and exp22's heard results under the metrics. PLAN.md: a "Counting graphemes" section (finding, design, eval and heard results, cost, follow-ups), plus pointers from the Goal and the #99 note.
 
 ### Verification
 
-- [ ] `//crates/cli:e2e`, `//crates/wasm:parity` and the web checks pass.
-- [ ] The web tool searches in both modes in a browser.
+- [x] `//crates/cli:e2e`, `//crates/wasm:parity` and the web checks pass.
+- [x] The web tool searches in both modes in a browser.
+
+Results: e2e 37/37, parity 15/15, web check, lint and build pass (`//:ci`). The user searched in both modes in a browser.
 
 ## Final Verification
 
