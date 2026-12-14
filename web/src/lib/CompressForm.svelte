@@ -1,5 +1,5 @@
 <script lang="ts">
-  import type { CompressOptions } from "./engine/client";
+  import type { CompressOptions, CountUnit } from "./engine/client";
 
   interface Props {
     /** True while the engine is loading or a search is running. */
@@ -12,6 +12,7 @@
 
   // Kept as they are after a failed search, so the input can be corrected.
   let phrase = $state("hundred thousand apartments");
+  let count = $state<CountUnit>("graphemes");
   let max = $state<number | null>(6);
   let top = $state<number | null>(10);
 
@@ -21,7 +22,7 @@
   function submit(event: SubmitEvent): void {
     event.preventDefault();
     if (disabled) return;
-    onsearch(phrase, { budget: option(max), topN: option(top) });
+    onsearch(phrase, { count, budget: option(max), topN: option(top) });
   }
 </script>
 
@@ -32,7 +33,14 @@
     <input class="phrase" autocomplete="off" bind:value={phrase} />
   </label>
   <label>
-    Budget (graphemes)
+    Count
+    <select bind:value={count}>
+      <option value="graphemes">Graphemes (chat)</option>
+      <option value="codepoints">Codepoints (long-form TTS)</option>
+    </select>
+  </label>
+  <label>
+    Budget ({count})
     <input type="number" bind:value={max} />
   </label>
   <label>
@@ -57,7 +65,8 @@
     font-size: 0.9rem;
   }
 
-  input {
+  input,
+  select {
     font: inherit;
     padding: 0.25rem 0.5rem;
   }
