@@ -8,7 +8,7 @@
 
 ## Overview
 
-First an empty package next to `web/`, wired into mise, so the riskiest part (per-project lockfiles and `--affected` scoping) is settled before any code moves. The spike in Task 1.1 ruled out an aube workspace (spec, Technical Notes): `web/` links the package with `link:`. Then the engine module moves into the package with `git mv`, becomes bundler-agnostic, and `web/` switches to consuming it. Then the package is made publishable: metadata and docs, pack checks, a consumer smoke test and parity on the packed binding, and a publish workflow that is only dry-run. Docs last. Every task stops for the user to verify it (`workflow.md`).
+First an empty package next to `web/`, wired into mise, so the riskiest part (per-project lockfiles and `--affected` scoping) is settled before any code moves. The spike in Task 1.1 found an aube bug that rules out the workspace until aube 2.11.4 (spec, Technical Notes); until then `web/` links the package with `link:`. Then the engine module moves into the package with `git mv`, becomes bundler-agnostic, and `web/` switches to consuming it. Then the package is made publishable: metadata and docs, pack checks, a consumer smoke test and parity on the packed binding, and a publish workflow that is only dry-run. Docs last. Every task stops for the user to verify it (`workflow.md`).
 
 ## Issues
 
@@ -22,7 +22,7 @@ An empty, buildable `packages/phonocompressor/` next to `web/`, each a standalon
 ### Tasks
 
 - [~] Task 1.1: Create the package skeleton and settle the project layout ([#113](https://github.com/jordanpg/phonocompressor/issues/113)):
-  - ~~a root `aube-workspace.yaml` listing `web` and `packages/*`, with `sharedWorkspaceLockfile: false`~~ dropped: aube 2.11 can't do frozen installs with per-project lockfiles (spec, Technical Notes). Instead `web/` depends on `link:../packages/phonocompressor`;
+  - ~~a root `aube-workspace.yaml` listing `web` and `packages/*`, with `sharedWorkspaceLockfile: false`~~ on hold: aube 2.11.0–2.11.3 can't do frozen installs with per-project lockfiles (spec, Technical Notes). Meanwhile `web/` depends on `link:../packages/phonocompressor`. **Waiting for aube 2.11.4** (fix merged, aubepkg/aube#2061): then bump aube, return to this layout and redo the checks;
   - `packages/phonocompressor/package.json`: name, version 0.1.0, `type: module`, `packageManager: aube@2.11.0`, Apache-2.0;
   - a stub `src/index.ts`, a strict tsconfig, and the package's own `aube-lock.yaml`.
 
@@ -30,7 +30,8 @@ An empty, buildable `packages/phonocompressor/` next to `web/`, each a standalon
 - [ ] Task 1.2: Wire the package into mise ([#114](https://github.com/jordanpg/phonocompressor/issues/114)):
   - `packages/phonocompressor/mise.toml` with `install`, `build` (depends on `//crates/wasm:build`), `check`, `lint`, `fmt` and `fmt:check`;
   - add the package to `config_roots`;
-  - project graph: the package depends on `cargo:phono-wasm`, and `web` on the package. Both stay `custom:` projects (mise infers Node projects only from a root workspace). `web`'s tasks run the package's `install` and `build` first, since `web/`'s install doesn't install the linked package's dependencies;
+  - project graph: the package depends on `cargo:phono-wasm`, and `web` on the package. Both stay `custom:` projects: mise doesn't define Node projects from `aube-workspace.yaml`, and `task.auto_infer` would import every `package.json` script as a task (spec, Technical Notes). Under the interim `link:` layout, `web`'s tasks also run the package's `install` and `build` first;
+  - decide whether `packages/phonocompressor/README.md` selects the package (a `!` exception to `affected_ignore`'s `README.md`);
   - Prettier and ESLint config, and hk's Prettier glob;
   - root `fmt`, `fmt:check`, `lint` and `ci:affected` reach the package.
 
