@@ -3,12 +3,16 @@
 # these tasks add the installs and builds they need first.
 
 [tools]
-# Must equal "packageManager" in package.json.
+# Must equal "packageManager" in package.json, and aube in packages/phonocompressor/mise.toml (one
+# aube workspace, aube-workspace.yaml at the repo root).
 aube = "2.12.0"
 
+# Installs web/ and the workspace packages it depends on (`...`), not the whole workspace. After
+# the package's own install, so the two never write the shared store at the same time.
 [tasks.install]
 description = "Install web/'s dependencies from aube-lock.yaml (frozen: fails if package.json and the lockfile disagree)"
-run = "aube install --frozen-lockfile"
+depends = ["//packages/phonocompressor:install"]
+run = "aube install --frozen-lockfile --filter 'phonocompressor-web...'"
 
 # The binding (target/wasm-pkg) is imported as `phonocompressor`; //crates/wasm:build writes it
 # and its third-party notices. phono.bin is not built here: `mise run data` (the dev server says

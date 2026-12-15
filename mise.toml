@@ -6,7 +6,15 @@ monorepo_root = true
 # workspace. `mise tasks --all` lists every task; `mise install --monorepo` installs every
 # project's tools (plain `mise install` only reads this file).
 [monorepo]
-config_roots = ["tools", "crates/core", "crates/cli", "crates/builder", "crates/wasm", "web"]
+config_roots = [
+  "tools",
+  "crates/core",
+  "crates/cli",
+  "crates/builder",
+  "crates/wasm",
+  "web",
+  "packages/phonocompressor",
+]
 
 # The project graph behind `mise run --affected`: the Cargo crates come from Cargo.toml, with
 # their path dependencies as edges. A changed file outside every project selects all of them,
@@ -20,7 +28,8 @@ config_roots = ["tools", "crates/core", "crates/cli", "crates/builder", "crates/
 # affected_ignore lists files that no lint, test or check reads. It uses gitignore syntax, so a
 # bare name matches at any depth: README.md covers web/ and the crates too. If a crate ever
 # includes its README in its docs (`#![doc = include_str!("../README.md")]`, which doctests
-# run), add a `!crates/<name>/README.md` exception. rustfmt.toml only affects fmt:check, which
+# run), add a `!crates/<name>/README.md` exception. The npm package's README ships in its
+# tarball, and the pack check lists the tarball's files, so it has one. rustfmt.toml only affects fmt:check, which
 # ci:affected runs on the whole repo anyway. CI never runs hk (hk.pkl) or the git hooks.
 affected_ignore = [
   "README.md",
@@ -34,6 +43,7 @@ affected_ignore = [
   ".github/workflows/release-data.yml",
   "docs/**",
   "conductor/**",
+  "!packages/phonocompressor/README.md",
 ]
 
 [monorepo.projects."custom:tools"]
@@ -41,12 +51,17 @@ root = "tools"
 
 # mise infers Node projects from a root pnpm-workspace.yaml or package.json `workspaces`, or,
 # with `task.auto_infer = ["node"]`, from config_roots (which also imports every package.json
-# script as a task). web/ is a standalone aube project and auto_infer is off, so web/ is
-# declared here. It bundles the binding, so a change to phono-wasm, or to phono-core through it,
-# selects web too.
+# script as a task). It doesn't read aube-workspace.yaml, and auto_infer is off, so web/ and the
+# npm package are declared here. The package ships the binding, so a change to phono-wasm, or to
+# phono-core through it, selects the package; web/ uses the package, so that selects web too.
+# aube-workspace.yaml is a root file: a change to it selects every project.
+[monorepo.projects."custom:phonocompressor"]
+root = "packages/phonocompressor"
+depends = ["cargo:phono-wasm"]
+
 [monorepo.projects."custom:web"]
 root = "web"
-depends = ["cargo:phono-wasm"]
+depends = ["cargo:phono-wasm", "custom:phonocompressor"]
 
 [tools]
 fnox = "latest"
@@ -101,7 +116,7 @@ run = "cargo run --release -q -p phono-cli --"
 # the latter recurses. mise leaves a task out of its own dependencies.
 
 [tasks.fmt]
-description = "Format all code: rustfmt, then every project's fmt (ruff in tools/, Prettier in web/)"
+description = "Format all code: rustfmt, then every project's fmt (ruff in tools/, Prettier in web/ and the npm package)"
 run = "cargo fmt --all"
 depends_post = ["//...:fmt"]
 
@@ -111,7 +126,7 @@ run = "cargo fmt --all --check"
 depends_post = ["//...:fmt:check"]
 
 [tasks.lint]
-description = "Lint every project: clippy per crate (warnings are errors), ruff in tools/, ESLint in web/ (builds the binding first)"
+description = "Lint every project: clippy per crate (warnings are errors), ruff in tools/, ESLint in web/ (builds the binding first) and the npm package"
 depends = ["//...:lint"]
 
 [tasks.test]
@@ -124,12 +139,13 @@ depends = ["//...:test"]
 # the parity check and the CLI's end-to-end tests, which take longer and need phono.bin. The
 # `check` steps are every project's that has one (ci:affected runs the same through --affected).
 [tasks.ci]
-description = "Run every fast gate CI runs: fmt:check, lint, test, the wasm32 build check, then web/'s type check and build"
+description = "Run every fast gate CI runs: fmt:check, lint, test, the wasm32 build check, then the npm package's and web/'s type checks and builds"
 run = [
   { task = "fmt:check" },
   { task = "lint" },
   { task = "test" },
   { task = "//crates/wasm:check" },
+  { task = "//packages/phonocompressor:check" },
   { task = "//web:check" },
 ]
 

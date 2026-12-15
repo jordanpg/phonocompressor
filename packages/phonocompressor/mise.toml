@@ -1,0 +1,48 @@
+# The phonocompressor npm package: the engine (the wasm binding, its Worker and EngineClient) for
+# web pages. Tasks run here, e.g. `mise run //packages/phonocompressor:build`, or `mise run :build`
+# from inside this directory. The package.json scripts do the work; these tasks add the installs
+# and builds they need first.
+
+[tools]
+# Must equal "packageManager" in package.json, and aube in web/mise.toml (one aube workspace,
+# aube-workspace.yaml at the repo root). 2.12.0 is the first that installs from per-project
+# lockfiles.
+aube = "2.12.0"
+
+# An install anywhere in the workspace installs every project unless filtered; this one installs
+# only the package's own dependencies. web's install runs after it, so the two never write the
+# shared store (the root node_modules/.aube) at the same time.
+[tasks.install]
+description = "Install the package's dependencies from its aube-lock.yaml (frozen: fails if package.json and the lockfile disagree)"
+run = "aube install --frozen-lockfile --filter phonocompressor"
+
+# The package's build will copy the binding (target/wasm-pkg) and its notices into dist/, so the
+# binding is built first.
+[tasks.build]
+description = "Build the package into dist/ (tsc: ESM, .d.ts and source maps; builds the binding first)"
+depends = [":install", "//crates/wasm:build"]
+run = "aube run build"
+
+# tsc type-checks as it emits, so the build is the check.
+[tasks.check]
+description = "Type-check and build the package"
+depends = [":build"]
+
+# --- Formatting & linting; the root fmt, fmt:check and lint run these too ---
+# Prettier at 100 columns, as in web/ (.prettierrc.json). hk's pre-commit also runs it on staged
+# files here.
+
+[tasks.fmt]
+description = "Format the package (Prettier)"
+depends = [":install"]
+run = "aube run fmt"
+
+[tasks."fmt:check"]
+description = "Check the package's formatting without changing files (Prettier)"
+depends = [":install"]
+run = "aube run fmt:check"
+
+[tasks.lint]
+description = "Lint the package (ESLint with type-aware typescript-eslint; warnings are errors)"
+depends = [":install"]
+run = "aube run lint --max-warnings 0"

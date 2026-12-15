@@ -15,9 +15,10 @@ amends "package://github.com/jdx/hk/releases/download/v2.14.0/hk@2.14.0#/Config.
 import "package://github.com/jdx/hk/releases/download/v2.14.0/hk@2.14.0#/Builtins.pkl"
 
 // Per-file tools. rustfmt reads rustfmt.toml and ruff reads tools/pyproject.toml, as they do in
-// `mise run fmt`. Prettier runs in web/, through `mise x` so that web/mise.toml's aube is on PATH
-// (aube exec installs web/node_modules first if it is missing); ESLint needs the whole project and
-// the built binding, so it runs on push with the other project-wide gates.
+// `mise run fmt`. Prettier runs in web/ and in packages/phonocompressor/, each through `mise x` so
+// that the project's aube is on PATH (aube exec installs node_modules first if it is missing);
+// ESLint needs the whole project and the built binding, so it runs on push with the other
+// project-wide gates.
 steps {
   ["rustfmt"] = Builtins.rustfmt
   ["ruff-format"] = Builtins.ruff_format
@@ -25,6 +26,13 @@ steps {
   ["prettier"] {
     dir = "web"
     glob = List("**/*.{ts,js,svelte,css,html,json}")
+    check_list_files = "mise x -- aube exec prettier --list-different {{files}}"
+    check = "mise x -- aube exec prettier --check {{files}}"
+    fix = "mise x -- aube exec prettier --write {{files}}"
+  }
+  ["prettier-package"] {
+    dir = "packages/phonocompressor"
+    glob = List("**/*.{ts,js,json,md}")
     check_list_files = "mise x -- aube exec prettier --list-different {{files}}"
     check = "mise x -- aube exec prettier --check {{files}}"
     fix = "mise x -- aube exec prettier --write {{files}}"
