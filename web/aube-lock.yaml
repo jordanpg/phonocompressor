@@ -9,7 +9,7 @@ importers:
   .:
     dependencies:
       phonocompressor:
-        specifier: link:../packages/phonocompressor
+        specifier: workspace:*
         version: link:../packages/phonocompressor
     devDependencies:
       '@eslint/js':

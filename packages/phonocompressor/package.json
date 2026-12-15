@@ -4,7 +4,7 @@
   "description": "phonocompressor's engine for the browser: the WASM binding run in a Web Worker",
   "license": "Apache-2.0",
   "type": "module",
-  "packageManager": "aube@2.11.0",
+  "packageManager": "aube@2.12.0",
   "scripts": {
     "build": "tsc -p tsconfig.json"
   },

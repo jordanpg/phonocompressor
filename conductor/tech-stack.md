@@ -112,7 +112,7 @@ A standalone aube project (`web/package.json`, `web/aube-lock.yaml`), with its t
 | rustfmt | Rust formatting | `rustfmt.toml` (edition 2024) |
 | clippy | Rust lint, warnings as errors | `mise run lint` |
 | ruff | Python format, lint, import sort (installed by mise) | `[tool.ruff]` in `tools/pyproject.toml` |
-| aube 2.11.0 | `web/`'s package manager: installs from `aube-lock.yaml` (`--frozen-lockfile` in `//web:install`), runs the `package.json` scripts | `web/mise.toml`, `packageManager` in `web/package.json` (the two must match) |
+| aube 2.12.0 | `web/`'s package manager: installs from `aube-lock.yaml` (`--frozen-lockfile` in `//web:install`), runs the `package.json` scripts | `web/mise.toml`, `packageManager` in `web/package.json` (the two must match) |
 | Prettier | Format `web/` (with `prettier-plugin-svelte`), 100 columns | `web/.prettierrc.json`, `web/.prettierignore` |
 | ESLint | Lint `web/`: `@eslint/js`, typescript-eslint (type-aware, through the project service) and eslint-plugin-svelte; warnings are errors | `web/eslint.config.js` |
 | svelte-check | Type-check `web/src` (`.svelte` and `.ts`) | `web/tsconfig.app.json` |
@@ -201,7 +201,7 @@ A standalone aube project (`web/package.json`, `web/aube-lock.yaml`), with its t
 
 **Context:** `web/` is the repo's first Node project with dependencies. mise already installs and runs every other tool, and hk (git hooks) comes from the same author as aube and mise.
 
-**Decision:** aube, chosen by the user, pinned to 2.11.0 in `web/mise.toml` and in `packageManager` in `web/package.json`. `web/` is a standalone project with its own `aube-lock.yaml`, not a workspace at the repo root.
+**Decision:** aube, chosen by the user, pinned to 2.11.0 in `web/mise.toml` and in `packageManager` in `web/package.json` (2.12.0 since `engine-package_20261213`). `web/` is a standalone project with its own `aube-lock.yaml`, not a workspace at the repo root.
 
 **Consequences:**
 - mise installs aube like any other tool, so CI needs no `setup-node` or package-manager step.
@@ -278,5 +278,5 @@ A standalone aube project (`web/package.json`, `web/aube-lock.yaml`), with its t
 | wasm target | `wasm32-unknown-unknown` | For `phono-core` and `crates/wasm`; `targets` on `rust` in the root `mise.toml` |
 | wasm-bindgen | 0.2.130, exactly | The crate and the CLI must match |
 | Node | 26 | Parity check, test page server, `web/` |
-| aube | 2.11.0, exactly | `web/mise.toml` and `packageManager` in `web/package.json` must match |
+| aube | 2.12.0, exactly (2.12.0 or later reads per-project lockfiles in a workspace) | `web/mise.toml` and `packageManager` in `web/package.json` must match |
 | TypeScript | 6.0.x | svelte-check 4.7 and typescript-eslint 8.74 don't accept 7 yet |
