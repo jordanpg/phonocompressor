@@ -8,29 +8,29 @@
 
 ## Overview
 
-First an empty package next to `web/`, wired into mise, so the riskiest part (per-project lockfiles and `--affected` scoping) is settled before any code moves. The spike in Task 1.1 found an aube bug that rules out the workspace until aube 2.11.4 (spec, Technical Notes); until then `web/` links the package with `link:`. Then the engine module moves into the package with `git mv`, becomes bundler-agnostic, and `web/` switches to consuming it. Then the package is made publishable: metadata and docs, pack checks, a consumer smoke test and parity on the packed binding, and a publish workflow that is only dry-run. Docs last. Every task stops for the user to verify it (`workflow.md`).
+First the aube workspace and an empty package, wired into mise, so the riskiest part (per-project lockfiles and `--affected` scoping) is settled before any code moves. Then the engine module moves into the package with `git mv`, becomes bundler-agnostic, and `web/` switches to consuming it. Then the package is made publishable: metadata and docs, pack checks, a consumer smoke test and parity on the packed binding, and a publish workflow that is only dry-run. Docs last. Every task stops for the user to verify it (`workflow.md`).
 
 ## Issues
 
 - Track: [#112 Extract the engine into the phonocompressor npm package](https://github.com/jordanpg/phonocompressor/issues/112), a Feature issue under #1. P1, L.
 - Each task is a Task sub-issue of the track issue, titled `<phase>.<task> <description>`, P1, sized on the board.
 
-## Phase 1: Package skeleton and project layout
+## Phase 1: Workspace and package skeleton
 
-An empty, buildable `packages/phonocompressor/` next to `web/`, each a standalone aube project with its own lockfile, linked with `link:`, both part of the mise monorepo.
+An aube workspace with per-project lockfiles and an empty, buildable `packages/phonocompressor/`, both part of the mise monorepo.
 
 ### Tasks
 
-- [~] Task 1.1: Create the package skeleton and settle the project layout ([#113](https://github.com/jordanpg/phonocompressor/issues/113)):
-  - ~~a root `aube-workspace.yaml` listing `web` and `packages/*`, with `sharedWorkspaceLockfile: false`~~ on hold: aube 2.11.0–2.11.3 can't do frozen installs with per-project lockfiles (spec, Technical Notes). Meanwhile `web/` depends on `link:../packages/phonocompressor`. **Waiting for aube 2.11.4** (fix merged, aubepkg/aube#2061): then bump aube, return to this layout and redo the checks;
-  - `packages/phonocompressor/package.json`: name, version 0.1.0, `type: module`, `packageManager: aube@2.11.0`, Apache-2.0;
+- [~] Task 1.1: Create the aube workspace and package skeleton ([#113](https://github.com/jordanpg/phonocompressor/issues/113)):
+  - a root `aube-workspace.yaml` listing `web` and `packages/*`, with `sharedWorkspaceLockfile: false`;
+  - `packages/phonocompressor/package.json`: name, version 0.1.0, `type: module`, `packageManager: aube@2.12.0`, Apache-2.0;
   - a stub `src/index.ts`, a strict tsconfig, and the package's own `aube-lock.yaml`.
 
-  Confirm that frozen installs work from both projects and that no root lockfile is written.
+  Confirm that frozen installs work from both projects and that no root lockfile is written. Needs aube 2.12.0: 2.11.x couldn't read per-project lockfiles (spec, Technical Notes), so aube moves from 2.11.0 to 2.12.0 in `web/` too.
 - [ ] Task 1.2: Wire the package into mise ([#114](https://github.com/jordanpg/phonocompressor/issues/114)):
   - `packages/phonocompressor/mise.toml` with `install`, `build` (depends on `//crates/wasm:build`), `check`, `lint`, `fmt` and `fmt:check`;
   - add the package to `config_roots`;
-  - project graph: the package depends on `cargo:phono-wasm`, and `web` on the package. Both stay `custom:` projects: mise doesn't define Node projects from `aube-workspace.yaml`, and `task.auto_infer` would import every `package.json` script as a task (spec, Technical Notes). Under the interim `link:` layout, `web`'s tasks also run the package's `install` and `build` first;
+  - project graph: the package depends on `cargo:phono-wasm`, and `web` on the package. Both stay `custom:` projects: mise doesn't define Node projects from `aube-workspace.yaml`, and `task.auto_infer` would import every `package.json` script as a task (spec, Technical Notes);
   - decide whether `packages/phonocompressor/README.md` selects the package (a `!` exception to `affected_ignore`'s `README.md`);
   - Prettier and ESLint config, and hk's Prettier glob;
   - root `fmt`, `fmt:check`, `lint` and `ci:affected` reach the package.
@@ -53,8 +53,8 @@ The engine lives in the package, works with any bundler, and `web/` uses it.
   - generate `DATA_FORMAT` at build time and check it against `version()`;
   - `build`: tsc to `dist/`, plus the wasm-bindgen output and its notices copied in;
   - `exports` (`.`, `./binding`, `./package.json`), `files` and `sideEffects`.
-- [ ] Task 2.2: Switch `web/` to the linked package ([#116](https://github.com/jordanpg/phonocompressor/issues/116)):
-  - import from `phonocompressor` (the `link:` dependency added in Task 1.1);
+- [ ] Task 2.2: Switch `web/` to the workspace package ([#116](https://github.com/jordanpg/phonocompressor/issues/116)):
+  - `phonocompressor: workspace:*`;
   - remove the `paths` mapping and the `target/wasm-pkg` `fs.allow` entry;
   - move the dev hints into `web/`, where it reports an engine failure;
   - `phono-assets.ts` takes the notices from the package, and `npm-notices.ts` attributes the package and keeps its allowlist gate;
@@ -83,7 +83,7 @@ The package can be packed, installed and used outside this repo, and a dry run o
   - license check of the new dev dependencies;
   - run in `ci` and `ci:affected`.
 - [ ] Task 3.3: Add a consumer smoke test and move parity onto the package ([#119](https://github.com/jordanpg/phonocompressor/issues/119)):
-  - pack the tarball and install it into a throwaway Vite app under `target/`, outside both projects;
+  - pack the tarball and install it into a throwaway Vite app under `target/`, outside the workspace;
   - build it, serve it with `phono.bin`, run one `compress` in headless Chrome (a driver on the runner's preinstalled Chrome), and compare with the CLI;
   - add `optimizeDeps` guidance to the README if it turns out to be needed;
   - move `crates/wasm/parity/` into the package, running on the packed `phonocompressor/binding`;
@@ -103,8 +103,8 @@ The package can be packed, installed and used outside this repo, and a dry run o
 
 ### Tasks
 
-- [ ] Task 4.1: Document the package and project layout ([#121](https://github.com/jordanpg/phonocompressor/issues/121)):
-  - `tech-stack.md`: package row, project layout (no aube workspace) and package decisions, `web/` section;
+- [ ] Task 4.1: Document the package and workspace ([#121](https://github.com/jordanpg/phonocompressor/issues/121)):
+  - `tech-stack.md`: package row, workspace layout and package decisions, `web/` section;
   - the TypeScript style guide's engine boundary;
   - `workflow.md` commands and gates;
   - README, THIRD_PARTY.md, PLAN.md Phase 3, `docs/RELEASES.md` (`phonocompressor/v*`), and the `product.md` status.
