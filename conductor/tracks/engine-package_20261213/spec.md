@@ -91,6 +91,7 @@ As a developer embedding phonocompressor in a web page (first of all `web/`), I 
   - `web/vite/npm-notices.ts` must attribute the package's code as ours (or as an Apache-2.0 package) and keep its allowlist gate.
   - New dev dependencies (publint, attw, a headless-Chrome driver) get a license check.
   - A driver that uses the runner's preinstalled Chrome (e.g. `puppeteer-core`) is preferred over one that downloads browsers.
+- **Pack check (Task 3.2, 2026-12-15):** the tarball's expected files are worked out from `src/` and `gen/` (each `src/X.ts` gives `dist/X.{js,d.ts}` and their maps; each staged `gen/` file lands in `dist/`; plus `LICENSE`, `README.md`, `package.json`), not kept as a hand-written list, so a new module needs no edit to the check. It still fails on anything extra or missing, including the Worker and `.wasm`, which publint can't see since only `new URL(...)` reaches them. The task packs for real into a temp directory rather than `--dry-run`, since publint and attw need a tarball.
 - **Publish auth:** aube 2.11 documents `--provenance` (GitHub OIDC) but not npm trusted publishing (OIDC token exchange). The workflow uses whichever works, and the credential is left to the follow-up.
 - **Gates:** the usual ones, plus a headless Chrome `?bench` run on `web/` (dev and preview), compared with the earlier start-up and parity numbers.
 

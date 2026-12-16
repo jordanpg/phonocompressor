@@ -1,33 +1,36 @@
-// Packs the package as it would be published and checks the tarball: its file list must equal
-// EXPECTED, then publint (strict) and Are the Types Wrong? must pass on it. Needs a build first.
+// Packs the package as it would be published and checks the tarball: its files must equal those
+// expected from src/ and gen/, then publint (strict) and Are the Types Wrong? must pass on it.
+// Needs a build first.
 //
 // Usage: node scripts/pack.mjs (or `mise run //packages/phonocompressor:pack`)
 
 import { spawnSync } from "node:child_process";
-import { mkdtempSync, rmSync } from "node:fs";
+import { mkdtempSync, readdirSync, rmSync } from "node:fs";
 import { tmpdir } from "node:os";
-import { join } from "node:path";
+import { join, relative, sep } from "node:path";
+import { fileURLToPath } from "node:url";
 
-// Every file the tarball may hold. dist/ is tsc's output plus the files gen.mjs stages; a new
-// source file or a new staged file means a new line here.
-const EXPECTED = [
-  "LICENSE",
-  "README.md",
-  "package.json",
-  ...["binding", "client", "index", "protocol", "worker"].flatMap((m) => [
-    `dist/${m}.d.ts`,
-    `dist/${m}.d.ts.map`,
-    `dist/${m}.js`,
-    `dist/${m}.js.map`,
-    `src/${m}.ts`,
-  ]),
-  "dist/data-format.d.ts",
-  "dist/data-format.js",
-  "dist/phono_wasm.d.ts",
-  "dist/phono_wasm.js",
-  "dist/phono_wasm_bg.wasm",
-  "dist/third-party-notices.html",
-].sort();
+const ROOT = fileURLToPath(new URL("..", import.meta.url));
+
+// Files under ROOT/dir, as package-relative paths with forward slashes.
+function list(dir) {
+  return readdirSync(join(ROOT, dir), { recursive: true, withFileTypes: true })
+    .filter((e) => e.isFile())
+    .map((e) => relative(ROOT, join(e.parentPath, e.name)).split(sep).join("/"));
+}
+
+// The tarball's files, worked out from the inputs rather than listed by hand. tsc turns each
+// src/X.ts into dist/X.js and dist/X.d.ts with their maps, and src/ ships for the maps. build.mjs
+// copies gen/, which holds exactly what gen.mjs stages, into dist/. npm adds the rest.
+function expectedFiles() {
+  const fromSrc = list("src").flatMap((f) => {
+    if (!f.endsWith(".ts") || f.endsWith(".d.ts")) return [f];
+    const out = f.replace(/^src\//, "dist/").replace(/\.ts$/, "");
+    return [f, `${out}.js`, `${out}.js.map`, `${out}.d.ts`, `${out}.d.ts.map`];
+  });
+  const fromGen = list("gen").map((f) => f.replace(/^gen\//, "dist/"));
+  return ["LICENSE", "README.md", "package.json", ...fromSrc, ...fromGen].sort();
+}
 
 class CheckFailed extends Error {}
 
@@ -48,16 +51,15 @@ try {
   const tarball = result.filename;
   const files = result.files.map((f) => f.path).sort();
 
-  const missing = EXPECTED.filter((f) => !files.includes(f));
-  const extra = files.filter((f) => !EXPECTED.includes(f));
+  const expected = expectedFiles();
+  const missing = expected.filter((f) => !files.includes(f));
+  const extra = files.filter((f) => !expected.includes(f));
   if (missing.length || extra.length) {
     for (const f of missing) console.error(`missing from the tarball: ${f}`);
     for (const f of extra) console.error(`not expected in the tarball: ${f}`);
-    throw new CheckFailed(
-      "the tarball's files differ (update EXPECTED in scripts/pack.mjs if intended)",
-    );
+    throw new CheckFailed("the tarball's files differ from those expected from src/ and gen/");
   }
-  console.log(`${tarball}: ${files.length} files, as expected`);
+  console.log(`${tarball}: ${files.length} files, as expected from src/ and gen/`);
 
   run("publint", [tarball, "--strict"]);
   // ESM only, so CommonJS resolution is out of scope (esm-only profile). The notices export is a
