@@ -1,8 +1,9 @@
-// Third-party notices for the npm packages bundled into web/dist. The binding's
-// third-party-notices.html (crates/wasm/notices.mjs) covers the .wasm's crates and phono.bin's
-// data; this adds every npm package with code in the app's JavaScript, the main bundle and the
-// Worker's. The list comes from the modules Rolldown rendered into the output (a module tree-shaken
-// to nothing doesn't count), and each package's text from its own license files.
+// Third-party notices for the npm packages bundled into web/dist. The engine package's
+// third-party-notices.html (written by crates/wasm/notices.mjs) covers the .wasm's crates and
+// phono.bin's data; this adds every npm package with code in the app's JavaScript, the main
+// bundle and the Worker's. The list comes from the modules Rolldown rendered into the output (a
+// module tree-shaken to nothing doesn't count), and each package's text from its own license
+// files.
 //
 // The build fails on a package whose license isn't in ACCEPTED, on a package with no license file,
 // and on a bundled module it can't attribute (an unknown virtual module, or a file outside the
@@ -155,7 +156,9 @@ function packageDir(id: string): string | undefined {
     const nameParts = parts[0]?.startsWith("@") ? 2 : 1;
     return path.slice(0, at + NODE_MODULES.length) + parts.slice(0, nameParts).join("/");
   }
-  // Ours: web/'s sources, or the binding's glue in target/wasm-pkg (its crates are listed above).
+  // Ours: web/'s sources, or the engine package (packages/phonocompressor, a workspace link, so
+  // its modules resolve here and not under node_modules). It is Apache-2.0 like the rest of the
+  // repo, and the .wasm's crates are in its own notices.
   if (isAbsolute(path) && !relative(REPO, path).startsWith("..")) return undefined;
   throw new Error(`bundled module ${path} is in neither the repo nor node_modules`);
 }
