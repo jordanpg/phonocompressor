@@ -8,8 +8,8 @@
 # Nothing is published.
 #
 # Only the publish job can mint an OIDC token (provenance, npm trusted publishing), and it runs no
-# repo code: it downloads the build job's tarball, checks it and calls `npm publish`. The npm
-# credential (a trusted publisher or a token) is not set up yet; until it is, a tag fails there.
+# repo code: it downloads the build job's tarball, checks it and calls `npm publish`. npm
+# authenticates it by OIDC as the package's trusted publisher; there is no npm token.
 name: publish-npm
 
 on:

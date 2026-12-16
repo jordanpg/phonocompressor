@@ -1,8 +1,7 @@
 # Releases
 
 How phonocompressor's artifacts are tagged and released, and the contract a client relies on when it
-downloads the data. Today the data is released; the npm package's release workflow is ready but
-hasn't published yet (#125), and CLI builds will follow under their own tags.
+downloads the data. Today the data and the npm package are released; CLI builds will follow under their own tags.
 
 ## Tags
 
@@ -18,7 +17,7 @@ Every release is made from a tag `<name>/v<semver>`:
 - The artifacts release out of step. Retraining the G2P model or bumping `deunicode`, CMUdict or Phoible changes the data without new code, and most code changes need no new data. The data format number ties them: each engine build reads exactly one format (see [Versioning the data](#versioning-the-data)).
 - The `.wasm` is code. It ships inside the npm package and with the web tool's deploy, never as a file on a GitHub Release.
 
-Tags matching `refs/tags/phono-data/*` are protected by repository ruleset **28262654** ("phono-data tags"): only the repository admin can create, move or delete them. A published tag is never moved. A mistake is fixed by releasing the next version.
+Tags matching `refs/tags/phono-data/*` and `refs/tags/phonocompressor/*` are protected by repository ruleset **28262654** ("release tags"): only the repository admin can create, move or delete them. A published tag is never moved. A mistake is fixed by releasing the next version.
 
 ## Versioning the data
 
@@ -216,7 +215,7 @@ The client checks the unpacked file rather than the `.gz`. Its checksum depends 
 **The workflow** (`.github/workflows/publish-npm.yml`):
 
 - The `build` job checks out the tag with its submodules, fails unless the tag is `phonocompressor/v<package.json's version>`, and runs `mise run //packages/phonocompressor:check` from a clean checkout (no Rust cache on a tag): the binding with the notices license gate, the package build, the version check, and the pack check (file list, publint, attw). It packs the tarball, writes `SHA256SUMS`, runs `npm publish --dry-run` and uploads both as a workflow artifact.
-- The `publish` job runs only on a pushed tag. It alone has `id-token: write`, and it checks out no repository code: it downloads the artifact, checks `SHA256SUMS` and runs `npm publish --provenance --access public` with the npm CLI (aube 2.12 documents `--provenance` but not npm trusted publishing).
+- The `publish` job runs only on a pushed tag. It alone has `id-token: write`, and it checks out no repository code: it downloads the artifact, checks `SHA256SUMS` and runs `npm publish --provenance --access public` with the npm CLI (aube 2.12 documents `--provenance` but not npm trusted publishing). npm authenticates the job by OIDC as the package's trusted publisher, so there is no npm token in the repository.
 
 **Dry runs** run the `build` job only, without publishing:
 - automatically on pull requests that change the workflow;
@@ -224,4 +223,22 @@ The client checks the unpacked file rather than the `.gz`. Its checksum depends 
 
 CI's `wasm` job already runs parity and the browser smoke test on the packed tarball on every pull request (`//packages/phonocompressor:e2e`), so `main` being green covers what the release workflow doesn't rerun.
 
-**Not set up yet ([#125](https://github.com/jordanpg/phonocompressor/issues/125)):** the npm credential (trusted publishing preferred, so there is no long-lived token) and a tag ruleset for `phonocompressor/*`. Until then a pushed tag fails at `npm publish`, so don't push one. #125 does the first publish, 0.1.0, and finishes this section with how releases are cut and authorised.
+### Who can publish
+
+- **The tag:** ruleset 28262654 lets only the repository admin create, move or delete `phonocompressor/*` tags (see [Tags](#tags)).
+- **npm:** the package's trusted publisher is GitHub Actions, repository `jordanpg/phonocompressor`, workflow `publish-npm.yml`, with `npm publish` allowed. Its publishing access is "Require two-factor authentication and disallow tokens". So releases come from this workflow, with provenance, or from a maintainer with 2FA. To change the trusted publisher, delete it and add a new one, since npm can't edit one.
+
+The first version, 0.1.0, was published by hand from a locally checked tarball ([#125](https://github.com/jordanpg/phonocompressor/issues/125)), because npm can't trust a publisher for a package that doesn't exist yet. It has no provenance attestation. Releases from 0.1.1 on come from the workflow.
+
+### Cutting an npm release
+
+1. Bump `[workspace.package].version` in `Cargo.toml` and `packages/phonocompressor/package.json` together (`mise run //packages/phonocompressor:version` checks they match) and merge to `main`. Wait for `main`'s CI to pass: its `wasm` job runs `//packages/phonocompressor:e2e` on the packed tarball, which the release workflow doesn't rerun.
+2. Tag the commit on `main` and push the tag on its own:
+
+   ```sh
+   git tag -a phonocompressor/v0.1.1 -m "phonocompressor 0.1.1"
+   git push origin phonocompressor/v0.1.1
+   ```
+
+3. Watch the run (`gh run watch`), then check that the [npm page](https://www.npmjs.com/package/phonocompressor) shows the version with its provenance badge.
+4. If `build` fails, fix `main`, delete the tag (`git push origin :refs/tags/phonocompressor/v0.1.1`; only the admin can) and tag again. npm never accepts the same version twice, even after an unpublish. So once `publish` has succeeded, a mistake is fixed by releasing the next version and running `npm deprecate` on the bad one.
