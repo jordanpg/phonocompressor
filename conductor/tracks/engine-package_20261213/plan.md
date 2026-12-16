@@ -60,7 +60,7 @@ The engine lives in the package, works with any bundler, and `web/` uses it.
   - `files` includes `src/`, so the source and declaration maps resolve.
   - `lib` adds `ESNext.Disposable` for the binding's `[Symbol.dispose]`.
   - `./third-party-notices.html` is also exported, for Task 2.2's notices plugin.
-- [~] Task 2.2: Switch `web/` to the workspace package ([#116](https://github.com/jordanpg/phonocompressor/issues/116)):
+- [x] Task 2.2: Switch `web/` to the workspace package ([#116](https://github.com/jordanpg/phonocompressor/issues/116)):
   - ~~`phonocompressor: workspace:*`; remove the `paths` mapping and the `target/wasm-pkg` `fs.allow` entry~~ done in Tasks 1.1 and 2.1;
   - move the dev hints into `web/`, where it reports an engine failure;
   - `phono-assets.ts` takes the notices from the package, and `npm-notices.ts` attributes the package and keeps its allowlist gate;
@@ -71,8 +71,8 @@ The engine lives in the package, works with any bundler, and `web/` uses it.
 
 ### Verification
 
-- [ ] `mise run //web:check`, `//web:lint` and the package's `check` and `lint` pass, and `web/dist` still contains the Worker, the `.wasm` and the notices
-- [ ] The `?bench` top guesses match the CLI for `cases.json`, and start-up times are in line with the scaffold's numbers
+- [x] `mise run //web:check`, `//web:lint` and the package's `check` and `lint` pass, and `web/dist` still contains the Worker, the `.wasm` and the notices
+- [x] The `?bench` top guesses match the CLI for `cases.json`, and start-up times are in line with the scaffold's numbers
 
 ## Phase 3: Publish readiness
 
@@ -80,7 +80,7 @@ The package can be packed, installed and used outside this repo, and a dry run o
 
 ### Tasks
 
-- [ ] Task 3.1: Add the package's metadata, README and license ([#117](https://github.com/jordanpg/phonocompressor/issues/117)):
+- [~] Task 3.1: Add the package's metadata, README and license ([#117](https://github.com/jordanpg/phonocompressor/issues/117)):
   - `package.json` `description`, `repository` (with `directory`), `homepage`, `bugs`, `keywords` and `engines`;
   - README: install, `EngineClient` usage, hosting `phono.bin`, matching `DATA_FORMAT` to a `phono-data` release, the `binding` subpath;
   - LICENSE, and `third-party-notices.html` in `files`;
