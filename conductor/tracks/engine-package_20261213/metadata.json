@@ -4,7 +4,7 @@
   "type": "feature",
   "status": "in_progress",
   "created": "2026-12-13T00:00:00Z",
-  "updated": "2026-12-16T00:30:00Z",
+  "updated": "2026-12-16T12:00:00Z",
   "issue": 112,
   "parent_issue": 1,
   "task_issues": {
@@ -24,10 +24,10 @@
   },
   "tasks": {
     "total": 9,
-    "completed": 6
+    "completed": 7
   },
   "current_phase": 3,
-  "current_task": "3.3",
+  "current_task": "3.4",
   "commits": [
     "ac3f0f3: build: add the phonocompressor package skeleton, linked from web (engine-package_20261213)",
     "3a77740: build: restore the aube workspace on aube 2.12.0 (engine-package_20261213)",
@@ -36,6 +36,8 @@
     "7f3d841: feat(web): take the notices from the engine package and add dev hints (engine-package_20261213)",
     "d05f900: build: add the package's npm metadata, readme, license and version check (engine-package_20261213)",
     "2ca70c2: build: check the packed tarball with a file list, publint and attw (engine-package_20261213)",
-    "53787fe: build: derive the pack check's expected files from src/ and gen/ (engine-package_20261213)"
+    "53787fe: build: derive the pack check's expected files from src/ and gen/ (engine-package_20261213)",
+    "886057c: test: run parity and a consumer smoke test on the packed package (engine-package_20261213)",
+    "11a9dbb: test: wait for Chrome to exit before removing its profile in the smoke test (engine-package_20261213)"
   ]
 }

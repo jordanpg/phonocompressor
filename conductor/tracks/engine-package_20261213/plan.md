@@ -89,13 +89,13 @@ The package can be packed, installed and used outside this repo, and a dry run o
   - a `pack` task: `aube pack --dry-run --json` against the expected file list, then publint and `@arethetypeswrong/cli` on the tarball;
   - license check of the new dev dependencies;
   - run in `ci` and `ci:affected`.
-- [~] Task 3.3: Add a consumer smoke test and move parity onto the package ([#119](https://github.com/jordanpg/phonocompressor/issues/119)):
+- [x] Task 3.3: Add a consumer smoke test and move parity onto the package ([#119](https://github.com/jordanpg/phonocompressor/issues/119)):
   - pack the tarball and install it into a throwaway Vite app under `target/`, outside the workspace;
   - build it, serve it with `phono.bin`, run one `compress` in headless Chrome (a driver on the runner's preinstalled Chrome), and compare with the CLI;
   - add `optimizeDeps` guidance to the README if it turns out to be needed;
   - move `crates/wasm/parity/` into the package, running on the packed `phonocompressor/binding`;
   - both run in CI's `wasm` job; update task names in CI and docs.
-- [ ] Task 3.4: Add the npm publish workflow, dry run only ([#120](https://github.com/jordanpg/phonocompressor/issues/120)):
+- [~] Task 3.4: Add the npm publish workflow, dry run only ([#120](https://github.com/jordanpg/phonocompressor/issues/120)):
   - `.github/workflows/publish-npm.yml`: on a `phonocompressor/v*` tag, a real publish (`--provenance`, `id-token: write`); on `workflow_dispatch`, always `--dry-run`;
   - checks that the tag equals the package version, builds the binding and package from a clean checkout, and runs the pack checks;
   - least-privilege permissions, actions pinned by SHA;
