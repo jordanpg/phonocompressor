@@ -12,7 +12,7 @@
 ## Progress
 
 - Phases: 2/4 complete
-- Tasks: 5/9 complete
+- Tasks: 6/9 complete
 
 ## Quick Links
 

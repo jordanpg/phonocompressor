@@ -85,11 +85,11 @@ The package can be packed, installed and used outside this repo, and a dry run o
   - README: install, `EngineClient` usage, hosting `phono.bin`, matching `DATA_FORMAT` to a `phono-data` release, the `binding` subpath;
   - LICENSE, and `third-party-notices.html` in `files`;
   - a `version` task: `package.json` must equal the Cargo workspace version.
-- [~] Task 3.2: Add pack checks ([#118](https://github.com/jordanpg/phonocompressor/issues/118)):
+- [x] Task 3.2: Add pack checks ([#118](https://github.com/jordanpg/phonocompressor/issues/118)):
   - a `pack` task: `aube pack --dry-run --json` against the expected file list, then publint and `@arethetypeswrong/cli` on the tarball;
   - license check of the new dev dependencies;
   - run in `ci` and `ci:affected`.
-- [ ] Task 3.3: Add a consumer smoke test and move parity onto the package ([#119](https://github.com/jordanpg/phonocompressor/issues/119)):
+- [~] Task 3.3: Add a consumer smoke test and move parity onto the package ([#119](https://github.com/jordanpg/phonocompressor/issues/119)):
   - pack the tarball and install it into a throwaway Vite app under `target/`, outside the workspace;
   - build it, serve it with `phono.bin`, run one `compress` in headless Chrome (a driver on the runner's preinstalled Chrome), and compare with the CLI;
   - add `optimizeDeps` guidance to the README if it turns out to be needed;
