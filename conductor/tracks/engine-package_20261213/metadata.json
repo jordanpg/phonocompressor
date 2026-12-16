@@ -4,7 +4,7 @@
   "type": "feature",
   "status": "in_progress",
   "created": "2026-12-13T00:00:00Z",
-  "updated": "2026-12-16T12:00:00Z",
+  "updated": "2026-12-16T14:30:00Z",
   "issue": 112,
   "parent_issue": 1,
   "task_issues": {
@@ -24,7 +24,7 @@
   },
   "tasks": {
     "total": 9,
-    "completed": 7
+    "completed": 8
   },
   "current_phase": 3,
   "current_task": "3.4",
@@ -38,6 +38,10 @@
     "2ca70c2: build: check the packed tarball with a file list, publint and attw (engine-package_20261213)",
     "53787fe: build: derive the pack check's expected files from src/ and gen/ (engine-package_20261213)",
     "886057c: test: run parity and a consumer smoke test on the packed package (engine-package_20261213)",
-    "11a9dbb: test: wait for Chrome to exit before removing its profile in the smoke test (engine-package_20261213)"
+    "11a9dbb: test: wait for Chrome to exit before removing its profile in the smoke test (engine-package_20261213)",
+    "f8cd54c: ci: add the npm publish workflow for the engine package, dry run only for now (engine-package_20261213)"
+  ],
+  "follow_ups": [
+    125
   ]
 }

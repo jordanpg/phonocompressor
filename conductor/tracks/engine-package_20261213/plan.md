@@ -95,7 +95,7 @@ The package can be packed, installed and used outside this repo, and a dry run o
   - add `optimizeDeps` guidance to the README if it turns out to be needed;
   - move `crates/wasm/parity/` into the package, running on the packed `phonocompressor/binding`;
   - both run in CI's `wasm` job; update task names in CI and docs.
-- [~] Task 3.4: Add the npm publish workflow, dry run only ([#120](https://github.com/jordanpg/phonocompressor/issues/120)):
+- [x] Task 3.4: Add the npm publish workflow, dry run only ([#120](https://github.com/jordanpg/phonocompressor/issues/120)):
   - `.github/workflows/publish-npm.yml`: on a `phonocompressor/v*` tag, a real publish (`--provenance`, `id-token: write`); on `workflow_dispatch`, always `--dry-run`;
   - checks that the tag equals the package version, builds the binding and package from a clean checkout, and runs the pack checks;
   - least-privilege permissions, actions pinned by SHA;
