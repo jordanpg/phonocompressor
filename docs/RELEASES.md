@@ -226,7 +226,7 @@ CI's `wasm` job already runs parity and the browser smoke test on the packed tar
 ### Who can publish
 
 - **The tag:** ruleset 28262654 lets only the repository admin create, move or delete `phonocompressor/*` tags (see [Tags](#tags)).
-- **npm:** the package's trusted publisher is GitHub Actions, repository `jordanpg/phonocompressor`, workflow `publish-npm.yml`, with `npm publish` allowed. Its publishing access is "Require two-factor authentication and disallow tokens". So releases come from this workflow, with provenance, or from a maintainer with 2FA. To change the trusted publisher, delete it and add a new one, since npm can't edit one.
+- **npm:** the package's trusted publisher is GitHub Actions, repository `jordanpg/phonocompressor`, workflow `publish-npm.yml`, with `npm publish` allowed. Its publishing access is "Require two-factor authentication and disallow tokens". So releases come from this workflow, with provenance, or from a maintainer with 2FA. To change the trusted publisher, delete it and add a new one, since npm can't edit one. A new trusted publisher expires unless it publishes within 2 days, so add it just before pushing a tag, and allow `npm publish` (since September 2026 new ones allow only `npm stage publish` by default).
 
 The first version, 0.1.0, was published by hand from a locally checked tarball ([#125](https://github.com/jordanpg/phonocompressor/issues/125)), because npm can't trust a publisher for a package that doesn't exist yet. It has no provenance attestation. Releases from 0.1.1 on come from the workflow.
 
