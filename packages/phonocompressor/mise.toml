@@ -28,10 +28,16 @@ description = "Build the package into dist/: tsc (ESM, .d.ts, source maps) plus 
 depends = [":gen"]
 run = "aube run build"
 
+# The package's version is the Cargo workspace's (Cargo.toml), since it ships the crates' build.
+[tasks.version]
+description = "Check that package.json's version equals the Cargo workspace version"
+depends = [":install"]
+run = "aube run version:check"
+
 # tsc type-checks as it emits, so the build is the check.
 [tasks.check]
-description = "Type-check and build the package"
-depends = [":build"]
+description = "Type-check and build the package, and check its version"
+depends = [":build", ":version"]
 
 # --- Formatting & linting; the root fmt, fmt:check and lint run these too ---
 # Prettier at 100 columns, as in web/ (.prettierrc.json). hk's pre-commit also runs it on staged

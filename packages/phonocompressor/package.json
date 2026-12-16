@@ -1,7 +1,27 @@
 {
   "name": "phonocompressor",
   "version": "0.1.0",
-  "description": "phonocompressor's engine for the browser: the WASM binding run in a Web Worker",
+  "description": "phonocompressor's engine for web pages: turns an English phrase into a very short Unicode string that ElevenLabs text-to-speech reads as the phrase. WebAssembly in a Web Worker.",
+  "keywords": [
+    "text-to-speech",
+    "tts",
+    "elevenlabs",
+    "phonetic",
+    "unicode",
+    "transliteration",
+    "webassembly",
+    "wasm",
+    "web-worker"
+  ],
+  "homepage": "https://github.com/jordanpg/phonocompressor/tree/main/packages/phonocompressor#readme",
+  "bugs": {
+    "url": "https://github.com/jordanpg/phonocompressor/issues"
+  },
+  "repository": {
+    "type": "git",
+    "url": "git+https://github.com/jordanpg/phonocompressor.git",
+    "directory": "packages/phonocompressor"
+  },
   "license": "Apache-2.0",
   "type": "module",
   "sideEffects": [
@@ -23,13 +43,17 @@
     "dist",
     "src"
   ],
+  "engines": {
+    "node": ">=20"
+  },
   "packageManager": "aube@2.12.0",
   "scripts": {
     "gen": "node scripts/gen.mjs",
     "build": "node scripts/build.mjs",
     "fmt": "prettier --write .",
     "fmt:check": "prettier --check .",
-    "lint": "eslint ."
+    "lint": "eslint .",
+    "version:check": "node scripts/check-version.mjs"
   },
   "devDependencies": {
     "@eslint/js": "^10.0.1",
