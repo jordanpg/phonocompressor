@@ -37,7 +37,7 @@ The full design, experiment write-ups and decision history are in [`docs/PLAN.md
 
 ## Status
 
-The native CLI works end to end (about 1.5–3 s per phrase in release). The browser binding (`crates/wasm`) works too: it returns the same guesses as the CLI and runs in Chrome and Firefox, about 0.4 s to start and 2–6 s for a first search (see PLAN.md, Phase 3). The npm package `phonocompressor` (`packages/phonocompressor`) wraps it in a Web Worker client for any web page; it is ready to publish but not on npm yet. The web front end (`web/`, Svelte + Vite) is scaffolded on that package: it does what the binding's test page does, with the engine in a Web Worker. Its real UI is not built yet; `.github/workflows/pages.yml` deploys it to GitHub Pages on a manual run.
+The native CLI works end to end (about 1.5–3 s per phrase in release). The browser binding (`crates/wasm`) works too: it returns the same guesses as the CLI and runs in Chrome and Firefox, about 0.4 s to start and 2–6 s for a first search (see PLAN.md, Phase 3). The npm package `phonocompressor` (`packages/phonocompressor`) wraps it in a Web Worker client for any web page, published on npm. The web front end (`web/`, Svelte + Vite) is scaffolded on that package: it does what the binding's test page does, with the engine in a Web Worker. Its real UI is not built yet; `.github/workflows/pages.yml` deploys it to GitHub Pages on a manual run.
 
 **Scope today:** the engine targets two ElevenLabs models, each calibrated against its own recorded output:
 
@@ -132,7 +132,7 @@ mise run //crates/wasm:serve     # test page at http://127.0.0.1:8000/; open /?b
 
 ### npm package
 
-`packages/phonocompressor` is the binding as an npm package, `phonocompressor`, for any web page: `EngineClient` runs the engine in a module Web Worker, and `phonocompressor/binding` exposes the raw `Engine` for Node or a custom host. The page hosts `phono.bin` itself, from the `phono-data` release whose major equals the package's `DATA_FORMAT`. Its [README](packages/phonocompressor/README.md) covers usage, hosting the data and bundlers. It isn't on npm yet ([#125](https://github.com/jordanpg/phonocompressor/issues/125)); releases will be tagged `phonocompressor/vX.Y.Z` ([docs/RELEASES.md](docs/RELEASES.md)).
+`packages/phonocompressor` is the binding as an npm package, `phonocompressor`, for any web page: `EngineClient` runs the engine in a module Web Worker, and `phonocompressor/binding` exposes the raw `Engine` for Node or a custom host. The page hosts `phono.bin` itself, from the `phono-data` release whose major equals the package's `DATA_FORMAT`. Its [README](packages/phonocompressor/README.md) covers usage, hosting the data and bundlers. It is on npm as [`phonocompressor`](https://www.npmjs.com/package/phonocompressor) (`npm install phonocompressor`); releases are tagged `phonocompressor/vX.Y.Z` ([docs/RELEASES.md](docs/RELEASES.md)).
 
 ```js
 import { EngineClient } from "phonocompressor";

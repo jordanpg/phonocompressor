@@ -9,14 +9,14 @@
 | CLI | Rust (`phono-cli`, clap) | Working |
 | Browser binding | Rust (`phono-wasm`, wasm-bindgen + tsify) | Working: matches the CLI, runs in Chrome and Firefox |
 | Test harness | Python ≥ 3.13 (uv) | Working |
-| Engine package | `phonocompressor` npm package in `packages/phonocompressor/` (TypeScript, tsc): the binding plus a Web Worker client | Publish-ready, not published (`engine-package_20261213`, #112; first publish #125) |
+| Engine package | `phonocompressor` npm package in `packages/phonocompressor/` (TypeScript, tsc): the binding plus a Web Worker client | On npm since 0.1.0, 2026-12-16 (`engine-package_20261213`, #112; first publish #125) |
 | Web front end | TypeScript + Svelte 5 + Vite 8 in `web/`, over the `phonocompressor` package (aube workspace) | Scaffolded: test-page parity (`web-scaffold_20261129`, #88); the real UI is planned |
 | Backend | None: the engine runs client-side | — |
 | Database | None: one postcard-encoded data file | — |
 | Hosting | GitHub Pages (static) | `pages.yml` deploys `web/` (manual runs) |
 | CI | GitHub Actions (`.github/workflows/ci.yml`), through mise | Working |
 | Data releases | GitHub Releases tagged `phono-data/vX.Y.Z`, built by `.github/workflows/release-data.yml` (`docs/RELEASES.md`) | Working; first release `phono-data/v2.0.0` |
-| npm releases | `phonocompressor` on npm, tagged `phonocompressor/vX.Y.Z`, published by `.github/workflows/publish-npm.yml` with provenance | Dry runs only; the npm credential is #125 |
+| npm releases | `phonocompressor` on npm, tagged `phonocompressor/vX.Y.Z`, published by `.github/workflows/publish-npm.yml` with provenance | Trusted publishing from 0.1.1; 0.1.0 was published by hand, without provenance (#125) |
 
 ## Rust workspace
 
