@@ -72,7 +72,7 @@ function findChrome() {
 
 /** A Chrome to drive: { endpoint, close }, where endpoint is its DevTools HTTP address. */
 async function startChrome() {
-  if (process.env.CHROME_CDP) return { endpoint: process.env.CHROME_CDP, close: () => {} };
+  if (process.env.CHROME_CDP) return { endpoint: process.env.CHROME_CDP, close: async () => {} };
   const bin = findChrome();
   if (!bin) {
     console.error("no Chrome found; set CHROME_BIN, or CHROME_CDP for a running one");
@@ -90,8 +90,16 @@ async function startChrome() {
     "about:blank",
   ];
   const child = spawn(bin, args, { stdio: ["ignore", "ignore", "pipe"] });
-  const close = () => {
-    child.kill();
+  const exited = new Promise((resolve) => child.once("exit", resolve));
+  // SIGTERM, then SIGKILL if Chrome is still up after 10 s. The profile goes only once Chrome has
+  // exited, since it writes there while shutting down.
+  const close = async () => {
+    if (child.exitCode === null && child.signalCode === null) {
+      child.kill();
+      const timer = setTimeout(() => child.kill("SIGKILL"), 10_000);
+      await exited;
+      clearTimeout(timer);
+    }
     rmSync(profile, { recursive: true, force: true, maxRetries: 5 });
   };
   const endpoint = await new Promise((resolve, reject) => {
@@ -106,8 +114,8 @@ async function startChrome() {
       }
     });
     child.on("exit", (code) => reject(new Error(`Chrome exited (${code}):\n${err}`)));
-  }).catch((e) => {
-    close();
+  }).catch(async (e) => {
+    await close();
     throw e;
   });
   return { endpoint, close };
@@ -220,7 +228,7 @@ try {
     }
   }
 } finally {
-  chrome.close();
+  await chrome.close();
 }
 
 console.log(
