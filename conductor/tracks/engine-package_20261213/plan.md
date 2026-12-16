@@ -53,12 +53,19 @@ The engine lives in the package, works with any bundler, and `web/` uses it.
   - generate `DATA_FORMAT` at build time and check it against `version()`;
   - `build`: tsc to `dist/`, plus the wasm-bindgen output and its notices copied in;
   - `exports` (`.`, `./binding`, `./package.json`), `files` and `sideEffects`.
+
+  Done differently (2026-12-15):
+  - `git mv` leaves `web/` without the module, so this task also made the minimal switch that keeps `web/` building: its imports, the `paths` mapping, the `fs.allow` entry (now the package's directory, since Vite doesn't detect an aube workspace) and its tasks' dependency on the package's build. `?bench` in headless Chrome matched the CLI in `dev` and `preview`.
+  - The binding and `DATA_FORMAT` are staged in a gitignored `gen/` (`scripts/gen.mjs`, with `DATA_FORMAT` parsed from the binding's `version()`). tsconfig's `rootDirs` lets `src/` import them as siblings, and `scripts/build.mjs` copies them into `dist/`.
+  - `files` includes `src/`, so the source and declaration maps resolve.
+  - `lib` adds `ESNext.Disposable` for the binding's `[Symbol.dispose]`.
+  - `./third-party-notices.html` is also exported, for Task 2.2's notices plugin.
 - [ ] Task 2.2: Switch `web/` to the workspace package ([#116](https://github.com/jordanpg/phonocompressor/issues/116)):
-  - `phonocompressor: workspace:*`;
-  - remove the `paths` mapping and the `target/wasm-pkg` `fs.allow` entry;
+  - ~~`phonocompressor: workspace:*`; remove the `paths` mapping and the `target/wasm-pkg` `fs.allow` entry~~ done in Tasks 1.1 and 2.1;
   - move the dev hints into `web/`, where it reports an engine failure;
   - `phono-assets.ts` takes the notices from the package, and `npm-notices.ts` attributes the package and keeps its allowlist gate;
-  - delete `web/src/lib/engine/` and update `web/mise.toml` dependencies.
+  - ~~delete `web/src/lib/engine/` and update `web/mise.toml` dependencies~~ done in Task 2.1;
+  - fix the comments that still describe the binding in `target/wasm-pkg` (`npm-notices.ts`, `web/package.json`'s description).
 
   Run `?bench` in headless Chrome under `dev`, `preview` and `--base /phonocompressor/`.
 
