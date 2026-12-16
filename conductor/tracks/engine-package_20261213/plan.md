@@ -103,7 +103,7 @@ The package can be packed, installed and used outside this repo, and a dry run o
 
 ### Verification
 
-- [ ] The pack checks, smoke test and parity pass locally and in CI on the PR
+- [x] The pack checks, smoke test and parity pass locally and in CI on the PR (PR #126, 6aee63a)
 - [ ] After merge: one `workflow_dispatch` dry run of `publish-npm.yml` passes
 
 ## Phase 4: Docs
