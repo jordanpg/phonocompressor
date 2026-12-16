@@ -80,12 +80,12 @@ The package can be packed, installed and used outside this repo, and a dry run o
 
 ### Tasks
 
-- [~] Task 3.1: Add the package's metadata, README and license ([#117](https://github.com/jordanpg/phonocompressor/issues/117)):
+- [x] Task 3.1: Add the package's metadata, README and license ([#117](https://github.com/jordanpg/phonocompressor/issues/117)):
   - `package.json` `description`, `repository` (with `directory`), `homepage`, `bugs`, `keywords` and `engines`;
   - README: install, `EngineClient` usage, hosting `phono.bin`, matching `DATA_FORMAT` to a `phono-data` release, the `binding` subpath;
   - LICENSE, and `third-party-notices.html` in `files`;
   - a `version` task: `package.json` must equal the Cargo workspace version.
-- [ ] Task 3.2: Add pack checks ([#118](https://github.com/jordanpg/phonocompressor/issues/118)):
+- [~] Task 3.2: Add pack checks ([#118](https://github.com/jordanpg/phonocompressor/issues/118)):
   - a `pack` task: `aube pack --dry-run --json` against the expected file list, then publint and `@arethetypeswrong/cli` on the tarball;
   - license check of the new dev dependencies;
   - run in `ci` and `ci:affected`.

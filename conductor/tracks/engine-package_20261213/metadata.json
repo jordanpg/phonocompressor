@@ -4,7 +4,7 @@
   "type": "feature",
   "status": "in_progress",
   "created": "2026-12-13T00:00:00Z",
-  "updated": "2026-12-15T23:30:00Z",
+  "updated": "2026-12-15T23:59:00Z",
   "issue": 112,
   "parent_issue": 1,
   "task_issues": {
@@ -24,15 +24,16 @@
   },
   "tasks": {
     "total": 9,
-    "completed": 4
+    "completed": 5
   },
   "current_phase": 3,
-  "current_task": "3.1",
+  "current_task": "3.2",
   "commits": [
     "ac3f0f3: build: add the phonocompressor package skeleton, linked from web (engine-package_20261213)",
     "3a77740: build: restore the aube workspace on aube 2.12.0 (engine-package_20261213)",
     "dfa4de9: build: wire the phonocompressor package into mise (engine-package_20261213)",
     "2213458: feat(web): move the engine into the phonocompressor package (engine-package_20261213)",
-    "7f3d841: feat(web): take the notices from the engine package and add dev hints (engine-package_20261213)"
+    "7f3d841: feat(web): take the notices from the engine package and add dev hints (engine-package_20261213)",
+    "d05f900: build: add the package's npm metadata, readme, license and version check (engine-package_20261213)"
   ]
 }
