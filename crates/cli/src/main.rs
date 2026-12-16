@@ -498,7 +498,7 @@ impl RiskArgs {
 }
 
 /// One `phono compress --json` result. The wasm binding returns the same fields, and
-/// `//crates/wasm:parity` compares the two.
+/// `//packages/phonocompressor:parity` compares the two.
 #[derive(Serialize)]
 #[serde(rename_all = "camelCase")]
 struct Guess<'a> {

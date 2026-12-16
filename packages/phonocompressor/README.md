@@ -81,7 +81,9 @@ Serve it compressed (gzip or Brotli) to keep the download near 3 MB. The release
 
 ## Bundlers
 
-The client starts its Worker with `new Worker(new URL("./worker.js", import.meta.url), { type: "module" })`, and the Worker fetches `new URL("./phono_wasm_bg.wasm", import.meta.url)`. A bundler that understands these forms emits the Worker and the `.wasm` as separate files and rewrites the URLs. Tested with Vite 8.
+The client starts its Worker with `new Worker(new URL("./worker.js", import.meta.url), { type: "module" })`, and the Worker fetches `new URL("./phono_wasm_bg.wasm", import.meta.url)`. A bundler that understands these forms emits the Worker and the `.wasm` as separate files and rewrites the URLs.
+
+Tested with Vite 8.4, installed from the packed tarball with npm into an app with no Vite config: both `vite build` and the dev server work, and the dev server's pre-bundling of the package needs no `optimizeDeps` setting.
 
 ## The raw binding
 

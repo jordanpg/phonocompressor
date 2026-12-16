@@ -10,7 +10,7 @@ const secs = (ms) => `${(ms / 1000).toFixed(2)} s`;
 const size = (bytes) =>
   bytes >= 1e6 ? `${(bytes / 1e6).toFixed(1)} MB` : `${Math.round(bytes / 1e3)} KB`;
 
-/** The distinct phrases in crates/wasm/parity/cases.json. */
+/** The distinct phrases in packages/phonocompressor/test/cases.json. */
 const BENCH_PHRASES = [
   "bad dream",
   "hundred thousand apartments",

@@ -158,20 +158,20 @@ Optional; self-review is fine. Before committing, read your own diff with the st
 | Engine output | `phono eval` checked before vs. after, on all library entries and the hand-picked 34; regressions explained | `mise run phono eval` |
 | Prediction | `phono calibrate` checked, if the reader or scorer changed | `mise run phono calibrate` |
 | wasm32 | `phono-core` and `phono-wasm` still build for wasm | `mise run //crates/wasm:check` |
-| WASM parity | The binding still gives the CLI's guesses, if the core, `compress --json` or `crates/wasm` changed | `mise run //crates/wasm:parity` |
+| WASM parity | The binding still gives the CLI's guesses, if the core, `compress --json` or `crates/wasm` changed | `mise run //packages/phonocompressor:e2e` (parity in Node, and a smoke test in headless Chrome: `CHROME_BIN`, or `CHROME_CDP` for a running Chrome) |
 | Web check | svelte-check clean and `vite build` succeeds, if `web/`, the binding or the core changed | `mise run //web:check` |
 | Web in a browser | If `web/`'s engine module or UI changed: the app works in a browser, and `?bench` on the built app gives the CLI's top guesses with start-up and search times in line with PLAN.md, Phase 3 | `mise run //web:preview`, then open `/?bench` |
 | Licensing | No GPL code or data in anything shipped. Crates in the `.wasm` only under a license accepted in `crates/wasm/about.toml`; npm packages bundled into `web/dist` only under one in `ACCEPTED` (`web/vite/npm-notices.ts`) | `mise run //crates/wasm:notices` for the `.wasm`'s crates; `mise run //web:build` for the npm packages it bundles (both fail on a license not accepted); a manual check for other deps and data |
 
 The wasm32 gate needs the `wasm32-unknown-unknown` target, which `mise install` adds (`targets` on `rust` in the root `mise.toml`). The wasm-bindgen CLI is pinned in `crates/wasm/mise.toml`; the first `//crates/wasm:*` task installs it, or `mise install --monorepo` does.
 
-`phono eval` needs `sample/library.json` (`mise run //tools:fetch-library`; the URL comes from fnox, so a fresh worktree needs the main checkout's `fnox.toml`), and `calibrate` needs exported clips; both are gitignored and local. Compare `eval`'s summary for all entries and for the hand-picked 34. Re-fetching can add or change entries, so check the fetch's content hash before comparing runs. Over all 298 entries `eval` takes about 10 minutes (release build); `--subset tools/library-keys.tsv` scores only the 34, for a quick check while iterating. `//crates/wasm:parity` needs `phono.bin` (`mise run data`); `//crates/cli:e2e` builds it itself. If any is missing, say so rather than skipping silently.
+`phono eval` needs `sample/library.json` (`mise run //tools:fetch-library`; the URL comes from fnox, so a fresh worktree needs the main checkout's `fnox.toml`), and `calibrate` needs exported clips; both are gitignored and local. Compare `eval`'s summary for all entries and for the hand-picked 34. Re-fetching can add or change entries, so check the fetch's content hash before comparing runs. Over all 298 entries `eval` takes about 10 minutes (release build); `--subset tools/library-keys.tsv` scores only the 34, for a quick check while iterating. `//packages/phonocompressor:e2e` needs `phono.bin` (`mise run data`) and Chrome; `//crates/cli:e2e` builds it itself. If any is missing, say so rather than skipping silently.
 
 In a fresh git worktree, run `git submodule update --init` before the gates: the core's tests read Phoible's feature table from `phoible/`.
 
 To fix formatting: `mise run fmt`.
 
-`mise run ci` runs format, lint, tests, the wasm32 check and `web/`'s check in turn; GitHub Actions' `checks` job runs it on `main`. `mise run ci:affected` runs the same gates only in the projects changed since `origin/main` and the projects that depend on them; the pre-push hook and CI on pull requests run that. CI's `wasm` job also runs the data build, the CLI's end-to-end tests, the notices license gate and WASM parity on every PR. Engine output and prediction stay local, since they need gitignored files. Run `mise run hooks` once per clone to enable the hooks: pre-commit fixes and checks the staged files (rustfmt, ruff, and Prettier on `web/`), pre-push runs `ci:affected`, which includes ESLint and `//web:check` when `web/` or what it depends on changed.
+`mise run ci` runs format, lint, tests, the wasm32 check and `web/`'s check in turn; GitHub Actions' `checks` job runs it on `main`. `mise run ci:affected` runs the same gates only in the projects changed since `origin/main` and the projects that depend on them; the pre-push hook and CI on pull requests run that. CI's `wasm` job also runs the data build, the CLI's end-to-end tests, the notices license gate, and parity and the smoke test on the packed npm package, on every PR. Engine output and prediction stay local, since they need gitignored files. Run `mise run hooks` once per clone to enable the hooks: pre-commit fixes and checks the staged files (rustfmt, ruff, and Prettier on `web/`), pre-push runs `ci:affected`, which includes ESLint and `//web:check` when `web/` or what it depends on changed.
 
 ## Development commands
 
@@ -193,7 +193,7 @@ mise run ci                                  # fmt:check, lint, test, wasm32 che
 mise run ci:affected                         # the same, in projects changed since origin/main (PRs, pre-push)
 mise run phono eval
 mise run //crates/cli:e2e                    # CLI end-to-end tests (builds phono.bin if it is out of date)
-mise run //crates/wasm:check && mise run //crates/wasm:parity
+mise run //crates/wasm:check && mise run //packages/phonocompressor:e2e
 
 # Browser binding
 mise run //crates/wasm:build                 # target/wasm-pkg (.wasm, JS glue, .d.ts, notices)

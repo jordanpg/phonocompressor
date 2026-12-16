@@ -55,7 +55,7 @@ Against a set of hand-made reference messages (34 samples, Whisper transcripts o
 | `crates/core` | Phone features, G2P, reader, scorer, search. No I/O; builds for `wasm32`. |
 | `crates/builder` | Builds `data/generated/phono.bin` from Phoible, CMUdict, the G2P model and the transliteration table. |
 | `crates/cli` | The `phono` command-line tool. |
-| `crates/wasm` | Browser binding (wasm-bindgen): `Engine` and a typed `compress()`, plus a test page (`www/`) and a parity check against the CLI (`parity/`). |
+| `crates/wasm` | Browser binding (wasm-bindgen): `Engine` and a typed `compress()`, plus a test page (`www/`). The npm package `packages/phonocompressor` checks it against the CLI. |
 | `web/` | The web tool (TypeScript, Svelte 5, Vite 8; aube): for now the test page's features, with the engine in a Web Worker. |
 | `tools/` | Python harness (uv): ElevenLabs synthesis, local Whisper/wav2vec2 transcription, experiment reports. |
 | `tools/experiments/` | Experiment definitions (`exp0`–`exp9`). |
@@ -126,8 +126,8 @@ Options: `model` (default `eleven_flash_v2_5`), `budget` (1–30, default 6), `c
 mise run //crates/wasm:build     # target/wasm-pkg: .wasm, JS glue, .d.ts, third-party notices
 mise run //crates/wasm:notices   # just the notices: third-party-notices.html (cargo-about); --out <file>
 mise run //crates/wasm:check     # phono-core and phono-wasm build for wasm32
-mise run //crates/wasm:parity    # same guesses as `phono compress --json` on crates/wasm/parity/cases.json (Node)
 mise run //crates/wasm:serve     # test page at http://127.0.0.1:8000/; open /?bench to time it
+mise run //packages/phonocompressor:e2e  # the packed npm package vs `phono compress --json`: parity (Node) and a smoke test (Chrome)
 ```
 
 ### Web tool

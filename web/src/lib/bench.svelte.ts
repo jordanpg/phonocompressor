@@ -4,7 +4,7 @@
 import type { Startup, StartupSizes, StartupTimings } from "phonocompressor";
 import type { EngineState } from "./engine-state.svelte";
 
-/** The distinct phrases in crates/wasm/parity/cases.json. */
+/** The distinct phrases in packages/phonocompressor/test/cases.json. */
 export const BENCH_PHRASES = [
   "bad dream",
   "hundred thousand apartments",

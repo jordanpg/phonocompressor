@@ -20,10 +20,15 @@ export default defineConfig(
     },
   },
   {
-    // This config and the build scripts run in Node and aren't part of the package (tsconfig.json
-    // compiles src/ only), so they get the untyped rules.
-    files: ["*.js", "scripts/**/*.mjs"],
+    // This config, the build scripts and the tests run in Node and aren't part of the package
+    // (tsconfig.json compiles src/ only), so they get the untyped rules.
+    files: ["*.js", "scripts/**/*.mjs", "test/**/*.mjs"],
     extends: [ts.configs.disableTypeChecked],
     languageOptions: { globals: globals.node },
+  },
+  {
+    // The smoke test's consumer app: a page, outside tsconfig.json too.
+    files: ["test/consumer/**/*.js"],
+    extends: [ts.configs.disableTypeChecked],
   },
 );

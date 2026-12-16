@@ -40,6 +40,30 @@ description = "Pack the package and check the tarball (file list, publint, attw)
 depends = [":build"]
 run = "aube run pack:check"
 
+# The packed tarball in use, outside the workspace: consumer.mjs installs it into a throwaway Vite
+# app in target/phonocompressor-consumer with npm; parity and smoke run on that install against the
+# release CLI. They need phono.bin (`mise run data`), so CI's wasm job runs them (e2e), not ci.
+[tasks.consumer]
+description = "Pack the package and install the tarball into a throwaway Vite app (target/phonocompressor-consumer, npm)"
+depends = [":pack"]
+run = "aube run test:consumer"
+
+[tasks.parity]
+description = "Check the packed phonocompressor/binding gives the same guesses as `phono compress --json` (Node; needs phono.bin)"
+depends = [":consumer"]
+run = ["cargo build --release -q -p phono-cli", "aube run test:parity"]
+
+[tasks.smoke]
+description = "Build and serve the consumer app (preview and dev) and run one compress in headless Chrome against the CLI (needs phono.bin and Chrome; CHROME_BIN or CHROME_CDP)"
+depends = [":consumer"]
+run = ["cargo build --release -q -p phono-cli", "aube run test:smoke"]
+
+# Both on one install, one after the other (the smoke test's timings stay clean).
+[tasks.e2e]
+description = "Run parity and the smoke test on the packed tarball (CI's wasm job; needs phono.bin and Chrome)"
+depends = [":consumer"]
+run = ["cargo build --release -q -p phono-cli", "aube run test:parity", "aube run test:smoke"]
+
 # tsc type-checks as it emits, so the build is the check.
 [tasks.check]
 description = "Type-check and build the package, check its version, and check the packed tarball"
