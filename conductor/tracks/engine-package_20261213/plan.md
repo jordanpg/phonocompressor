@@ -46,7 +46,7 @@ The engine lives in the package, works with any bundler, and `web/` uses it.
 
 ### Tasks
 
-- [~] Task 2.1: Move the engine module into the package ([#115](https://github.com/jordanpg/phonocompressor/issues/115)):
+- [x] Task 2.1: Move the engine module into the package ([#115](https://github.com/jordanpg/phonocompressor/issues/115)):
   - `git mv` `client.ts`, `protocol.ts` and `worker.ts` into `packages/phonocompressor/src/`;
   - load the `.wasm` with `new URL("./phono_wasm_bg.wasm", import.meta.url)` instead of `?url`, and drop `import.meta.env`;
   - add `index.ts` (`EngineClient`, types, `DATA_FORMAT`) and `binding.ts` (re-exports `Engine`, `initSync`, `version`);
@@ -60,7 +60,7 @@ The engine lives in the package, works with any bundler, and `web/` uses it.
   - `files` includes `src/`, so the source and declaration maps resolve.
   - `lib` adds `ESNext.Disposable` for the binding's `[Symbol.dispose]`.
   - `./third-party-notices.html` is also exported, for Task 2.2's notices plugin.
-- [ ] Task 2.2: Switch `web/` to the workspace package ([#116](https://github.com/jordanpg/phonocompressor/issues/116)):
+- [~] Task 2.2: Switch `web/` to the workspace package ([#116](https://github.com/jordanpg/phonocompressor/issues/116)):
   - ~~`phonocompressor: workspace:*`; remove the `paths` mapping and the `target/wasm-pkg` `fs.allow` entry~~ done in Tasks 1.1 and 2.1;
   - move the dev hints into `web/`, where it reports an engine failure;
   - `phono-assets.ts` takes the notices from the package, and `npm-notices.ts` attributes the package and keeps its allowlist gate;
