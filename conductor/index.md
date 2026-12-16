@@ -19,7 +19,7 @@ Tickets: [issues](https://github.com/jordanpg/phonocompressor/issues) (public) o
 - [General](./code_styleguides/general.md)
 - [Rust](./code_styleguides/rust.md)
 - [Python](./code_styleguides/python.md) (`tools/` harness)
-- [TypeScript](./code_styleguides/typescript.md) (planned web tool)
+- [TypeScript](./code_styleguides/typescript.md) (`packages/phonocompressor`, `web/`)
 
 Each guide starts with a "phonocompressor overrides" section; the repo's tool configs (`rustfmt.toml`, `[tool.ruff]`, the `mise.toml` tasks at the root and in `tools/`) win over the guides.
 
@@ -28,7 +28,7 @@ Each guide starts with a "phonocompressor overrides" section; the repo's tool co
 <!-- Auto-populated by /conductor:new-track -->
 
 - [~] [Count the budget in grapheme clusters](./tracks/grapheme-count_20261212/index.md) (`grapheme-count_20261212`, [#98](https://github.com/jordanpg/phonocompressor/issues/98)): count the budget in grapheme clusters as the chat's counter does, with combining Latin letters and Hangul jamo joining for free; grapheme mode becomes the default and codepoint mode stays for long-form TTS (500-codepoint cap in both). 2/10 tasks.
-- [ ] [Extract the engine into the phonocompressor npm package](./tracks/engine-package_20261213/index.md) (`engine-package_20261213`, [#112](https://github.com/jordanpg/phonocompressor/issues/112), part of [#1](https://github.com/jordanpg/phonocompressor/issues/1)): move the binding and the framework-free Worker/`EngineClient` into `packages/phonocompressor/`, consumed by `web/` through a root aube workspace with per-project lockfiles; publish-ready (pack checks, consumer smoke test, dry-run publish workflow) but not published. 0/9 tasks.
+- [x] [Extract the engine into the phonocompressor npm package](./tracks/engine-package_20261213/index.md) (`engine-package_20261213`, [#112](https://github.com/jordanpg/phonocompressor/issues/112), part of [#1](https://github.com/jordanpg/phonocompressor/issues/1)): move the binding and the framework-free Worker/`EngineClient` into `packages/phonocompressor/`, consumed by `web/` through a root aube workspace with per-project lockfiles; publish-ready (pack checks, consumer smoke test, dry-run publish workflow) but not published. 9/9 tasks; complete (follow-up [#125](https://github.com/jordanpg/phonocompressor/issues/125), the first publish).
 
 - [x] [Scaffold the Svelte front end](./tracks/_archive/web-scaffold_20261129/index.md) (`web-scaffold_20261129`, [#88](https://github.com/jordanpg/phonocompressor/issues/88), part of [#1](https://github.com/jordanpg/phonocompressor/issues/1)): `web/` as a standalone aube project (Svelte 5 + Vite 8, no SvelteKit) at parity with the wasm test page, with a framework-free engine Worker, mise tasks and Prettier/ESLint. 7/7 tasks; complete (follow-up [#96](https://github.com/jordanpg/phonocompressor/issues/96)).
 
@@ -48,7 +48,7 @@ Each guide starts with a "phonocompressor overrides" section; the repo's tool co
 
 - Phases 0–1 done: native CLI works end to end on `eleven_flash_v2_5`; `eleven_multilingual_v2` has a calibrated profile too (`--model`).
 - Phase 2 partly done (KN G2P shipped; reading model N not started).
-- Phase 3: WASM binding built (`wasm-binding_20261125`); front end scaffolded (`web-scaffold_20261129`, #88); the real UI and deploy follow.
+- Phase 3: WASM binding built (`wasm-binding_20261125`); front end scaffolded (`web-scaffold_20261129`, #88); the engine is the `phonocompressor` npm package (`engine-package_20261213`, #112), publish-ready; the real UI follows.
 - Data format 3 (`shrink-data_20261128`, #3): `phono.bin` is 5.8 MB, 3.0 MB gzipped (was 12.6 / 7.0), using a G2P context trie with 10-bit quantized values. Released as [`phono-data/v3.0.0`](https://github.com/jordanpg/phonocompressor/releases/tag/phono-data/v3.0.0) and served by Pages.
 - Runtime data published as `phono-data/vX.Y.Z` GitHub Releases, built in CI from the tag (`data-release_20261127`, [`docs/RELEASES.md`](../docs/RELEASES.md)); first release [`phono-data/v2.0.0`](https://github.com/jordanpg/phonocompressor/releases/tag/phono-data/v2.0.0).
 
@@ -57,7 +57,7 @@ Each guide starts with a "phonocompressor overrides" section; the repo's tool co
 ```sh
 mise run data                                          # build data/generated/phono.bin
 mise run phono compress 'bad dream'                    # use the engine
-mise run ci                                            # fmt:check, lint, test, wasm32 check (= CI on main)
+mise run ci                                            # fmt:check, lint, test, wasm32, package and web checks (= CI on main)
 mise run ci:affected                                   # the same, only in projects changed since origin/main
 mise run phono eval                                    # engine regression check
 mise run //crates/builder:repro                        # check two phono.bin builds are byte-identical

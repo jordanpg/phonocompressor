@@ -4,7 +4,7 @@
 **Spec:** [spec.md](./spec.md)
 **Issue:** [#112](https://github.com/jordanpg/phonocompressor/issues/112) (sub-issue of [#1](https://github.com/jordanpg/phonocompressor/issues/1))
 **Created:** 2026-12-13
-**Status:** [~] In Progress
+**Status:** [x] Complete
 
 ## Overview
 
@@ -104,7 +104,7 @@ The package can be packed, installed and used outside this repo, and a dry run o
 ### Verification
 
 - [x] The pack checks, smoke test and parity pass locally and in CI on the PR (PR #126, 6aee63a)
-- [ ] After merge: one `workflow_dispatch` dry run of `publish-npm.yml` passes
+- [ ] After merge: one `workflow_dispatch` dry run of `publish-npm.yml` passes (needs the workflow on `main`)
 
 ## Phase 4: Docs
 
@@ -122,10 +122,10 @@ The package can be packed, installed and used outside this repo, and a dry run o
 
 ## Final Verification
 
-- [ ] All acceptance criteria met
-- [ ] `mise run ci` and the `wasm` job pass
-- [ ] Documentation updated
-- [ ] Ready for review
+- [x] All acceptance criteria met (the publish workflow's dispatch dry run waits for merge)
+- [x] `mise run ci` (locally, 2026-12-16) and the `wasm` job (PR #126) pass
+- [x] Documentation updated
+- [x] Ready for review (PR #126)
 
 ---
 

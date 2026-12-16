@@ -2,9 +2,9 @@
   "id": "engine-package_20261213",
   "title": "Extract the engine into the phonocompressor npm package",
   "type": "feature",
-  "status": "in_progress",
+  "status": "complete",
   "created": "2026-12-13T00:00:00Z",
-  "updated": "2026-12-16T22:00:00Z",
+  "updated": "2026-12-16T22:15:00Z",
   "issue": 112,
   "parent_issue": 1,
   "task_issues": {
@@ -40,7 +40,8 @@
     "886057c: test: run parity and a consumer smoke test on the packed package (engine-package_20261213)",
     "11a9dbb: test: wait for Chrome to exit before removing its profile in the smoke test (engine-package_20261213)",
     "f8cd54c: ci: add the npm publish workflow for the engine package, dry run only for now (engine-package_20261213)",
-    "c15082c: docs: document the phonocompressor package and the aube workspace (engine-package_20261213)"
+    "c15082c: docs: document the phonocompressor package and the aube workspace (engine-package_20261213)",
+    "50d4ba3: chore(conductor): mark task 4.1 complete (engine-package_20261213)"
   ],
   "follow_ups": [
     125

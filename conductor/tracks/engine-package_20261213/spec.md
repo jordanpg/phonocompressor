@@ -3,7 +3,7 @@
 **Track ID:** engine-package_20261213
 **Type:** Feature
 **Created:** 2026-12-13
-**Status:** Draft
+**Status:** Complete
 **Issue:** [#112 Extract the engine into the phonocompressor npm package](https://github.com/jordanpg/phonocompressor/issues/112), a sub-issue of [#1 Ship the WASM web tool](https://github.com/jordanpg/phonocompressor/issues/1)
 
 ## Summary
@@ -24,14 +24,14 @@ As a developer embedding phonocompressor in a web page (first of all `web/`), I 
 
 ## Acceptance Criteria
 
-- [ ] **Workspace.** A root `aube-workspace.yaml` lists `web` and `packages/*` with `sharedWorkspaceLockfile: false`: each project keeps its own lockfile, and there is no root lockfile. Frozen installs work. `mise run --affected` selects the package and `web` for a `crates/wasm` or `crates/core` change, selects `web` for a package change, and selects neither for a `tools/` change.
-- [ ] **Package.** `packages/phonocompressor/` is ESM-only (`type: module`) and built with tsc to `dist/` (JS, `.d.ts`, source maps) with the wasm-bindgen output included. Exports:
+- [x] **Workspace.** A root `aube-workspace.yaml` lists `web` and `packages/*` with `sharedWorkspaceLockfile: false`: each project keeps its own lockfile, and there is no root lockfile. Frozen installs work. `mise run --affected` selects the package and `web` for a `crates/wasm` or `crates/core` change, selects `web` for a package change, and selects neither for a `tools/` change.
+- [x] **Package.** `packages/phonocompressor/` is ESM-only (`type: module`) and built with tsc to `dist/` (JS, `.d.ts`, source maps) with the wasm-bindgen output included. Exports:
   - `phonocompressor`: `EngineClient`, `CompressOptions`, `Guess`, `Startup`, `CompressResult` and `DATA_FORMAT`;
   - `phonocompressor/binding`: the raw `Engine`, `initSync` and `version`, for Node or custom hosts.
 
   It uses no Vite-only syntax: the Worker and the `.wasm` load through `new URL(..., import.meta.url)`.
-- [ ] **`web/` consumes it.** `web/` depends on `phonocompressor: workspace:*`, and the `paths` mapping and the `target/wasm-pkg` `fs.allow` entry are gone. Dev, build, preview and `?bench` behave as before, with top guesses matching the CLI. The engine module is gone from `web/src/lib/`. The dev hints (which mise task to run) move into `web/`. The notices plugins take the binding's notices from the package.
-- [ ] **Publish-ready.** `package.json` has:
+- [x] **`web/` consumes it.** `web/` depends on `phonocompressor: workspace:*`, and the `paths` mapping and the `target/wasm-pkg` `fs.allow` entry are gone. Dev, build, preview and `?bench` behave as before, with top guesses matching the CLI. The engine module is gone from `web/src/lib/`. The dev hints (which mise task to run) move into `web/`. The notices plugins take the binding's notices from the package.
+- [x] **Publish-ready.** `package.json` has:
   - a `version` equal to the Cargo workspace version, checked by a task;
   - Apache-2.0, `repository`, `files` and `exports`.
 
@@ -40,14 +40,14 @@ As a developer embedding phonocompressor in a web page (first of all `web/`), I 
   - a LICENSE, and `third-party-notices.html` for the `.wasm`'s crates.
 
   `aube pack --dry-run` gives exactly the expected file list, and publint and `@arethetypeswrong/cli` pass.
-- [ ] **Consumer smoke test.** The packed tarball is installed into a throwaway Vite app outside the workspace, which builds and runs one `compress` in headless Chrome, and the result matches the CLI. The parity check (`cases.json` against `phono compress --json`) moves into the package and runs on `phonocompressor/binding`. Both run in CI's `wasm` job; the pack checks run in `ci` / `ci:affected`.
-- [ ] **Publish workflow.** `.github/workflows/publish-npm.yml`, with actions pinned by SHA:
+- [x] **Consumer smoke test.** The packed tarball is installed into a throwaway Vite app outside the workspace, which builds and runs one `compress` in headless Chrome, and the result matches the CLI. The parity check (`cases.json` against `phono compress --json`) moves into the package and runs on `phonocompressor/binding`. Both run in CI's `wasm` job; the pack checks run in `ci` / `ci:affected`.
+- [x] **Publish workflow.** `.github/workflows/publish-npm.yml`, with actions pinned by SHA:
   - on a `phonocompressor/v*` tag, a real publish with `--provenance`;
   - on `workflow_dispatch`, always a dry run;
   - checks that the tag matches the package version, and builds from a clean checkout.
 
   No tag is pushed and no npm credentials are created in this track. The dispatch dry run is run once after merge.
-- [ ] **Docs.**
+- [x] **Docs.**
   - `tech-stack.md`: the package and workspace rows, the `web/` section, and decisions for the workspace layout and the package;
   - the TypeScript style guide's engine boundary, now the package;
   - `workflow.md` commands and gates;
