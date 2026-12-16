@@ -34,10 +34,16 @@ description = "Check that package.json's version equals the Cargo workspace vers
 depends = [":install"]
 run = "aube run version:check"
 
+# Packs the package as it would be published: the tarball's file list, publint and attw.
+[tasks.pack]
+description = "Pack the package and check the tarball (file list, publint, attw)"
+depends = [":build"]
+run = "aube run pack:check"
+
 # tsc type-checks as it emits, so the build is the check.
 [tasks.check]
-description = "Type-check and build the package, and check its version"
-depends = [":build", ":version"]
+description = "Type-check and build the package, check its version, and check the packed tarball"
+depends = [":build", ":version", ":pack"]
 
 # --- Formatting & linting; the root fmt, fmt:check and lint run these too ---
 # Prettier at 100 columns, as in web/ (.prettierrc.json). hk's pre-commit also runs it on staged
