@@ -1,5 +1,5 @@
 <script lang="ts">
-  import type { CountUnit, Guess } from "./engine/client";
+  import type { CountUnit, Guess } from "phonocompressor";
   import { secs } from "./format";
 
   interface Props {

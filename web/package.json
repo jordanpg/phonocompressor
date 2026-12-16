@@ -2,10 +2,10 @@
   "name": "phonocompressor-web",
   "private": true,
   "version": "0.0.0",
-  "description": "phonocompressor web tool: Svelte + Vite over the phono-wasm binding",
+  "description": "phonocompressor web tool: Svelte + Vite over the phonocompressor engine package",
   "license": "Apache-2.0",
   "type": "module",
-  "packageManager": "aube@2.11.0",
+  "packageManager": "aube@2.12.0",
   "scripts": {
     "dev": "vite",
     "build": "vite build",
@@ -14,6 +14,9 @@
     "fmt": "prettier --write .",
     "fmt:check": "prettier --check .",
     "lint": "eslint ."
+  },
+  "dependencies": {
+    "phonocompressor": "workspace:*"
   },
   "devDependencies": {
     "@eslint/js": "^10.0.1",

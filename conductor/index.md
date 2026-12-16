@@ -19,7 +19,7 @@ Tickets: [issues](https://github.com/jordanpg/phonocompressor/issues) (public) o
 - [General](./code_styleguides/general.md)
 - [Rust](./code_styleguides/rust.md)
 - [Python](./code_styleguides/python.md) (`tools/` harness)
-- [TypeScript](./code_styleguides/typescript.md) (planned web tool)
+- [TypeScript](./code_styleguides/typescript.md) (`packages/phonocompressor`, `web/`)
 
 Each guide starts with a "phonocompressor overrides" section; the repo's tool configs (`rustfmt.toml`, `[tool.ruff]`, the `mise.toml` tasks at the root and in `tools/`) win over the guides.
 
@@ -35,6 +35,8 @@ Each guide starts with a "phonocompressor overrides" section; the repo's tool co
 
 ## Archived Tracks
 
+- [x] [Extract the engine into the phonocompressor npm package](./tracks/_archive/engine-package_20261213/index.md) (`engine-package_20261213`, [#112](https://github.com/jordanpg/phonocompressor/issues/112), part of [#1](https://github.com/jordanpg/phonocompressor/issues/1)): move the binding and the framework-free Worker/`EngineClient` into `packages/phonocompressor/`, consumed by `web/` through a root aube workspace with per-project lockfiles; publish-ready (pack checks, consumer smoke test, dry-run publish workflow) but not published. 9/9 tasks; complete (follow-up [#125](https://github.com/jordanpg/phonocompressor/issues/125), the first publish).
+
 - [x] [Shrink phono.bin](./tracks/_archive/shrink-data_20261128/index.md) (`shrink-data_20261128`, [#3](https://github.com/jordanpg/phonocompressor/issues/3), part of [#1](https://github.com/jordanpg/phonocompressor/issues/1)): lossless context-trie layout for the G2P tables (format v3), then quantized log-probs and entropy pruning, each gated on held-out accuracy and `phono eval`; released as [`phono-data/v3.0.0`](https://github.com/jordanpg/phonocompressor/releases/tag/phono-data/v3.0.0). 8/9 tasks, 1 dropped (pruning not adopted); complete.
 
 - [x] [Publish the runtime data release](./tracks/_archive/data-release_20261127/index.md) (`data-release_20261127`, [#9](https://github.com/jordanpg/phonocompressor/issues/9)): byte-reproducible `phono.bin` published as `phono-data/vX.Y.Z` GitHub Releases (gzip, manifest, data notices, checksums), a tag ruleset, and `docs/RELEASES.md` as the contract for the web tool. 8/8 tasks, complete; first release [`phono-data/v2.0.0`](https://github.com/jordanpg/phonocompressor/releases/tag/phono-data/v2.0.0).
@@ -47,7 +49,7 @@ Each guide starts with a "phonocompressor overrides" section; the repo's tool co
 
 - Phases 0–1 done: native CLI works end to end on `eleven_flash_v2_5`; `eleven_multilingual_v2` has a calibrated profile too (`--model`).
 - Phase 2 partly done (KN G2P shipped; reading model N not started).
-- Phase 3: WASM binding built (`wasm-binding_20261125`); front end scaffolded (`web-scaffold_20261129`, #88); the real UI and deploy follow.
+- Phase 3: WASM binding built (`wasm-binding_20261125`); front end scaffolded (`web-scaffold_20261129`, #88); the engine is the `phonocompressor` npm package (`engine-package_20261213`, #112), publish-ready; the real UI follows.
 - Data format 3 (`shrink-data_20261128`, #3): `phono.bin` is 5.8 MB, 3.0 MB gzipped (was 12.6 / 7.0), using a G2P context trie with 10-bit quantized values. Released as [`phono-data/v3.0.0`](https://github.com/jordanpg/phonocompressor/releases/tag/phono-data/v3.0.0) and served by Pages.
 - Runtime data published as `phono-data/vX.Y.Z` GitHub Releases, built in CI from the tag (`data-release_20261127`, [`docs/RELEASES.md`](../docs/RELEASES.md)); first release [`phono-data/v2.0.0`](https://github.com/jordanpg/phonocompressor/releases/tag/phono-data/v2.0.0).
 
@@ -56,7 +58,7 @@ Each guide starts with a "phonocompressor overrides" section; the repo's tool co
 ```sh
 mise run data                                          # build data/generated/phono.bin
 mise run phono compress 'bad dream'                    # use the engine
-mise run ci                                            # fmt:check, lint, test, wasm32 check (= CI on main)
+mise run ci                                            # fmt:check, lint, test, wasm32, package and web checks (= CI on main)
 mise run ci:affected                                   # the same, only in projects changed since origin/main
 mise run phono eval                                    # engine regression check
 mise run //crates/builder:repro                        # check two phono.bin builds are byte-identical

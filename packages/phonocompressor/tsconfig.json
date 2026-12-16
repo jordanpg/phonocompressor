@@ -1,0 +1,38 @@
+{
+  // The package: src/ compiled by tsc to dist/ as ESM with declarations, without a bundler, so
+  // each module (the Worker included) stays its own file. Strict settings from the TypeScript
+  // style guide.
+  "compilerOptions": {
+    "target": "es2023",
+    // ESNext.Disposable: the binding's Engine declares [Symbol.dispose] (wasm-bindgen).
+    "lib": ["ES2023", "ESNext.Disposable", "DOM", "DOM.Iterable"],
+    "module": "nodenext",
+    "moduleResolution": "nodenext",
+    "types": [],
+    "rootDir": "src",
+    // gen/ holds the binding and data-format.js (scripts/gen.mjs): src/ imports them as siblings,
+    // as they are in dist/.
+    "rootDirs": ["src", "gen"],
+    "outDir": "dist",
+    "declaration": true,
+    "declarationMap": true,
+    "sourceMap": true,
+
+    "verbatimModuleSyntax": true,
+    "isolatedModules": true,
+    "moduleDetection": "force",
+
+    "strict": true,
+    "noImplicitAny": true,
+    "strictNullChecks": true,
+    "strictFunctionTypes": true,
+    "strictBindCallApply": true,
+    "strictPropertyInitialization": true,
+    "noImplicitThis": true,
+    "alwaysStrict": true,
+    "noUncheckedIndexedAccess": true,
+    "noImplicitReturns": true,
+    "noFallthroughCasesInSwitch": true
+  },
+  "include": ["src"]
+}

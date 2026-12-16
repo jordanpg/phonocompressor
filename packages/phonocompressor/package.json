@@ -1,0 +1,72 @@
+{
+  "name": "phonocompressor",
+  "version": "0.1.0",
+  "description": "phonocompressor's engine for web pages: turns an English phrase into a very short Unicode string that ElevenLabs text-to-speech reads as the phrase. WebAssembly in a Web Worker.",
+  "keywords": [
+    "text-to-speech",
+    "tts",
+    "elevenlabs",
+    "phonetic",
+    "unicode",
+    "transliteration",
+    "webassembly",
+    "wasm",
+    "web-worker"
+  ],
+  "homepage": "https://github.com/jordanpg/phonocompressor/tree/main/packages/phonocompressor#readme",
+  "bugs": {
+    "url": "https://github.com/jordanpg/phonocompressor/issues"
+  },
+  "repository": {
+    "type": "git",
+    "url": "git+https://github.com/jordanpg/phonocompressor.git",
+    "directory": "packages/phonocompressor"
+  },
+  "license": "Apache-2.0",
+  "type": "module",
+  "sideEffects": [
+    "./dist/worker.js"
+  ],
+  "exports": {
+    ".": {
+      "types": "./dist/index.d.ts",
+      "default": "./dist/index.js"
+    },
+    "./binding": {
+      "types": "./dist/binding.d.ts",
+      "default": "./dist/binding.js"
+    },
+    "./third-party-notices.html": "./dist/third-party-notices.html",
+    "./package.json": "./package.json"
+  },
+  "files": [
+    "dist",
+    "src"
+  ],
+  "engines": {
+    "node": ">=20"
+  },
+  "packageManager": "aube@2.12.0",
+  "scripts": {
+    "gen": "node scripts/gen.mjs",
+    "build": "node scripts/build.mjs",
+    "fmt": "prettier --write .",
+    "fmt:check": "prettier --check .",
+    "lint": "eslint .",
+    "pack:check": "node scripts/pack.mjs",
+    "test:consumer": "node test/consumer.mjs",
+    "test:parity": "node test/parity.mjs",
+    "test:smoke": "node test/smoke.mjs",
+    "version:check": "node scripts/check-version.mjs"
+  },
+  "devDependencies": {
+    "@arethetypeswrong/cli": "^0.18.6",
+    "@eslint/js": "^10.0.1",
+    "eslint": "^10.16.0",
+    "globals": "^17.14.0",
+    "prettier": "^3.10.1",
+    "publint": "^0.3.25",
+    "typescript": "~6.0.3",
+    "typescript-eslint": "^8.74.0"
+  }
+}

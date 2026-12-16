@@ -9,7 +9,7 @@
 //! budgets, ranking order, agreement between commands, error messages), not exact answers. A few
 //! quality floors in `compress` are the exception.
 //!
-//! Phrases and fixtures are public or made up, as in `crates/wasm/parity/cases.json`: never
+//! Phrases and fixtures are public or made up, as in `packages/phonocompressor/test/cases.json`: never
 //! anything from `sample/`.
 
 mod commands;

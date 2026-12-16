@@ -7,6 +7,10 @@ settings:
 importers:
 
   .:
+    dependencies:
+      phonocompressor:
+        specifier: workspace:*
+        version: link:../packages/phonocompressor
     devDependencies:
       '@eslint/js':
         specifier: ^10.0.1

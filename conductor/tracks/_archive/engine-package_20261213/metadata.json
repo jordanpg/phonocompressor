@@ -1,0 +1,49 @@
+{
+  "id": "engine-package_20261213",
+  "title": "Extract the engine into the phonocompressor npm package",
+  "type": "feature",
+  "status": "complete",
+  "created": "2026-12-13T00:00:00Z",
+  "updated": "2026-12-16T22:15:00Z",
+  "issue": 112,
+  "parent_issue": 1,
+  "task_issues": {
+    "1.1": 113,
+    "1.2": 114,
+    "2.1": 115,
+    "2.2": 116,
+    "3.1": 117,
+    "3.2": 118,
+    "3.3": 119,
+    "3.4": 120,
+    "4.1": 121
+  },
+  "phases": {
+    "total": 4,
+    "completed": 4
+  },
+  "tasks": {
+    "total": 9,
+    "completed": 9
+  },
+  "current_phase": 4,
+  "current_task": "4.1",
+  "commits": [
+    "ac3f0f3: build: add the phonocompressor package skeleton, linked from web (engine-package_20261213)",
+    "3a77740: build: restore the aube workspace on aube 2.12.0 (engine-package_20261213)",
+    "dfa4de9: build: wire the phonocompressor package into mise (engine-package_20261213)",
+    "2213458: feat(web): move the engine into the phonocompressor package (engine-package_20261213)",
+    "7f3d841: feat(web): take the notices from the engine package and add dev hints (engine-package_20261213)",
+    "d05f900: build: add the package's npm metadata, readme, license and version check (engine-package_20261213)",
+    "2ca70c2: build: check the packed tarball with a file list, publint and attw (engine-package_20261213)",
+    "53787fe: build: derive the pack check's expected files from src/ and gen/ (engine-package_20261213)",
+    "886057c: test: run parity and a consumer smoke test on the packed package (engine-package_20261213)",
+    "11a9dbb: test: wait for Chrome to exit before removing its profile in the smoke test (engine-package_20261213)",
+    "f8cd54c: ci: add the npm publish workflow for the engine package, dry run only for now (engine-package_20261213)",
+    "c15082c: docs: document the phonocompressor package and the aube workspace (engine-package_20261213)",
+    "50d4ba3: chore(conductor): mark task 4.1 complete (engine-package_20261213)"
+  ],
+  "follow_ups": [
+    125
+  ]
+}

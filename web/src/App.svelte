@@ -3,7 +3,7 @@
   import Bench from "./lib/Bench.svelte";
   import CompressForm from "./lib/CompressForm.svelte";
   import Results from "./lib/Results.svelte";
-  import type { CompressOptions, CompressResult, CountUnit } from "./lib/engine/client";
+  import type { CompressOptions, CompressResult, CountUnit } from "phonocompressor";
   import { BenchState } from "./lib/bench.svelte";
   import { EngineState } from "./lib/engine-state.svelte";
   import { secs, size } from "./lib/format";

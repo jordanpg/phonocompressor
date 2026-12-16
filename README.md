@@ -37,7 +37,7 @@ The full design, experiment write-ups and decision history are in [`docs/PLAN.md
 
 ## Status
 
-The native CLI works end to end (about 1.5–3 s per phrase in release). The browser binding (`crates/wasm`) works too: it returns the same guesses as the CLI and runs in Chrome and Firefox, about 0.4 s to start and 2–6 s for a first search (see PLAN.md, Phase 3). The web front end (`web/`, Svelte + Vite) is scaffolded: it does what the binding's test page does, with the engine in a Web Worker. Its real UI is not built yet; `.github/workflows/pages.yml` deploys it to GitHub Pages on a manual run.
+The native CLI works end to end (about 1.5–3 s per phrase in release). The browser binding (`crates/wasm`) works too: it returns the same guesses as the CLI and runs in Chrome and Firefox, about 0.4 s to start and 2–6 s for a first search (see PLAN.md, Phase 3). The npm package `phonocompressor` (`packages/phonocompressor`) wraps it in a Web Worker client for any web page; it is ready to publish but not on npm yet. The web front end (`web/`, Svelte + Vite) is scaffolded on that package: it does what the binding's test page does, with the engine in a Web Worker. Its real UI is not built yet; `.github/workflows/pages.yml` deploys it to GitHub Pages on a manual run.
 
 **Scope today:** the engine targets two ElevenLabs models, each calibrated against its own recorded output:
 
@@ -55,8 +55,9 @@ Against a set of hand-made reference messages (34 samples, Whisper transcripts o
 | `crates/core` | Phone features, G2P, reader, scorer, search. No I/O; builds for `wasm32`. |
 | `crates/builder` | Builds `data/generated/phono.bin` from Phoible, CMUdict, the G2P model and the transliteration table. |
 | `crates/cli` | The `phono` command-line tool. |
-| `crates/wasm` | Browser binding (wasm-bindgen): `Engine` and a typed `compress()`, plus a test page (`www/`) and a parity check against the CLI (`parity/`). |
-| `web/` | The web tool (TypeScript, Svelte 5, Vite 8; aube): for now the test page's features, with the engine in a Web Worker. |
+| `crates/wasm` | Browser binding (wasm-bindgen): `Engine` and a typed `compress()`, plus a test page (`www/`). |
+| `packages/phonocompressor` | The npm package `phonocompressor`: the binding plus `EngineClient`, which runs it in a Web Worker. Its tests check the packed tarball against the CLI. |
+| `web/` | The web tool (TypeScript, Svelte 5, Vite 8): for now the test page's features, over the `phonocompressor` package. `web/` and `packages/*` form an aube workspace (`aube-workspace.yaml`), each with its own lockfile. |
 | `tools/` | Python harness (uv): ElevenLabs synthesis, local Whisper/wav2vec2 transcription, experiment reports. |
 | `tools/experiments/` | Experiment definitions (`exp0`–`exp9`). |
 | `docs/PLAN.md` | Design, results and decisions. |
@@ -73,7 +74,7 @@ cd phonocompressor
 mise run data      # build data/generated/phono.bin (~15 s; skipped when it is up to date)
 ```
 
-Tasks are split across mise configs: the root (`data`, `phono`, `fmt`, `fmt:check`, `lint`, `test`, `ci`, `ci:affected`, `hooks`), the harness in `tools/`, each crate in `crates/` (`lint`, `test`; the CLI's `e2e`, and the binding's build tasks too), and the web tool in `web/`. Project tasks are named by path, such as `mise run //tools:synth`; `mise tasks --all` lists them all. Each task installs the tools it needs on first run; `mise install --monorepo` installs them all up front. `mise run ci` runs the format, lint, test, wasm32 and web checks that GitHub Actions runs (CI also runs `//crates/cli:e2e` and the wasm parity check), and `mise run ci:affected` runs them only in the projects changed since `origin/main` (and the ones that depend on them). `mise run hooks` turns on the git hooks (`hk.pkl`): each commit formats and lints its staged files, and each push runs `ci:affected`. The `post-checkout` hook sets up each new git worktree from the main checkout: it symlinks the gitignored `fnox.toml`, `sample/` and `.cache/harness/` (so secrets and paid TTS clips are shared) and clones the submodules from the main checkout's copies. For a worktree made before the hook existed, run `.githooks/post-checkout 0000000000000000000000000000000000000000 HEAD 1` from its root.
+Tasks are split across mise configs: the root (`data`, `phono`, `fmt`, `fmt:check`, `lint`, `test`, `ci`, `ci:affected`, `hooks`), the harness in `tools/`, each crate in `crates/` (`lint`, `test`; the CLI's `e2e`, and the binding's build tasks too), the npm package in `packages/phonocompressor/`, and the web tool in `web/`. Project tasks are named by path, such as `mise run //tools:synth`; `mise tasks --all` lists them all. Each task installs the tools it needs on first run; `mise install --monorepo` installs them all up front. `mise run ci` runs the format, lint, test, wasm32, npm package and web checks that GitHub Actions runs (CI also runs `//crates/cli:e2e`, and parity and a browser smoke test on the packed npm package), and `mise run ci:affected` runs them only in the projects changed since `origin/main` (and the ones that depend on them). `mise run hooks` turns on the git hooks (`hk.pkl`): each commit formats and lints its staged files, and each push runs `ci:affected`. The `post-checkout` hook sets up each new git worktree from the main checkout: it symlinks the gitignored `fnox.toml`, `sample/` and `.cache/harness/` (so secrets and paid TTS clips are shared) and clones the submodules from the main checkout's copies. For a worktree made before the hook existed, run `.githooks/post-checkout 0000000000000000000000000000000000000000 HEAD 1` from its root.
 
 ### CLI
 
@@ -126,23 +127,42 @@ Options: `model` (default `eleven_flash_v2_5`), `budget` (1–30, default 6), `c
 mise run //crates/wasm:build     # target/wasm-pkg: .wasm, JS glue, .d.ts, third-party notices
 mise run //crates/wasm:notices   # just the notices: third-party-notices.html (cargo-about); --out <file>
 mise run //crates/wasm:check     # phono-core and phono-wasm build for wasm32
-mise run //crates/wasm:parity    # same guesses as `phono compress --json` on crates/wasm/parity/cases.json (Node)
 mise run //crates/wasm:serve     # test page at http://127.0.0.1:8000/; open /?bench to time it
 ```
 
+### npm package
+
+`packages/phonocompressor` is the binding as an npm package, `phonocompressor`, for any web page: `EngineClient` runs the engine in a module Web Worker, and `phonocompressor/binding` exposes the raw `Engine` for Node or a custom host. The page hosts `phono.bin` itself, from the `phono-data` release whose major equals the package's `DATA_FORMAT`. Its [README](packages/phonocompressor/README.md) covers usage, hosting the data and bundlers. It isn't on npm yet ([#125](https://github.com/jordanpg/phonocompressor/issues/125)); releases will be tagged `phonocompressor/vX.Y.Z` ([docs/RELEASES.md](docs/RELEASES.md)).
+
+```js
+import { EngineClient } from "phonocompressor";
+
+const engine = new EngineClient("/phono.bin");
+await engine.ready;
+const { guesses } = await engine.request("bad dream", { topN: 5 });
+```
+
+```sh
+mise run //packages/phonocompressor:build   # dist/ (builds the binding first)
+mise run //packages/phonocompressor:check   # build, version check, pack check (file list, publint, attw)
+mise run //packages/phonocompressor:e2e     # the packed tarball vs `phono compress --json`: parity (Node) and a smoke test (Chrome; needs phono.bin)
+```
+
+The smoke test installs the tarball into a throwaway Vite app under `target/`, builds and serves it, and runs one compress in headless Chrome: it launches `CHROME_BIN`, or `google-chrome` or `chromium` from `PATH`, or attaches to a running Chrome at `CHROME_CDP` (`http://host:port`).
+
 ### Web tool
 
-`web/` is the browser front end: TypeScript, Svelte 5 and Vite 8 (no SvelteKit), with [aube](https://aube.sh/) as its package manager. For now it does what the binding's test page does, plus the budget's unit: a phrase, the unit (graphemes or codepoints), a budget and a result count; the results table, with each guess's length in that unit; the start-up times; and `?bench`, which times the four parity phrases and sets `window.benchResult`. The engine runs in a module Web Worker (`web/src/lib/engine/`, no Svelte in it), and the app imports the binding as `phonocompressor`, which points at `target/wasm-pkg` until it is published as a package.
+`web/` is the browser front end: TypeScript, Svelte 5 and Vite 8 (no SvelteKit), with [aube](https://aube.sh/) as its package manager. For now it does what the binding's test page does, plus the budget's unit: a phrase, the unit (graphemes or codepoints), a budget and a result count; the results table, with each guess's length in that unit; the start-up times; and `?bench`, which times the four parity phrases and sets `window.benchResult`. The engine is the `phonocompressor` package, a `workspace:*` dependency, so the app uses the same `EngineClient` and Worker as any other page.
 
 ```sh
 mise run data                    # phono.bin, which dev and preview serve at /phono.bin
-mise run //web:dev               # http://localhost:5173/ with hot reload (builds the binding first)
+mise run //web:dev               # http://localhost:5173/ with hot reload (builds the engine package first)
 mise run //web:check             # svelte-check, then vite build into web/dist
 mise run //web:preview           # serve the build at http://localhost:4173/; open /?bench to time it
 mise run //web:lint              # ESLint; //web:fmt runs Prettier
 ```
 
-The build (`web/dist`) works from any path, such as `/phonocompressor/` on GitHub Pages. It includes the third-party notices (the binding's, plus the npm packages the build bundled; see `THIRD_PARTY.md`) but not `phono.bin`, which a deploy adds from a `phono-data` release. The `pages` workflow (manual runs only) builds it, adds the newest `phono-data` release for the current data format, unpacked, and deploys it to https://jordanpg.github.io/phonocompressor/.
+The build (`web/dist`) works from any path, such as `/phonocompressor/` on GitHub Pages. It includes the third-party notices (the engine package's, plus the npm packages the build bundled; see `THIRD_PARTY.md`) but not `phono.bin`, which a deploy adds from a `phono-data` release. The `pages` workflow (manual runs only) builds it, adds the newest `phono-data` release for the current data format, unpacked, and deploys it to https://jordanpg.github.io/phonocompressor/.
 
 ### Test harness
 

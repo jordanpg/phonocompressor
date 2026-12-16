@@ -1,0 +1,7 @@
+# aube workspace: web/ and the npm packages in packages/. Each project keeps its own aube-lock.yaml
+# and there is no root lockfile: a root lockfile would select every project under
+# `mise run --affected`. Needs aube 2.12.0 or later to install from per-project lockfiles.
+packages:
+  - web
+  - "packages/*"
+sharedWorkspaceLockfile: false

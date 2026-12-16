@@ -1,5 +1,5 @@
 // The page's side of the engine Worker: starts it, sends `init` with the data file's URL, and
-// turns requests and answers into promises. No UI code, so it can move into a package as it is.
+// turns requests and answers into promises.
 
 import type {
   CompressOptions,
@@ -8,7 +8,7 @@ import type {
   StartupSizes,
   StartupTimings,
   ToWorker,
-} from "./protocol";
+} from "./protocol.js";
 
 export type { CompressOptions, Guess, StartupSizes, StartupTimings };
 
@@ -57,7 +57,8 @@ export class EngineClient {
       this.#rejectReady = reject;
     });
 
-    this.#worker = new Worker(new URL("./worker.ts", import.meta.url), { type: "module" });
+    // Bundlers find the Worker by this exact form and bundle it as its own entry.
+    this.#worker = new Worker(new URL("./worker.js", import.meta.url), { type: "module" });
     this.#worker.onmessage = ({ data: msg }: MessageEvent<FromWorker>) => {
       switch (msg.type) {
         case "ready":
@@ -76,11 +77,9 @@ export class EngineClient {
         }
       }
     };
-    // Fires when the Worker's script can't load or throws outside a request, e.g. a missing
-    // binding in dev.
+    // Fires when the Worker's script can't load or throws outside a request.
     this.#worker.onerror = (e: ErrorEvent) => {
-      const hint = import.meta.env.DEV ? " (did `mise run //crates/wasm:build` run?)" : "";
-      this.#fail(new Error(`${e.message || "the engine Worker failed to load"}${hint}`));
+      this.#fail(new Error(e.message || "the engine Worker failed to load"));
     };
 
     // A reply that can't be deserialized would otherwise leave its request pending forever.

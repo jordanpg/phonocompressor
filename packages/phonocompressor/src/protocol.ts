@@ -3,7 +3,7 @@
 // Page → Worker: one `init`, then any number of `compress` requests.
 // Worker → page: `ready` or `failed` once, after `init`; then `result` or `error` per request.
 
-import type { CompressOptions, Guess } from "phonocompressor";
+import type { CompressOptions, Guess } from "./phono_wasm.js";
 
 export type { CompressOptions, Guess };
 

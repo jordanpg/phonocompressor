@@ -1,11 +1,14 @@
-// Serves the two files the app fetches that Vite doesn't build: the data file and the binding's
-// third-party notices. `dev` serves both from where mise writes them; `build` copies the notices
+// Serves the two files the app fetches that Vite doesn't build: the data file and the engine
+// package's third-party notices (the .wasm's crates and phono.bin's data). `dev` serves both from
+// where mise writes them; `build` copies the notices
 // into dist/, with the npm packages the build bundled added (npm-notices.ts), and `preview` serves
 // phono.bin and leaves the notices to dist/. phono.bin stays out of dist/: the deploy adds it from
 // a phono-data release (docs/RELEASES.md).
 
 import { createReadStream, existsSync, readFileSync, statSync } from "node:fs";
 import type { IncomingMessage, ServerResponse } from "node:http";
+import { createRequire } from "node:module";
+import { dirname, join } from "node:path";
 import { pipeline } from "node:stream";
 import { fileURLToPath } from "node:url";
 import type { Plugin } from "vite";
@@ -13,6 +16,20 @@ import { type BundledModules, npmNotices } from "./npm-notices.ts";
 
 const REPO = fileURLToPath(new URL("../../", import.meta.url));
 const NOTICES = "third-party-notices.html";
+
+/**
+ * Where the engine package's `exports` put a file. Read from its package.json rather than
+ * resolved, so a missing dist/ gets the 404 with its fix instead of failing the config.
+ */
+function packageFile(subpath: string): string {
+  const manifest = createRequire(import.meta.url).resolve("phonocompressor/package.json");
+  const { exports } = JSON.parse(readFileSync(manifest, "utf8")) as {
+    exports?: Record<string, unknown>;
+  };
+  const target = exports?.[`./${subpath}`];
+  if (typeof target !== "string") throw new Error(`phonocompressor doesn't export ./${subpath}`);
+  return join(dirname(manifest), target);
+}
 // Where notices.mjs leaves room for the bundled npm packages: in the contents and after the crates.
 const TOC_MARK = "<!-- web-app:toc -->";
 const BODY_MARK = "<!-- web-app:body -->";
@@ -27,9 +44,9 @@ const FILES = [
   },
   {
     name: NOTICES,
-    path: `${REPO}target/wasm-pkg/${NOTICES}`,
+    path: packageFile(NOTICES),
     type: "text/html; charset=utf-8",
-    fix: "run `mise run //crates/wasm:build`",
+    fix: "run `mise run //packages/phonocompressor:build`",
   },
 ] as const;
 

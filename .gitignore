@@ -6,8 +6,12 @@ __pycache__/
 /tools/results/exp*.md
 /data/generated/
 fnox.toml
+/node_modules/
 /web/node_modules/
 /web/dist/
+/packages/*/node_modules/
+/packages/*/dist/
+/packages/*/gen/
 
 # Visual Studio Code
 .vscode/*

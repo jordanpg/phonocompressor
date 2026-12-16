@@ -13,7 +13,7 @@ description = "Lint this crate (clippy, warnings are errors)"
 extends = "cargo:lint"
 
 [tasks.test]
-description = "Run this crate's tests (native; parity checks the wasm build)"
+description = "Run this crate's tests (native; //packages/phonocompressor:parity checks the wasm build)"
 extends = "cargo:test"
 
 [tasks.check]
@@ -32,14 +32,6 @@ run = [
 [tasks.notices]
 description = "Write target/wasm-pkg/third-party-notices.html: licenses of the .wasm's crates (cargo-about) and phono.bin's data; --out, --data-only (just the data, for the phono-data release)"
 run = "node notices.mjs"
-
-[tasks.parity]
-description = "Check the wasm binding gives the same guesses as `phono compress --json` (Node; needs phono.bin)"
-depends = [":build"]
-run = [
-  "cargo build --release -q -p phono-cli",
-  "node parity/parity.mjs",
-]
 
 [tasks.serve]
 description = "Serve the wasm test page (crates/wasm/www) at http://127.0.0.1:8000/; --port, --host"
