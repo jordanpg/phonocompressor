@@ -217,7 +217,7 @@ The client checks the unpacked file rather than the `.gz`. Its checksum depends 
 - The `build` job checks out the tag with its submodules, fails unless the tag is `phonocompressor/v<package.json's version>`, and runs `mise run //packages/phonocompressor:check` from a clean checkout (no Rust cache on a tag): the binding with the notices license gate, the package build, the version check, and the pack check (file list, publint, attw). It packs the tarball, writes `SHA256SUMS`, runs `npm publish --dry-run` and uploads both as a workflow artifact.
 - The `publish` job runs only on a pushed tag. It alone has `id-token: write`, and it checks out no repository code: it downloads the artifact, checks `SHA256SUMS` and runs `npm publish --provenance --access public` with the npm CLI (aube 2.12 documents `--provenance` but not npm trusted publishing). npm authenticates the job by OIDC as the package's trusted publisher, so there is no npm token in the repository.
 
-**Dry runs** run the `build` job only, without publishing:
+**Dry runs** run the `build` job only, without publishing. While `package.json`'s version is already on npm, they skip `npm publish --dry-run`, which refuses a published version (on a tag that is an error):
 - automatically on pull requests that change the workflow;
 - by hand with `gh workflow run publish-npm.yml --ref <branch>`, which needs the workflow on `main`.
 
