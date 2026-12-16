@@ -29,8 +29,9 @@ config_roots = [
 # bare name matches at any depth: README.md covers web/ and the crates too. If a crate ever
 # includes its README in its docs (`#![doc = include_str!("../README.md")]`, which doctests
 # run), add a `!crates/<name>/README.md` exception. The npm package's README ships in its
-# tarball, and the pack check lists the tarball's files, so it has one. rustfmt.toml only affects fmt:check, which
-# ci:affected runs on the whole repo anyway. CI never runs hk (hk.pkl) or the git hooks.
+# tarball, and the pack check lists the tarball's files, so it has one. rustfmt.toml only affects
+# fmt:check, which ci:affected runs on the whole repo anyway. CI never runs hk (hk.pkl) or the git
+# hooks, and the release workflows run their own checks.
 affected_ignore = [
   "README.md",
   "THIRD_PARTY.md",
@@ -41,6 +42,7 @@ affected_ignore = [
   "rustfmt.toml",
   ".github/workflows/pages.yml",
   ".github/workflows/release-data.yml",
+  ".github/workflows/publish-npm.yml",
   "docs/**",
   "conductor/**",
   "!packages/phonocompressor/README.md",

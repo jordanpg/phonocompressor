@@ -1,0 +1,108 @@
+# npm releases of the engine package, `phonocompressor` (packages/phonocompressor). Pushing a
+# `phonocompressor/vX.Y.Z` tag builds the binding and the package from that tag alone, checks the
+# tag equals the package version (which `check` holds equal to the Cargo workspace version), runs
+# the pack checks and publishes the tarball to npm with provenance.
+#
+# Dry run: on workflow_dispatch, and on pull requests that change this workflow, the same build
+# runs, then `npm publish --dry-run` on the tarball, which is uploaded as a workflow artifact.
+# Nothing is published.
+#
+# Only the publish job can mint an OIDC token (provenance, npm trusted publishing), and it runs no
+# repo code: it downloads the build job's tarball, checks it and calls `npm publish`. The npm
+# credential (a trusted publisher or a token) is not set up yet; until it is, a tag fails there.
+name: publish-npm
+
+on:
+  push:
+    tags: ["phonocompressor/v*"]
+  pull_request:
+    paths:
+      - .github/workflows/publish-npm.yml
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+concurrency:
+  group: publish-npm-${{ github.ref }}
+  cancel-in-progress: ${{ github.event_name == 'pull_request' }}
+
+env:
+  CARGO_TERM_COLOR: always
+  CARGO_INCREMENTAL: 0
+
+jobs:
+  build:
+    name: build and check the package
+    runs-on: ubuntu-latest
+    timeout-minutes: 30
+    outputs:
+      version: ${{ steps.version.outputs.version }}
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          submodules: true
+          persist-credentials: false
+      - uses: jdx/mise-action@924e7c586e33d7d4bae9c14e26c5d22e2beb6e78 # v5.3.0
+      # No cache for a release: it's built from the tag alone.
+      - if: github.ref_type != 'tag'
+        uses: Swatinem/rust-cache@d1527c8f67ef9af357290475d4af4b0fab8f12e0 # v2.9.3
+        with:
+          shared-key: publish-npm
+      - id: version
+        name: "version: package.json's, which a tag must equal"
+        run: |
+          version="$(jq -r .version packages/phonocompressor/package.json)"
+          if [ "$GITHUB_REF_TYPE" = tag ] && [ "${GITHUB_REF_NAME#phonocompressor/v}" != "$version" ]; then
+            echo "::error::tag $GITHUB_REF_NAME doesn't match package.json's version $version"
+            exit 1
+          fi
+          echo "version=$version" >> "$GITHUB_OUTPUT"
+          echo "phonocompressor $version"
+      # Builds the binding (with the notices license gate) and the package, checks the version
+      # against Cargo.toml, and packs and checks the tarball (file list, publint, attw).
+      - run: mise run //packages/phonocompressor:check
+      - name: pack
+        working-directory: packages/phonocompressor
+        run: |
+          mkdir -p ../../target/npm
+          mise x -- aube pack --pack-destination ../../target/npm
+          cd ../../target/npm && sha256sum phonocompressor-*.tgz | tee SHA256SUMS
+      - name: npm publish --dry-run
+        working-directory: target/npm
+        run: npm publish "phonocompressor-$VERSION.tgz" --dry-run --access public
+        env:
+          VERSION: ${{ steps.version.outputs.version }}
+      - uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
+        with:
+          name: phonocompressor-npm-${{ steps.version.outputs.version }}
+          path: target/npm/
+          if-no-files-found: error
+
+  publish:
+    name: publish to npm
+    if: github.event_name == 'push' && github.ref_type == 'tag'
+    needs: build
+    runs-on: ubuntu-latest
+    timeout-minutes: 10
+    permissions:
+      contents: read
+      id-token: write
+    steps:
+      - uses: actions/download-artifact@9000827ccba6bdab643e8b6fd33ac0654aef8333 # v8.0.2
+        with:
+          name: phonocompressor-npm-${{ needs.build.outputs.version }}
+          path: npm
+      - uses: actions/setup-node@8fccf151e3ba8038c300f83b40c8fd1e94f9c5ce # v7.2.0
+        with:
+          node-version: "26"
+          registry-url: "https://registry.npmjs.org"
+          package-manager-cache: false
+      - name: check the tarball
+        working-directory: npm
+        run: sha256sum -c SHA256SUMS
+      - name: npm publish
+        working-directory: npm
+        run: npm publish "phonocompressor-$VERSION.tgz" --provenance --access public
+        env:
+          VERSION: ${{ needs.build.outputs.version }}
