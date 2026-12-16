@@ -1,7 +1,7 @@
 // Reactive wrapper around the engine client for the UI: whether the engine has started, its
 // start-up details, and the page's status line. Requests go straight to `client`.
 
-import { EngineClient, type Startup } from "./engine/client";
+import { EngineClient, type Startup } from "phonocompressor";
 
 export class EngineState {
   readonly client: EngineClient;

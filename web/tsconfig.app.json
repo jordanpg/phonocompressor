@@ -11,13 +11,6 @@
     "skipLibCheck": true,
     "sourceMap": true,
 
-    // The binding as a bare name, as if it were the npm package it may become. Vite reads this
-    // mapping too (resolve.tsconfigPaths), so it is the only one. //crates/wasm:build writes it.
-    "paths": {
-      "phonocompressor": ["../target/wasm-pkg/phono_wasm"],
-      "phonocompressor/*": ["../target/wasm-pkg/*"]
-    },
-
     // The Svelte preprocessor can't tell a type from a value: imports of types must say so.
     "verbatimModuleSyntax": true,
     "isolatedModules": true,

@@ -4,9 +4,29 @@
   "description": "phonocompressor's engine for the browser: the WASM binding run in a Web Worker",
   "license": "Apache-2.0",
   "type": "module",
+  "sideEffects": [
+    "./dist/worker.js"
+  ],
+  "exports": {
+    ".": {
+      "types": "./dist/index.d.ts",
+      "default": "./dist/index.js"
+    },
+    "./binding": {
+      "types": "./dist/binding.d.ts",
+      "default": "./dist/binding.js"
+    },
+    "./third-party-notices.html": "./dist/third-party-notices.html",
+    "./package.json": "./package.json"
+  },
+  "files": [
+    "dist",
+    "src"
+  ],
   "packageManager": "aube@2.12.0",
   "scripts": {
-    "build": "tsc -p tsconfig.json",
+    "gen": "node scripts/gen.mjs",
+    "build": "node scripts/build.mjs",
     "fmt": "prettier --write .",
     "fmt:check": "prettier --check .",
     "lint": "eslint ."

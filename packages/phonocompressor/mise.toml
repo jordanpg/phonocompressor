@@ -16,11 +16,16 @@ aube = "2.12.0"
 description = "Install the package's dependencies from its aube-lock.yaml (frozen: fails if package.json and the lockfile disagree)"
 run = "aube install --frozen-lockfile --filter phonocompressor"
 
-# The package's build will copy the binding (target/wasm-pkg) and its notices into dist/, so the
-# binding is built first.
-[tasks.build]
-description = "Build the package into dist/ (tsc: ESM, .d.ts and source maps; builds the binding first)"
+# Stages the binding (target/wasm-pkg) and its notices in gen/, with DATA_FORMAT read from the
+# binding (scripts/gen.mjs). src/ imports them, so tsc and ESLint's type-aware rules need gen/.
+[tasks.gen]
+description = "Stage the binding, its notices and DATA_FORMAT in gen/ (builds the binding first)"
 depends = [":install", "//crates/wasm:build"]
+run = "aube run gen"
+
+[tasks.build]
+description = "Build the package into dist/: tsc (ESM, .d.ts, source maps) plus the binding and its notices"
+depends = [":gen"]
 run = "aube run build"
 
 # tsc type-checks as it emits, so the build is the check.
@@ -42,7 +47,8 @@ description = "Check the package's formatting without changing files (Prettier)"
 depends = [":install"]
 run = "aube run fmt:check"
 
+# The type-aware rules read the binding's types in gen/.
 [tasks.lint]
 description = "Lint the package (ESLint with type-aware typescript-eslint; warnings are errors)"
-depends = [":install"]
+depends = [":install", ":gen"]
 run = "aube run lint --max-warnings 0"

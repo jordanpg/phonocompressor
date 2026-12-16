@@ -1,7 +1,7 @@
 // The `?bench` mode: times the parity phrases at the defaults once the engine is ready. Its
 // result is also left on `window.benchResult` for automated runs (a headless browser polls it).
 
-import type { Startup, StartupSizes, StartupTimings } from "./engine/client";
+import type { Startup, StartupSizes, StartupTimings } from "phonocompressor";
 import type { EngineState } from "./engine-state.svelte";
 
 /** The distinct phrases in crates/wasm/parity/cases.json. */

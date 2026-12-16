@@ -11,6 +11,7 @@ fnox.toml
 /web/dist/
 /packages/*/node_modules/
 /packages/*/dist/
+/packages/*/gen/
 
 # Visual Studio Code
 .vscode/*

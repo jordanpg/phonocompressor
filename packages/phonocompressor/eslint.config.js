@@ -6,7 +6,7 @@ import globals from "globals";
 import ts from "typescript-eslint";
 
 export default defineConfig(
-  globalIgnores(["dist/"]),
+  globalIgnores(["dist/", "gen/"]),
   js.configs.recommended,
   ts.configs.recommendedTypeChecked,
   {
@@ -20,9 +20,9 @@ export default defineConfig(
     },
   },
   {
-    // This config runs in Node and isn't part of the package (tsconfig.json compiles src/ only),
-    // so it gets the untyped rules.
-    files: ["*.js"],
+    // This config and the build scripts run in Node and aren't part of the package (tsconfig.json
+    // compiles src/ only), so they get the untyped rules.
+    files: ["*.js", "scripts/**/*.mjs"],
     extends: [ts.configs.disableTypeChecked],
     languageOptions: { globals: globals.node },
   },

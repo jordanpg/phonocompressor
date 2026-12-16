@@ -1,5 +1,5 @@
 <script lang="ts">
-  import type { CompressOptions, CountUnit } from "./engine/client";
+  import type { CompressOptions, CountUnit } from "phonocompressor";
 
   interface Props {
     /** True while the engine is loading or a search is running. */

@@ -4,11 +4,15 @@
   // style guide.
   "compilerOptions": {
     "target": "es2023",
-    "lib": ["ES2023", "DOM", "DOM.Iterable"],
+    // ESNext.Disposable: the binding's Engine declares [Symbol.dispose] (wasm-bindgen).
+    "lib": ["ES2023", "ESNext.Disposable", "DOM", "DOM.Iterable"],
     "module": "nodenext",
     "moduleResolution": "nodenext",
     "types": [],
     "rootDir": "src",
+    // gen/ holds the binding and data-format.js (scripts/gen.mjs): src/ imports them as siblings,
+    // as they are in dist/.
+    "rootDirs": ["src", "gen"],
     "outDir": "dist",
     "declaration": true,
     "declarationMap": true,

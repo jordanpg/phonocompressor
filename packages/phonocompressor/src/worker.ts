@@ -1,12 +1,16 @@
 // Module Worker that owns the engine: loads the wasm binding and the data file once, then answers
 // compress requests, so a multi-second search never blocks the page. See protocol.ts.
+//
+// The .wasm sits next to this file in dist/. `new URL(..., import.meta.url)` is the one form that
+// browsers and bundlers (Vite, webpack, Rollup, esbuild) all resolve, so no bundler syntax is used.
 
-import { Engine, initSync, version } from "phonocompressor";
-import wasmUrl from "phonocompressor/phono_wasm_bg.wasm?url";
-import type { CompressRequest, FromWorker, ToWorker } from "./protocol";
+import { Engine, initSync, version } from "./phono_wasm.js";
+import type { CompressRequest, FromWorker, ToWorker } from "./protocol.js";
 
-// The Worker's global scope. The app is type-checked with the DOM lib, which conflicts with the
-// WebWorker lib, so only the two members used here are declared.
+const WASM_URL = new URL("./phono_wasm_bg.wasm", import.meta.url);
+
+// The Worker's global scope. The package is type-checked with the DOM lib (for the client), which
+// conflicts with the WebWorker lib, so only the two members used here are declared.
 const scope = self as unknown as {
   postMessage(msg: FromWorker): void;
   onmessage: ((ev: MessageEvent<ToWorker>) => void) | null;
@@ -15,26 +19,18 @@ const scope = self as unknown as {
 const since = (t: number): number => performance.now() - t;
 const message = (e: unknown): string => (e instanceof Error ? e.message : String(e));
 
-// In dev, a failed fetch says which mise task makes the file. A build drops these strings.
-const DEV_FIX = import.meta.env.DEV
-  ? { wasm: "run `mise run //crates/wasm:build`", data: "run `mise run data`" }
-  : undefined;
-
-/** Fetches `url` as bytes; an HTTP error names the URL and status, then `fix` if given. */
-async function fetchBytes(url: string, fix: string | undefined): Promise<Uint8Array> {
+/** Fetches `url` as bytes; an HTTP error names the URL and status. */
+async function fetchBytes(url: string | URL): Promise<Uint8Array> {
   const res = await fetch(url);
   if (!res.ok) {
-    throw new Error(`${url}: HTTP ${res.status} ${res.statusText}${fix ? `; ${fix}` : ""}`);
+    throw new Error(`${String(url)}: HTTP ${res.status} ${res.statusText}`);
   }
   return new Uint8Array(await res.arrayBuffer());
 }
 
 async function start(dataUrl: string): Promise<Engine> {
   const t0 = performance.now();
-  const [wasm, data] = await Promise.all([
-    fetchBytes(wasmUrl, DEV_FIX?.wasm),
-    fetchBytes(dataUrl, DEV_FIX?.data),
-  ]);
+  const [wasm, data] = await Promise.all([fetchBytes(WASM_URL), fetchBytes(dataUrl)]);
   const fetchMs = since(t0);
   let t = performance.now();
   initSync({ module: wasm });
