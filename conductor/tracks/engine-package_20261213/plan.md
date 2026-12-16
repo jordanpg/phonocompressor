@@ -27,7 +27,7 @@ An aube workspace with per-project lockfiles and an empty, buildable `packages/p
   - a stub `src/index.ts`, a strict tsconfig, and the package's own `aube-lock.yaml`.
 
   Confirm that frozen installs work from both projects and that no root lockfile is written. Needs aube 2.12.0: 2.11.x couldn't read per-project lockfiles (spec, Technical Notes), so aube moves from 2.11.0 to 2.12.0 in `web/` too.
-- [~] Task 1.2: Wire the package into mise ([#114](https://github.com/jordanpg/phonocompressor/issues/114)):
+- [x] Task 1.2: Wire the package into mise ([#114](https://github.com/jordanpg/phonocompressor/issues/114)):
   - `packages/phonocompressor/mise.toml` with `install`, `build` (depends on `//crates/wasm:build`), `check`, `lint`, `fmt` and `fmt:check`;
   - add the package to `config_roots`;
   - project graph: the package depends on `cargo:phono-wasm`, and `web` on the package. Both stay `custom:` projects: mise doesn't define Node projects from `aube-workspace.yaml`, and `task.auto_infer` would import every `package.json` script as a task (spec, Technical Notes);
@@ -37,8 +37,8 @@ An aube workspace with per-project lockfiles and an empty, buildable `packages/p
 
 ### Verification
 
-- [ ] Frozen installs of `web` and the package work from a clean checkout, and `mise run //web:check` still passes
-- [ ] `mise run --affected` selects the package and `web` for a `crates/wasm` change, `web` for a package change, and neither for a `tools/` change
+- [x] Frozen installs of `web` and the package work from a clean checkout, and `mise run //web:check` still passes
+- [x] `mise run --affected` selects the package and `web` for a `crates/wasm` change, `web` for a package change, and neither for a `tools/` change
 
 ## Phase 2: Move the engine
 
@@ -46,7 +46,7 @@ The engine lives in the package, works with any bundler, and `web/` uses it.
 
 ### Tasks
 
-- [ ] Task 2.1: Move the engine module into the package ([#115](https://github.com/jordanpg/phonocompressor/issues/115)):
+- [~] Task 2.1: Move the engine module into the package ([#115](https://github.com/jordanpg/phonocompressor/issues/115)):
   - `git mv` `client.ts`, `protocol.ts` and `worker.ts` into `packages/phonocompressor/src/`;
   - load the `.wasm` with `new URL("./phono_wasm_bg.wasm", import.meta.url)` instead of `?url`, and drop `import.meta.env`;
   - add `index.ts` (`EngineClient`, types, `DATA_FORMAT`) and `binding.ts` (re-exports `Engine`, `initSync`, `version`);

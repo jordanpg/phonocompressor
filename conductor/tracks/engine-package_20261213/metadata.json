@@ -4,7 +4,7 @@
   "type": "feature",
   "status": "in_progress",
   "created": "2026-12-13T00:00:00Z",
-  "updated": "2026-12-15T19:30:00Z",
+  "updated": "2026-12-15T20:30:00Z",
   "issue": 112,
   "parent_issue": 1,
   "task_issues": {
@@ -20,16 +20,17 @@
   },
   "phases": {
     "total": 4,
-    "completed": 0
+    "completed": 1
   },
   "tasks": {
     "total": 9,
-    "completed": 1
+    "completed": 2
   },
-  "current_phase": 1,
-  "current_task": "1.2",
+  "current_phase": 2,
+  "current_task": "2.1",
   "commits": [
     "cece9dd: build: add the phonocompressor package skeleton (engine-package_20261213)",
-    "96bdcaf: build: restore the aube workspace on aube 2.12.0 (engine-package_20261213)"
+    "96bdcaf: build: restore the aube workspace on aube 2.12.0 (engine-package_20261213)",
+    "04bd318: build: wire the phonocompressor package into mise (engine-package_20261213)"
   ]
 }
