@@ -1,20 +1,22 @@
 # Releases
 
 How phonocompressor's artifacts are tagged and released, and the contract a client relies on when it
-downloads the data. Today only the data is released; CLI builds will follow under their own tags.
+downloads the data. Today the data is released; the npm package's release workflow is ready but
+hasn't published yet (#125), and CLI builds will follow under their own tags.
 
 ## Tags
 
-Every release is a GitHub Release on a tag `<name>/v<semver>`:
+Every release is made from a tag `<name>/v<semver>`:
 
-| Artifact | Tag | Released by |
-|---|---|---|
-| Runtime data (`phono.bin`) | `phono-data/vX.Y.Z` | `.github/workflows/release-data.yml` |
-| CLI (later) | `phono-cli/vX.Y.Z` | not set up yet |
+| Artifact | Tag | Released by | Released to |
+|---|---|---|---|
+| Runtime data (`phono.bin`) | `phono-data/vX.Y.Z` | `.github/workflows/release-data.yml` | a GitHub Release |
+| npm package `phonocompressor` | `phonocompressor/vX.Y.Z` | `.github/workflows/publish-npm.yml` | npm, with provenance ([below](#the-npm-package)) |
+| CLI (later) | `phono-cli/vX.Y.Z` | not set up yet | a GitHub Release |
 
-- `<name>` is the Cargo package name where there is one. That is the form [dist](https://github.com/axodotdev/cargo-dist) reads as a release of one package in a workspace (`PACKAGE/VERSION`). `@` is not one of its forms. `phono-data` is not a package: it names the data.
+- `<name>` is the Cargo or npm package name where there is one. That is the form [dist](https://github.com/axodotdev/cargo-dist) reads as a release of one package in a workspace (`PACKAGE/VERSION`). `@` is not one of its forms. `phono-data` is not a package: it names the data.
 - The artifacts release out of step. Retraining the G2P model or bumping `deunicode`, CMUdict or Phoible changes the data without new code, and most code changes need no new data. The data format number ties them: each engine build reads exactly one format (see [Versioning the data](#versioning-the-data)).
-- The `.wasm` package is code. It ships with the web tool's deploy, not as a release here.
+- The `.wasm` is code. It ships inside the npm package and with the web tool's deploy, never as a file on a GitHub Release.
 
 Tags matching `refs/tags/phono-data/*` are protected by repository ruleset **28262654** ("phono-data tags"): only the repository admin can create, move or delete them. A published tag is never moved. A mistake is fixed by releasing the next version.
 
@@ -170,7 +172,7 @@ This is the contract for the web tool ([#1](https://github.com/jordanpg/phonocom
 - the unauthenticated API allows 60 requests an hour per IP.
 
 So the site's deploy does the fetching:
-1. Pick the newest `phono-data` release whose major equals the format of the `.wasm` it deploys. The binding's `version()` reports it, e.g. `0.1.0 (data v3)`.
+1. Pick the newest `phono-data` release whose major equals the format of the `.wasm` it deploys. The npm package exports it as `DATA_FORMAT`, and the binding's `version()` reports it, e.g. `0.1.0 (data v3)`.
 2. Download that release and check it with `sha256sum -c SHA256SUMS`.
 3. Serve it from the site's own origin, for example:
 
@@ -204,3 +206,22 @@ Since the deploy only mirrors data that its `.wasm` reads, `data/manifest.json` 
    - `new Engine(bytes)` also rejects a file whose format isn't its own, which guards against a bad mirror.
 
 The client checks the unpacked file rather than the `.gz`. Its checksum depends only on the data, not on the compressor.
+
+## The npm package
+
+`phonocompressor` on npm is the engine for web pages: the binding's `.wasm` and glue, `EngineClient` and its Worker, and the crates' `third-party-notices.html` (`packages/phonocompressor`; its README is the user documentation). It doesn't contain `phono.bin`: a site mirrors a `phono-data` release as above, picking the major that equals the package's `DATA_FORMAT`.
+
+**Versions.** The package's version is the Cargo workspace version (`[workspace.package]` in `Cargo.toml`), since it ships the crates' build: `mise run //packages/phonocompressor:version` fails if `package.json` differs, and `:check` runs that. A release is tagged `phonocompressor/v<that version>`. When `DATA_FORMAT` changes, users must mirror a new `phono-data` major before upgrading, since the old `phono.bin` stops loading; say so in the release notes.
+
+**The workflow** (`.github/workflows/publish-npm.yml`):
+
+- The `build` job checks out the tag with its submodules, fails unless the tag is `phonocompressor/v<package.json's version>`, and runs `mise run //packages/phonocompressor:check` from a clean checkout (no Rust cache on a tag): the binding with the notices license gate, the package build, the version check, and the pack check (file list, publint, attw). It packs the tarball, writes `SHA256SUMS`, runs `npm publish --dry-run` and uploads both as a workflow artifact.
+- The `publish` job runs only on a pushed tag. It alone has `id-token: write`, and it checks out no repository code: it downloads the artifact, checks `SHA256SUMS` and runs `npm publish --provenance --access public` with the npm CLI (aube 2.12 documents `--provenance` but not npm trusted publishing).
+
+**Dry runs** run the `build` job only, without publishing:
+- automatically on pull requests that change the workflow;
+- by hand with `gh workflow run publish-npm.yml --ref <branch>`, which needs the workflow on `main`.
+
+CI's `wasm` job already runs parity and the browser smoke test on the packed tarball on every pull request (`//packages/phonocompressor:e2e`), so `main` being green covers what the release workflow doesn't rerun.
+
+**Not set up yet ([#125](https://github.com/jordanpg/phonocompressor/issues/125)):** the npm credential (trusted publishing preferred, so there is no long-lived token) and a tag ruleset for `phonocompressor/*`. Until then a pushed tag fails at `npm publish`, so don't push one. #125 does the first publish, 0.1.0, and finishes this section with how releases are cut and authorised.

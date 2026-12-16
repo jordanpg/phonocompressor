@@ -9,12 +9,14 @@
 | CLI | Rust (`phono-cli`, clap) | Working |
 | Browser binding | Rust (`phono-wasm`, wasm-bindgen + tsify) | Working: matches the CLI, runs in Chrome and Firefox |
 | Test harness | Python ≥ 3.13 (uv) | Working |
-| Web front end | TypeScript + Svelte 5 + Vite 8 in `web/` (aube), over the `phono-wasm` module | Scaffolded: test-page parity (`web-scaffold_20261129`, #88); the real UI is planned |
+| Engine package | `phonocompressor` npm package in `packages/phonocompressor/` (TypeScript, tsc): the binding plus a Web Worker client | Publish-ready, not published (`engine-package_20261213`, #112; first publish #125) |
+| Web front end | TypeScript + Svelte 5 + Vite 8 in `web/`, over the `phonocompressor` package (aube workspace) | Scaffolded: test-page parity (`web-scaffold_20261129`, #88); the real UI is planned |
 | Backend | None: the engine runs client-side | — |
 | Database | None: one postcard-encoded data file | — |
 | Hosting | GitHub Pages (static) | `pages.yml` deploys `web/` (manual runs) |
 | CI | GitHub Actions (`.github/workflows/ci.yml`), through mise | Working |
 | Data releases | GitHub Releases tagged `phono-data/vX.Y.Z`, built by `.github/workflows/release-data.yml` (`docs/RELEASES.md`) | Working; first release `phono-data/v2.0.0` |
+| npm releases | `phonocompressor` on npm, tagged `phonocompressor/vX.Y.Z`, published by `.github/workflows/publish-npm.yml` with provenance | Dry runs only; the npm credential is #125 |
 
 ## Rust workspace
 
@@ -64,17 +66,43 @@ The ASR packages are a dependency group, `asr`, on by default (`default-groups`)
 
 Modules: `cli`, `elevenlabs`, `asr`, `cache`, `experiments`. Experiments are defined in `tools/experiments/exp*.toml`. Clips and transcripts are cached in `.cache/harness/`, and reports go to `tools/results/` (both gitignored).
 
+## npm workspace (aube)
+
+`aube-workspace.yaml` at the repo root lists `web` and `packages/*`, with `sharedWorkspaceLockfile: false`: each project keeps its own `aube-lock.yaml`, and there is no root lockfile (see the decision "An aube workspace with per-project lockfiles"). A root `node_modules/` holds aube's shared store (`.aube/`) and is gitignored. Installs are filtered to one project: `//packages/phonocompressor:install` runs `aube install --frozen-lockfile --filter phonocompressor`, and `//web:install` runs after it with `--filter 'phonocompressor-web...'` (web/ and the workspace packages it depends on), so the two never write the store at once. After an `aube add` in one project, check `git status` for the other project's lockfile: aube 2.12.0 can re-resolve an optional peer there too.
+
+## Engine package (`packages/phonocompressor/`)
+
+The npm package `phonocompressor`: the wasm-bindgen output of `crates/wasm` plus the framework-free Worker, message protocol and `EngineClient` that were `web/src/lib/engine/` until `engine-package_20261213`. Its tasks are in `packages/phonocompressor/mise.toml` (`//packages/phonocompressor:…`); its README is the user-facing documentation.
+
+- **Exports:** `phonocompressor` (`EngineClient`, the `CompressOptions`, `Guess`, `Startup` and `CompressResult` types, and `DATA_FORMAT`); `phonocompressor/binding` (the raw `Engine`, `initSync` and `version`, for Node or a custom host); `phonocompressor/third-party-notices.html`. ESM only (`type: module`), no runtime dependencies, `engines.node >= 20` (the binding was run on Node 20, 22, 24 and 26).
+- **No bundler-specific syntax:** the Worker and the `.wasm` load through `new URL("./…", import.meta.url)`, which the consumer's bundler resolves. Only Vite is tested: the smoke test showed Vite 8.4 needs no `optimizeDeps` setting: its dev server pre-bundles the package and the Worker and `.wasm` still load.
+- **Build:** `gen` (`scripts/gen.mjs`) stages the binding (`phono_wasm.js`, `.d.ts`, `.wasm`) and its `third-party-notices.html` from `target/wasm-pkg` into `gen/` (gitignored), and writes `data-format.js` with `DATA_FORMAT` read from the binding's `version()`. `build` (`scripts/build.mjs`) runs plain `tsc` (ESM, `.d.ts`, source maps; `rootDirs` lets `src/` import `gen/`'s files as siblings) into `dist/`, then copies `gen/` in. No bundler, so `worker.js` stays its own file.
+- **Version:** `package.json`'s version is the Cargo workspace version, since the package ships the crates' build; `//packages/phonocompressor:version` (`scripts/check-version.mjs`) fails if they differ.
+- **Pack check:** `//packages/phonocompressor:pack` (`scripts/pack.mjs`) packs the package for real into a temp directory and fails unless the tarball holds exactly the files worked out from `src/` and `gen/` (each `src/X.ts` gives `dist/X.{js,d.ts}` and their maps, each `gen/` file lands in `dist/`, plus `LICENSE`, `README.md` and `package.json`), so a new module needs no edit to the check. Then publint (`--strict`) and `@arethetypeswrong/cli` (`--profile esm-only`, with the notices export excluded) run on the tarball. `//packages/phonocompressor:check` runs the build, the version check and the pack check; `ci` and `ci:affected` run it.
+- **Consumer tests:** `//packages/phonocompressor:consumer` (`test/consumer.mjs`) installs the packed tarball with npm into a throwaway Vite 8.4 app in `target/phonocompressor-consumer`, outside the workspace. `:parity` (`test/parity.mjs`) runs `test/cases.json` through `phono compress --json` and the installed `phonocompressor/binding` under Node. `:smoke` (`test/smoke.mjs`) builds that app, serves it with `vite preview` and then the dev server, and runs one `compress` in headless Chrome over the DevTools protocol (Node's built-in WebSocket, no driver dependency), comparing the guesses with the CLI's. It launches `CHROME_BIN`, or `google-chrome` / `chromium` from `PATH`, or attaches to a running Chrome at `CHROME_CDP`. `:e2e` runs both on one install; CI's `wasm` job runs it.
+- **Publishing:** `.github/workflows/publish-npm.yml` (see Infrastructure, and `docs/RELEASES.md`).
+
+| Dev dependency | Purpose |
+|---|---|
+| `typescript` ~6.0.3 | The build (`tsc`) and its type check |
+| `prettier` 3.10 | Formatting, 100 columns |
+| `eslint` 10, `@eslint/js`, `typescript-eslint` 8.74, `globals` | Lint, with typescript-eslint's type-aware rules |
+| `publint` 0.3.25 | Checks the tarball's `package.json` and `exports` against its files |
+| `@arethetypeswrong/cli` 0.18.6 | Checks that each export's types resolve for ESM consumers |
+
+`publint`'s and attw's dependency trees were checked by hand when they were added (62 packages: MIT, ISC, Apache-2.0, BSD-3-Clause and BlueOak-1.0.0; no GPL). They are dev tools and never ship.
+
 ## Web front end (`web/`)
 
-A standalone aube project (`web/package.json`, `web/aube-lock.yaml`), with its tasks in `web/mise.toml` (`//web:…`). Svelte 5 with runes and Vite 8, without SvelteKit: `index.html` and `src/main.ts` (`mount`) start one `App.svelte`. Today it does what the binding's test page does (form, results, start-up line, `?bench`); the real UI is a later track under #1.
+An aube project in the workspace (`web/package.json`, `web/aube-lock.yaml`), with its tasks in `web/mise.toml` (`//web:…`). It depends on the engine package as `phonocompressor: workspace:*`, a link to `packages/phonocompressor`, and imports it from its `dist/`; the `web` tasks that need it build it first (`//packages/phonocompressor:build`, which builds the binding). Svelte 5 with runes and Vite 8, without SvelteKit: `index.html` and `src/main.ts` (`mount`) start one `App.svelte`. Today it does what the binding's test page does (form, results, start-up line, `?bench`); the real UI is a later track under #1.
 
-- **Engine:** `src/lib/engine/` has no Svelte imports, so a later npm package can take it as it is. `worker.ts` runs the binding in a module Web Worker: it fetches the `.wasm` (imported with `?url`) and the data file, then `initSync` and `new Engine(bytes)`. The page sends the data URL in an `init` message. `protocol.ts` types the messages with the binding's generated `CompressOptions` and `Guess`, and `client.ts` (`EngineClient`) turns them into a `ready` promise and `request(phrase, options)`.
-- **Binding import:** the bare name `phonocompressor`, mapped to `target/wasm-pkg` by `paths` in `tsconfig.app.json`, which Vite reads (`resolve.tsconfigPaths`). Moving to a published package later needs no source change. `mise run //crates/wasm:build` writes the package; the `web` tasks that need it build it first.
+- **Engine:** `EngineClient` from `phonocompressor`. The package's `worker.js` runs the binding in a module Web Worker: it fetches the `.wasm` and the data file, then `initSync` and `new Engine(bytes)`; the client sends the data URL in an `init` message and turns the replies into a `ready` promise and `request(phrase, options)`. `src/lib/engine-state.svelte.ts` wraps it for Svelte and adds the dev-only hints (which mise task to run when `phono.bin` or the package's build is missing).
+- **Dev server:** Vite doesn't detect an aube workspace, so `vite.config.ts` adds the package's directory to `server.fs.allow`, where the Worker fetches the `.wasm` at run time.
 - **Svelte state:** classes with `$state` fields (`EngineState`, `BenchState`) wrap the client; guesses and bench results are `$state.raw`; requests start from event handlers, not `$effect`.
-- **Data and notices:** a Vite plugin (`web/vite/phono-assets.ts`) serves `/phono.bin` (from `data/generated/`) and `/third-party-notices.html` (from `target/wasm-pkg/`) in `dev` and `preview`, under any base path. The build copies the notices into `dist/`; `phono.bin` stays out, since a deploy takes it from a `phono-data` release.
+- **Data and notices:** a Vite plugin (`web/vite/phono-assets.ts`) serves `/phono.bin` (from `data/generated/`) and `/third-party-notices.html` (the engine package's `third-party-notices.html` export) in `dev` and `preview`, under any base path. The build copies the notices into `dist/`; `phono.bin` stays out, since a deploy takes it from a `phono-data` release.
 - **One build for any path:** `base: "./"`, so `dist/` works at `/` and at the Pages project path `/phonocompressor/`.
 - **Size:** 55 KB of JS (21 KB gzipped), a 7.9 KB Worker chunk and the 526 KB `.wasm` (161 KB gzipped), next to 3.0 MB of gzipped data. In headless Chrome 158 the engine is ready in 0.24–0.45 s (decode 0.22–0.41 s) and first searches take 1.8–5.4 s, as the test page measured (PLAN.md, Phase 3).
-- **Runtime dependencies:** none beyond the binding; Svelte compiles to a small runtime in the bundle. Every package below is a dev dependency.
+- **Runtime dependencies:** only the engine package; Svelte compiles to a small runtime in the bundle. Every package below is a dev dependency.
 
 | Dev dependency | Purpose |
 |---|---|
@@ -87,6 +115,10 @@ A standalone aube project (`web/package.json`, `web/aube-lock.yaml`), with its t
 ## Infrastructure
 
 - **Hosting:** GitHub Pages, serving the static web tool (HTML, JS, `.wasm`, data file) and its `third-party-notices.html` (`mise run //crates/wasm:notices`; see `THIRD_PARTY.md`). No server. The deploy mirrors the data file from a `phono-data` release, since GitHub Releases sends no CORS headers (`docs/RELEASES.md`).
+- **npm releases:** `.github/workflows/publish-npm.yml`.
+  - **On a pushed `phonocompressor/v*` tag:** the `build` job fails unless the tag is `phonocompressor/v<package.json's version>`, runs `//packages/phonocompressor:check` from a clean checkout (no Rust cache), packs the tarball with `SHA256SUMS` and runs `npm publish --dry-run` on it. The `publish` job (`id-token: write`, no checkout, no repository code) downloads the tarball, checks it and runs `npm publish --provenance --access public` with the npm CLI, since aube 2.12 documents `--provenance` but not npm trusted publishing.
+  - **Dry runs:** on `workflow_dispatch` and on pull requests that change the workflow: the `build` job only.
+  - **Not set up yet (#125):** the npm credential (trusted publishing preferred) and a tag ruleset for `phonocompressor/*`. Until then a tag fails at `npm publish`.
 - **Data releases:** `.github/workflows/release-data.yml`.
   - **On a pushed `phono-data/v*` tag:** it runs `//crates/builder:repro` and `//crates/builder:release-data <version>`, checks the files, then creates a GitHub Release with `phono.bin.gz`, `manifest.json`, the data-only `third-party-notices.html` and `SHA256SUMS`.
   - **Permissions:** only the `publish` job has `contents: write`, and it runs no repository code.
@@ -94,27 +126,28 @@ A standalone aube project (`web/package.json`, `web/aube-lock.yaml`), with its t
   - **Tag protection:** `phono-data/*` tags are protected by ruleset 28262654, so only the admin can create, move or delete them.
 - **Code distribution:** GitHub (`jordanpg/phonocompressor`), with submodules.
 - **Secrets:** `ELEVENLABS_API_KEY` via fnox, exposed by mise only to the tasks that call the API (`//tools:credits`, `//tools:models`, `//tools:voices`, `//tools:synth`). `fnox.toml` is gitignored.
-- **CI:** GitHub Actions, `.github/workflows/ci.yml`, on every pull request and push to `main`. Job `checks` runs `mise run ci:affected origin/<base>` on a pull request, the same task as the pre-push hook, and `mise run ci` (fmt:check, lint, test, wasm32 check, then `web/`'s type check and build, everywhere) on `main`. mise installs `web/`'s aube the first time a `//web:` task runs, so the workflow needs no Node setup of its own. Job `wasm` runs `mise run data`, `mise run //crates/cli:e2e` and `mise run //packages/phonocompressor:e2e`: parity with the CLI and a smoke test in the runner's Chrome, on the packed npm package installed outside the workspace. Packing builds the binding and its notices (the license gate) first. No secrets: nothing in CI calls ElevenLabs or needs `sample/library.json`, so `phono eval` stays a local gate. Actions are pinned by commit SHA.
-- **Git hooks:** hk (`hk.pkl`), run from the wrappers in `.githooks/`; `mise run hooks` enables them per clone (sets `core.hooksPath`, relative, so a worktree on a branch without `.githooks/` runs none). pre-commit fixes and checks only the staged files (rustfmt, ruff format, ruff, and Prettier on `web/`), with unstaged work stashed under hk's own refs, not the shared `git stash` list. pre-push runs `mise run ci:affected`. `--no-verify` or `HK=0` skips them.
+- **CI:** GitHub Actions, `.github/workflows/ci.yml`, on every pull request and push to `main`. Job `checks` runs `mise run ci:affected origin/<base>` on a pull request, the same task as the pre-push hook, and `mise run ci` (fmt:check, lint, test, wasm32 check, then the engine package's check and `web/`'s type check and build, everywhere) on `main`. mise installs aube the first time a `//web:` or `//packages/phonocompressor:` task runs, so the workflow needs no Node setup of its own. Job `wasm` runs `mise run data`, `mise run //crates/cli:e2e` and `mise run //packages/phonocompressor:e2e`: parity with the CLI and a smoke test in the runner's Chrome, on the packed npm package installed outside the workspace. Packing builds the binding and its notices (the license gate) first. No secrets: nothing in CI calls ElevenLabs or needs `sample/library.json`, so `phono eval` stays a local gate. Actions are pinned by commit SHA.
+- **Git hooks:** hk (`hk.pkl`), run from the wrappers in `.githooks/`; `mise run hooks` enables them per clone (sets `core.hooksPath`, relative, so a worktree on a branch without `.githooks/` runs none). pre-commit fixes and checks only the staged files (rustfmt, ruff format, ruff, and Prettier on `web/` and the engine package), with unstaged work stashed under hk's own refs, not the shared `git stash` list. pre-push runs `mise run ci:affected`. `--no-verify` or `HK=0` skips them.
 - **Issue tracking:** GitHub Issues on the public repo, planned on the private user project `phonocompressor` (#8), which is linked to the repo. Managed with the `gh` CLI (2.105; needs the `project` scope). Issue types: Feature, Bug, Task. Board fields: Status, Priority, Size, Iteration. See `workflow.md`.
 
 ## Development tools
 
 | Tool | Purpose | Config |
 |---|---|---|
-| mise (≥ 2026.12.1) | Installs Rust (with the wasm32 target), uv, fnox, Node, hk, ruff, the wasm-bindgen CLI, cargo-about and aube (`mise install --monorepo`); runs all tasks; picks the projects a change affects (`--affected`) | `mise.toml` (root), `tools/mise.toml`, `crates/*/mise.toml`, `web/mise.toml` |
+| mise (≥ 2026.12.1) | Installs Rust (with the wasm32 target), uv, fnox, Node, hk, ruff, the wasm-bindgen CLI, cargo-about and aube (`mise install --monorepo`); runs all tasks; picks the projects a change affects (`--affected`) | `mise.toml` (root), `tools/mise.toml`, `crates/*/mise.toml`, `web/mise.toml`, `packages/phonocompressor/mise.toml` |
 | wasm-bindgen CLI 0.2.130 | Generates the JS glue and `.d.ts` for `crates/wasm`. Must equal the `wasm-bindgen` crate version | `crates/wasm/mise.toml` (`github:wasm-bindgen/wasm-bindgen`), `Cargo.toml` |
 | cargo-about 0.9.3 | Finds the license texts of the crates in the `.wasm` for the third-party notices, and fails on a license `about.toml` doesn't accept | `crates/wasm/mise.toml` (`github:EmbarkStudios/cargo-about`), `crates/wasm/about.toml` |
-| Node 26 (LTS) | Runs the package's parity check and smoke test (`//packages/phonocompressor:e2e`), the test page server (`//crates/wasm:serve`), the notices generator (`//crates/wasm:notices`), the data release script (`//crates/builder:release-data`) and `web/`'s tools | `mise.toml` (root) |
+| Node 26 (LTS) | Runs the engine package's build scripts and its parity check and smoke test (`//packages/phonocompressor:e2e`), the test page server (`//crates/wasm:serve`), the notices generator (`//crates/wasm:notices`), the data release script (`//crates/builder:release-data`) and `web/`'s tools. The smoke test installs the tarball with Node's npm | `mise.toml` (root) |
 | cargo | Rust build and tests | `Cargo.toml` |
 | uv | Python env and runs | `tools/pyproject.toml`, `tools/uv.lock` |
 | fnox | Secret injection | `fnox.toml` (gitignored) |
 | rustfmt | Rust formatting | `rustfmt.toml` (edition 2024) |
 | clippy | Rust lint, warnings as errors | `mise run lint` |
 | ruff | Python format, lint, import sort (installed by mise) | `[tool.ruff]` in `tools/pyproject.toml` |
-| aube 2.12.0 | `web/`'s package manager: installs from `aube-lock.yaml` (`--frozen-lockfile` in `//web:install`), runs the `package.json` scripts | `web/mise.toml`, `packageManager` in `web/package.json` (the two must match) |
-| Prettier | Format `web/` (with `prettier-plugin-svelte`), 100 columns | `web/.prettierrc.json`, `web/.prettierignore` |
-| ESLint | Lint `web/`: `@eslint/js`, typescript-eslint (type-aware, through the project service) and eslint-plugin-svelte; warnings are errors | `web/eslint.config.js` |
+| aube 2.12.0 | The package manager of the npm workspace (`web/` and `packages/phonocompressor`): installs from each project's `aube-lock.yaml` (`--frozen-lockfile`), runs the `package.json` scripts, packs the engine package | `aube-workspace.yaml`; `web/mise.toml` and `packages/phonocompressor/mise.toml`, and `packageManager` in both `package.json`s (all four must match) |
+| Prettier | Format `web/` (with `prettier-plugin-svelte`) and the engine package, 100 columns | `.prettierrc.json` and `.prettierignore` in each |
+| ESLint | Lint `web/` and the engine package: `@eslint/js`, typescript-eslint (type-aware, through the project service), and eslint-plugin-svelte in `web/`; warnings are errors | `eslint.config.js` in each |
+| publint, `@arethetypeswrong/cli` | Check the engine package's packed tarball | `packages/phonocompressor/scripts/pack.mjs` |
 | svelte-check | Type-check `web/src` (`.svelte` and `.ts`) | `web/tsconfig.app.json` |
 | hk 2.14.0 | Git hooks: staged-file fixes on commit, `ci:affected` on push. Must equal the hk package `hk.pkl` imports | `hk.pkl`, `.githooks/` |
 
@@ -129,6 +162,7 @@ A standalone aube project (`web/package.json`, `web/aube-lock.yaml`), with its t
 | Real TTS experiments | harness `synth` → `transcribe` → `report` | `mise run //tools:…` (spends credits) |
 | wasm32 build | `phono-core` and `phono-wasm` build for `wasm32-unknown-unknown` | `mise run //crates/wasm:check` |
 | Reproducible data | Two full builds of `phono.bin` compared byte for byte (also the release workflow's first step) | `mise run //crates/builder:repro` |
+| Engine package tarball | The packed tarball's file list, publint and attw | `mise run //packages/phonocompressor:pack` (in `ci` through `:check`) |
 | Binding vs. CLI | Node runs `packages/phonocompressor/test/cases.json` through the CLI and the packed `phonocompressor/binding` and compares; a smoke test runs one compress in headless Chrome from a Vite app (build and dev server) with the tarball installed | `mise run //packages/phonocompressor:e2e` (or `:parity`, `:smoke`) |
 | Binding in a browser | Test page with the engine in a Web Worker; `/?bench` times it | `mise run //crates/wasm:serve` |
 | Python tests | none yet | — |
@@ -206,7 +240,7 @@ A standalone aube project (`web/package.json`, `web/aube-lock.yaml`), with its t
 **Consequences:**
 - mise installs aube like any other tool, so CI needs no `setup-node` or package-manager step.
 - aube's defaults hold back versions published less than 24 hours ago (`minimumReleaseAge`) and skip dependencies' install scripts unless `allowBuilds` names them. Neither has held back or skipped anything here yet.
-- The lockfile stays inside `web/`: a root lockfile would count as a root file, and select every project under `mise run --affected`. Where an aube workspace goes, if the binding becomes an npm package, is decided in that track.
+- The lockfile stays inside `web/`: a root lockfile would count as a root file, and select every project under `mise run --affected`. Since `engine-package_20261213`, `web/` is one project of an aube workspace with per-project lockfiles (below).
 
 ### TypeScript 6.0, not 7
 
@@ -217,6 +251,36 @@ A standalone aube project (`web/package.json`, `web/aube-lock.yaml`), with its t
 **Decision:** Pin `typescript` to `~6.0.3` in `web/package.json`.
 
 **Consequences:** Move to 7 when both svelte-check and typescript-eslint accept it.
+
+### The engine as the `phonocompressor` npm package
+
+**Date:** 2026-12-13 · **Status:** accepted (`engine-package_20261213`, #112)
+
+**Context:** `web/src/lib/engine/` (Worker, protocol, `EngineClient`) was kept free of Svelte so it could become a package. `web/` imported the binding by the bare name `phonocompressor`, mapped to `target/wasm-pkg` by `paths` in `tsconfig.app.json`, and the Worker used Vite's `?url` import for the `.wasm`.
+
+**Decision:**
+- **One package, `phonocompressor`,** in `packages/phonocompressor/`: the binding's output plus the Worker client, with the raw binding as a `binding` subpath. The npm name was free.
+- **Plain `tsc`, no bundler,** and `new URL(…, import.meta.url)` for the Worker and the `.wasm`, so any bundler that follows that pattern handles them and nothing Vite-only remains. The dev-only hints moved into `web/`.
+- **The package's version is the Cargo workspace's**, checked by a task. Releases are tagged `phonocompressor/vX.Y.Z` (the `<name>/v<semver>` convention) and published from CI with provenance.
+- **`phono.bin` is not in the package.** The host serves it, and `DATA_FORMAT` says which `phono-data` major to take.
+- **Tested as a consumer would use it:** parity and a headless-Chrome smoke test run on the packed tarball installed outside the workspace, not on the workspace link.
+- **The smoke test drives Chrome over the DevTools protocol itself**, with Node's built-in WebSocket: no driver dependency (and so no license check for one), and no browser download, since it uses the runner's preinstalled Chrome or a local one.
+
+**Consequences:** `web/`'s `paths` mapping and its `target/wasm-pkg` `fs.allow` entry are gone; `web/` takes the binding's notices from the package. Parity moved from `crates/wasm/parity/` into the package. `crates/wasm/www` and `serve.mjs` stay on `target/wasm-pkg` as a no-build check of the binding. The first real publish needs an npm credential and a tag ruleset (#125).
+
+### An aube workspace with per-project lockfiles
+
+**Date:** 2026-12-13 · **Status:** accepted (`engine-package_20261213`, #112; working since aube 2.12.0, 2026-12-15)
+
+**Context:** `web/` has to use the package from the repo, and a root lockfile would count as a root file and select every project under `mise run --affected`.
+
+**Decision:** A root `aube-workspace.yaml` listing `web` and `packages/*`, with `sharedWorkspaceLockfile: false`. `web/` depends on `phonocompressor: workspace:*`. aube is pinned to 2.12.0 exactly.
+
+**Consequences:**
+- aube 2.11.0–2.11.3 wrote per-project lockfiles but never read them back (frozen installs failed, plain installs re-resolved everything). For two days `web/` used a `link:` dependency instead. 2.12.0 fixed it, and the exact pin was installed inside mise's 24-hour release-age window.
+- mise doesn't read `aube-workspace.yaml`, so both projects are declared as `custom:` projects, and a change to that file selects every project. It rarely changes.
+- `task.auto_infer = ["node"]` stays off: it would import every `package.json` script as a task, without its `install` dependency.
+- Installs are filtered per project and ordered, since both write one shared store.
 
 ### Static hosting on GitHub Pages
 
@@ -266,7 +330,7 @@ A standalone aube project (`web/package.json`, `web/aube-lock.yaml`), with its t
 
 **Decision:** Hooks are hk's (`hk.pkl`). pre-commit fixes and checks the staged files with per-file tools only (rustfmt, ruff format, ruff). pre-push, and CI on pull requests, run `mise run ci:affected`: `lint`, `test` and `check` in the projects changed since the base and in the projects that depend on them, using mise's project graph. Cargo crates and their path dependencies come from `Cargo.toml`; `tools/` is declared in `[monorepo.projects]`, since a file outside every project counts as a change to all of them, and files that no gate reads (`docs/`, `conductor/`, READMEs, licenses, hook config, the Pages and release workflows) are listed in `[monorepo].affected_ignore` (since 2026-12-13; before that, `docs/` and `conductor/` were empty `custom:` projects). Each crate has its own `lint` and `test` (root templates `cargo:lint`, `cargo:test`); root `lint` and `test` only gather every project's. CI on `main` runs every gate (`mise run ci`). `fmt:check` stays whole-repo; it takes under a second.
 
-**Consequences:** A change to one crate lints and tests only that crate and its dependents; a docs, conductor or README change runs no lint or tests. A root `Cargo.toml` change selects only the crates and their dependents, and a `Cargo.lock` change only the crates whose locked dependencies changed. `mise.toml`, `.gitignore`, `ci.yml`, `.gitmodules` and the submodules select everything. `affected_ignore` uses gitignore syntax, so a bare `README.md` also matches the crate and `web/` READMEs; a crate that includes its README in its docs needs a `!` exception. Clippy and tests now run once per crate, so dependencies can build twice with different features. Not `hk install`: it writes into `.git/hooks`, which worktrees share, and fails on branches without `hk.pkl`. The `.githooks/` wrappers resolve per worktree. mise infers Node projects only from a root `pnpm-workspace.yaml` or `package.json` `workspaces` (not `aube-workspace.yaml`), or from `config_roots` with `task.auto_infer = ["node"]`, which also imports every `package.json` script as a task. Neither applies here, so `web/` is declared as `custom:web` with `depends = ["cargo:phono-wasm"]`: a core or binding change selects it too.
+**Consequences:** A change to one crate lints and tests only that crate and its dependents; a docs, conductor or README change runs no lint or tests. A root `Cargo.toml` change selects only the crates and their dependents, and a `Cargo.lock` change only the crates whose locked dependencies changed. `mise.toml`, `.gitignore`, `ci.yml`, `.gitmodules` and the submodules select everything. `affected_ignore` uses gitignore syntax, so a bare `README.md` also matches the crate and `web/` READMEs; a crate that includes its README in its docs needs a `!` exception. Clippy and tests now run once per crate, so dependencies can build twice with different features. Not `hk install`: it writes into `.git/hooks`, which worktrees share, and fails on branches without `hk.pkl`. The `.githooks/` wrappers resolve per worktree. mise infers Node projects only from a root `pnpm-workspace.yaml` or `package.json` `workspaces` (not `aube-workspace.yaml`), or from `config_roots` with `task.auto_infer = ["node"]`, which also imports every `package.json` script as a task. Neither applies here, so `web/` is declared as `custom:web` with `depends = ["cargo:phono-wasm"]`: a core or binding change selects it too. Since `engine-package_20261213`, the engine package is `custom:phonocompressor` (depending on `cargo:phono-wasm`) and `web/` depends on it as well.
 
 ## Version requirements
 
@@ -277,6 +341,6 @@ A standalone aube project (`web/package.json`, `web/aube-lock.yaml`), with its t
 | mise | 2026.12.1 | Older versions lack `[monorepo].affected_ignore` and select every crate for a `Cargo.lock` change (before 2026.12.1), can't find a project's own task templates from another project (before 2026.11.7), or reject `secrets` on a task (before 2026.10.4) |
 | wasm target | `wasm32-unknown-unknown` | For `phono-core` and `crates/wasm`; `targets` on `rust` in the root `mise.toml` |
 | wasm-bindgen | 0.2.130, exactly | The crate and the CLI must match |
-| Node | 26 | Parity check, test page server, `web/` |
-| aube | 2.12.0, exactly (2.12.0 or later reads per-project lockfiles in a workspace) | `web/mise.toml` and `packageManager` in `web/package.json` must match |
+| Node | 26 for development; 20 for the package's users | 26 runs the tasks (mise). The engine package declares `engines.node >= 20`, the oldest the binding was run on |
+| aube | 2.12.0, exactly (2.12.0 or later reads per-project lockfiles in a workspace) | The two projects' `mise.toml` and `packageManager` in their `package.json`s must match |
 | TypeScript | 6.0.x | svelte-check 4.7 and typescript-eslint 8.74 don't accept 7 yet |

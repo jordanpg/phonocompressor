@@ -2006,6 +2006,16 @@ aube as its package manager, and does what the test page does, with the engine i
 Worker that imports the binding as `phonocompressor`. Still to come under #1: the real UI,
 notices for the bundled JavaScript (#96), and the GitHub Pages deploy of `web/`.
 
+**Update (2026-12-16, #112):** the engine is now an npm package, `phonocompressor`, in
+`packages/phonocompressor/`: the binding's output plus the Worker, message protocol and
+`EngineClient` that were `web/src/lib/engine/`, built with plain `tsc` and loading the Worker and
+`.wasm` through `new URL(…, import.meta.url)`. `phonocompressor/binding` exposes the raw `Engine`
+for Node. `web/` uses it as `workspace:*` through a root aube workspace with per-project
+lockfiles (aube 2.12.0). The package is ready to publish (metadata, README, LICENSE, the crates'
+notices, pack checks with publint and attw, and `publish-npm.yml`, dry runs only); the first
+publish is #125. The notices for the bundled JavaScript (#96) and the GitHub Pages deploy of
+`web/` (`pages.yml`, manual runs) are done; the real UI is still to come.
+
 wasm-bindgen API (`crates/wasm`; TypeScript types generated with `tsify`):
 
 ```ts
@@ -2035,11 +2045,15 @@ format 3), the browser caches the
 two separately so a code change doesn't download the data again, and the raw bytes can be
 freed once decoded.
 
-Checks: `mise run //crates/wasm:parity` runs the parity cases (`crates/wasm/parity/cases.json`, public
-phrases only) through the CLI and through the wasm build under Node. Text, Latin and phones
-must match in the same order, and scores within 1e-4; the largest difference seen is 2.9e-8.
-`mise run //crates/wasm:serve` serves the test page (`crates/wasm/www`), which runs the engine in a
-module Web Worker.
+Checks: `mise run //packages/phonocompressor:parity` runs the parity cases
+(`packages/phonocompressor/test/cases.json`, public phrases only) through the CLI and through
+the packed npm package's `phonocompressor/binding` under Node. Text, Latin and phones must match
+in the same order, and scores within 1e-4; the largest difference seen is 2.9e-8. Until #112 the
+cases lived in `crates/wasm/parity/` and ran on `target/wasm-pkg` (`//crates/wasm:parity`).
+`mise run //packages/phonocompressor:smoke` installs the tarball into a throwaway Vite app and
+runs one compress in headless Chrome against the CLI, from the build and from the dev server.
+CI's `wasm` job runs both (`:e2e`). `mise run //crates/wasm:serve` serves the test page
+(`crates/wasm/www`), which runs the engine in a module Web Worker.
 
 #### Browser measurements (2026-11-25)
 

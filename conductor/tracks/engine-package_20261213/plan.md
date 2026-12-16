@@ -110,7 +110,7 @@ The package can be packed, installed and used outside this repo, and a dry run o
 
 ### Tasks
 
-- [ ] Task 4.1: Document the package and workspace ([#121](https://github.com/jordanpg/phonocompressor/issues/121)):
+- [~] Task 4.1: Document the package and workspace ([#121](https://github.com/jordanpg/phonocompressor/issues/121)):
   - `tech-stack.md`: package row, workspace layout and package decisions, `web/` section;
   - the TypeScript style guide's engine boundary;
   - `workflow.md` commands and gates;
