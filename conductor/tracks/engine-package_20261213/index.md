@@ -11,8 +11,8 @@
 
 ## Progress
 
-- Phases: 3/4 complete
-- Tasks: 8/9 complete
+- Phases: 4/4 complete
+- Tasks: 9/9 complete
 
 ## Quick Links
 
