@@ -2,3 +2,5 @@
 dist/
 gen/
 aube-lock.yaml
+# knope writes it at each release, from commit summaries that Prettier might reformat.
+CHANGELOG.md

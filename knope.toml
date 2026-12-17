@@ -1,0 +1,56 @@
+# knope (https://knope.tech) versions the `phonocompressor` npm package and writes its changelog.
+# The package's version is the Cargo workspace's, so one knope package bumps both. Its changes
+# come from change files (.changeset/*.md, `knope document-change`) and from conventional commits
+# in `scopes` since the last `phonocompressor/vX.Y.Z` tag. Commits with no scope always count.
+#
+# phono-data isn't a knope package: its version comes from the data (docs/RELEASES.md). phono-cli
+# shares the workspace version but isn't released yet.
+
+[packages.phonocompressor]
+versioned_files = [
+  # [workspace.package].version, which every crate inherits.
+  "Cargo.toml",
+  # A regex, not knope's package.json support: that rewrites the file without its final newline,
+  # which Prettier rejects.
+  { path = "packages/phonocompressor/package.json", regex = '"version": "(?<version>[^"]+)"' },
+  # The workspace Cargo.toml has no package name, so each crate's Cargo.lock entry is named.
+  { path = "Cargo.lock", dependency = "phono-core" },
+  { path = "Cargo.lock", dependency = "phono-builder" },
+  { path = "Cargo.lock", dependency = "phono-cli" },
+  { path = "Cargo.lock", dependency = "phono-wasm" },
+]
+changelog = "packages/phonocompressor/CHANGELOG.md"
+# The scopes whose commits change what the package ships: the engine and its binding. Not builder,
+# cli, harness, web, data, plan or conductor. A data-format change is announced by a change file.
+scopes = ["core", "reader", "score", "search", "g2p", "model", "translit", "wasm", "package"]
+
+# These replace knope's default workflows. There's no `release` workflow: Knope Bot's release PR
+# cuts releases. `knope prepare-release --dry-run` shows the next version and changelog entry.
+[[workflows]]
+name = "document-change"
+help_text = "Add a change file (.changeset/*.md) for the next release's changelog"
+
+[[workflows.steps]]
+type = "CreateChangeFile"
+
+[[workflows]]
+name = "prepare-release"
+help_text = "Bump the versioned files and write the changelog (no commit, tag or release)"
+
+[[workflows.steps]]
+type = "PrepareRelease"
+
+[github]
+owner = "jordanpg"
+repo = "phonocompressor"
+
+# Knope Bot (GitHub App, installed on this repository) keeps a release PR open from the branch
+# `knope/release`. Merging it creates the `phonocompressor/vX.Y.Z` tag and its GitHub Release, and
+# the tag starts publish-npm.yml. The bot reads this file from main.
+[bot.releases]
+enabled = true
+
+# The bot's "Require changes to be documented" check: a PR passes with a change file or a
+# conventional commit. It isn't a required check. Label a PR `no changelog` to skip it.
+[bot.checks]
+skip_labels = ["no changelog"]

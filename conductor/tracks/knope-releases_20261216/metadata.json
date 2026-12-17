@@ -1,0 +1,40 @@
+{
+  "id": "knope-releases_20261216",
+  "title": "Manage the engine package's versions and changelog with knope",
+  "type": "chore",
+  "status": "complete",
+  "created": "2026-12-16T00:00:00Z",
+  "updated": "2026-12-17T04:07:13Z",
+  "issue": 128,
+  "task_issues": {
+    "1.1": 129,
+    "1.2": 130,
+    "2.1": 131,
+    "2.2": 132,
+    "2.3": 133,
+    "3.1": 134,
+    "3.2": 135
+  },
+  "phases": {
+    "total": 3,
+    "completed": 3
+  },
+  "tasks": {
+    "total": 7,
+    "completed": 7
+  },
+  "current_phase": 3,
+  "current_task": null,
+  "commits": [
+    "8f92538: build(knope): version the npm package and write its changelog with knope (knope-releases_20261216)",
+    "b82b90b: docs(conductor): write commits and change files for knope's changelog",
+    "c8b3a45: docs(conductor): record what Knope Bot does in a scratch repository",
+    "dd37094: build(knope): enable Knope Bot's release PR and keep its check skippable",
+    "0594938: ci(publish-npm): say that Knope Bot's release PR makes the tag",
+    "0b99fa9: docs: release the npm package through knope and Knope Bot"
+  ],
+  "followups": [
+    137
+  ],
+  "pr": 136
+}

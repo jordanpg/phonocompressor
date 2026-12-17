@@ -1,7 +1,12 @@
-# npm releases of the engine package, `phonocompressor` (packages/phonocompressor). Pushing a
+# npm releases of the engine package, `phonocompressor` (packages/phonocompressor). A
 # `phonocompressor/vX.Y.Z` tag builds the binding and the package from that tag alone, checks the
 # tag equals the package version (which `check` holds equal to the Cargo workspace version), runs
 # the pack checks and publishes the tarball to npm with provenance.
+#
+# Knope Bot makes the tag (knope.toml): merging its release PR (branch `knope/release`, which bumps
+# the versions and the changelog) creates the tag and its GitHub Release. The bot is a GitHub App,
+# so its tag push starts this workflow; a tag made with a workflow's GITHUB_TOKEN would not. Tag
+# ruleset 29769035 lets only the bot and the admin create `phonocompressor/*` tags.
 #
 # Dry run: on workflow_dispatch, and on pull requests that change this workflow, the same build
 # runs, then `npm publish --dry-run` on the tarball, which is uploaded as a workflow artifact.
