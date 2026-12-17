@@ -43,7 +43,7 @@ Knope can prepare a correct release locally, and new commits feed the changelog 
     - the changelog holds only what came after 0.1.0.
 
     Then discard the branch.
-- [~] Task 1.2: Change the Conductor commit rules (`conductor/workflow.md`) ([#130](https://github.com/jordanpg/phonocompressor/issues/130)):
+- [x] Task 1.2: Change the Conductor commit rules (`conductor/workflow.md`) ([#130](https://github.com/jordanpg/phonocompressor/issues/130)):
   - `feat`, `fix` and `!` only for changes a user of a released package would notice, always with a scope;
   - the scope table marks which scopes count for the package;
   - internal steps use `build`/`test`/`refactor`/`chore`;
@@ -53,8 +53,8 @@ Knope can prepare a correct release locally, and new commits feed the changelog 
 
 ### Verification
 
-- [ ] `knope prepare-release --dry-run` on this branch, with one sample change file, proposes the expected version and changelog entry. The tag `phonocompressor/vX.Y.Z` comes from a scratch run with knope's default `release` workflow, since `knope.toml` has none (spec, Findings from Task 1.1)
-- [ ] `mise run ci` passes, and `mise run --affected` selects nothing for a change to only `knope.toml` or `.changeset/`
+- [x] `knope prepare-release --dry-run` on this branch, with one sample change file, proposes the expected version and changelog entry. The tag `phonocompressor/vX.Y.Z` comes from a scratch run with knope's default `release` workflow, since `knope.toml` has none (spec, Findings from Task 1.1)
+- [x] `mise run ci` passes, and `mise run --affected` selects nothing for a change to only `knope.toml` or `.changeset/`
 
 ## Phase 2: Knope Bot and publishing
 
@@ -62,7 +62,7 @@ Merging the bot's release PR tags the release and publishes it to npm through th
 
 ### Tasks
 
-- [ ] Task 2.1: Try Knope Bot in a scratch repository ([#131](https://github.com/jordanpg/phonocompressor/issues/131)). The user approves creating the repository and installing the bot.
+- [~] Task 2.1: Try Knope Bot in a scratch repository ([#131](https://github.com/jordanpg/phonocompressor/issues/131)). The user approves creating the repository and installing the bot.
   - **Set up a private repository shaped like this one:**
     - a Cargo workspace version, a `package.json` and a `Cargo.lock`;
     - a `[packages.<name>]` knope.toml with `[bot.releases]`;
