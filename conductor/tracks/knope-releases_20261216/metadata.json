@@ -4,7 +4,7 @@
   "type": "chore",
   "status": "in_progress",
   "created": "2026-12-16T00:00:00Z",
-  "updated": "2026-12-17T02:50:43Z",
+  "updated": "2026-12-17T03:02:27Z",
   "issue": 128,
   "task_issues": {
     "1.1": 129,
@@ -21,9 +21,11 @@
   },
   "tasks": {
     "total": 7,
-    "completed": 0
+    "completed": 1
   },
   "current_phase": 1,
-  "current_task": "1.1",
-  "commits": []
+  "current_task": "1.2",
+  "commits": [
+    "8f92538: build(knope): version the npm package and write its changelog with knope (knope-releases_20261216)"
+  ]
 }
