@@ -346,7 +346,7 @@ An aube project in the workspace (`web/package.json`, `web/aube-lock.yaml`), wit
 - **Knope Bot** runs the release PR and creates the tag and GitHub Release, so a release needs no local tool or admin step. It was tried in a scratch repository first: it handles the multi-package form, bumps `Cargo.lock`, CI runs on its PR, and its tag starts `push: tags` workflows.
 - **`phono-data` stays manual**, and `phono-cli` isn't a knope package until it ships with dist.
 
-**Consequences:** Anyone who can merge to `main` can release the npm package; the tag ruleset was split so the bot can create only `phonocompressor/*` tags. `publish-npm.yml` is unchanged apart from its header. The bot's documentation check stays, skippable with the `no changelog` label, though it passes for nearly every PR. The bot drops hand edits to its PR whenever `main` changes, and its GitHub Release notes ignore them, so tidying happens just before merging and in the Release afterwards. `phono-cli`'s crate version moves with the package's.
+**Consequences:** Anyone who can merge to `main` can release the npm package; the tag ruleset was split so the bot can create only `phonocompressor/*` tags. `publish-npm.yml` is unchanged apart from its header. The bot's documentation check stays, skippable with the `no changelog` label, though it passes for nearly every PR. Squash and rebase merging were turned off (PRs already landed as merge commits), since with squash allowed the check also requires a conventional-commit PR title. The bot drops hand edits to its PR whenever `main` changes, and its GitHub Release notes ignore them, so tidying happens just before merging and in the Release afterwards. `phono-cli`'s crate version moves with the package's.
 
 ## Version requirements
 

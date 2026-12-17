@@ -248,7 +248,7 @@ knope builds each release's changelog from two sources since the last `phonocomp
 
 While the version is `0.x`, knope reads it as `0.<major>.<minor>`: a breaking change bumps 0.1.x to 0.2.0, and a feature or a fix bumps the last number.
 
-Knope Bot also adds a "Require changes to be documented" check to each ready pull request, which passes when the PR has a change file or a conventional commit. It isn't required. The `no changelog` label skips it.
+Knope Bot also adds a "Require changes to be documented" check to each ready pull request, which passes when the PR has a change file or a conventional commit. It isn't required. The `no changelog` label skips it. The repository allows only merge commits (squash and rebase merging are off), so the bot judges a PR by its commits, not its title: with squash allowed, it also wants a conventional-commit title.
 
 ### Cutting an npm release
 
