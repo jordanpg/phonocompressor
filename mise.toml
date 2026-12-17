@@ -31,7 +31,8 @@ config_roots = [
 # run), add a `!crates/<name>/README.md` exception. The npm package's README ships in its
 # tarball, and the pack check lists the tarball's files, so it has one. rustfmt.toml only affects
 # fmt:check, which ci:affected runs on the whole repo anyway. CI never runs hk (hk.pkl) or the git
-# hooks, and the release workflows run their own checks.
+# hooks, and the release workflows run their own checks. knope.toml and the change files in
+# .changeset/ only feed knope's release PR, whose version bumps select the projects they change.
 affected_ignore = [
   "README.md",
   "THIRD_PARTY.md",
@@ -45,6 +46,8 @@ affected_ignore = [
   ".github/workflows/publish-npm.yml",
   "docs/**",
   "conductor/**",
+  "knope.toml",
+  ".changeset/**",
   "!packages/phonocompressor/README.md",
 ]
 
@@ -75,6 +78,8 @@ node = "26"                 # LTS; the wasm parity check and test page (and late
 # Git hooks (hk.pkl). Keep the version equal to the hk package that hk.pkl imports.
 hk = "2.14.0"
 ruff = "latest"             # Python format and lint, here so the hooks find it from the repo root
+# Versions and changelog for the npm package (knope.toml). Its release tags are `knope/vX.Y.Z`.
+"github:knope-dev/knope" = { version = "0.24.0", version_prefix = "knope/v" }
 
 # Shared by every crate's mise.toml. cargo run in a member's directory acts on that package only.
 [task_templates."cargo:lint"]
