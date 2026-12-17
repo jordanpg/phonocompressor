@@ -12,43 +12,34 @@
 //! silently, and its type errors don't name the field.
 
 use phono_core::chunks::Scripts;
-use phono_core::count::{self, CountMode};
+use phono_core::count::CountMode;
 use phono_core::model::{self, ModelProfile};
 use phono_core::phone::fmt_word_phones;
 use phono_core::search::{Candidate, SearchConfig, Searcher};
 use serde::{Deserialize, Serialize};
-use std::ops::RangeInclusive;
 use tsify::{Ts, Tsify};
 use wasm_bindgen::prelude::*;
 
-/// Budgets [`Engine::compress`] accepts, in either unit. Search time grows slowly with the
-/// budget (native, "hundred thousand apartments": 3.1 s at 6 codepoints, 3.8 s at 30).
-pub const BUDGET: RangeInclusive<u32> = 1..=30;
-
-/// Codepoint caps [`Engine::compress`] accepts: up to the long-form TTS's limit.
-pub const MAX_CODEPOINTS: RangeInclusive<u32> = 1..=count::MAX_CODEPOINTS as u32;
-
-/// Result counts [`Engine::compress`] accepts.
-pub const TOP_N: RangeInclusive<u32> = 1..=50;
-
-/// Options for `compress`. Every field is optional; the defaults are `phono compress`'s.
+/// Options for `compress`. Every field is optional; the defaults are `phono compress`'s, and the
+/// numbers take what its flags take: any whole number, 0 or more.
 #[derive(Tsify, Deserialize, Default, Debug)]
 #[serde(rename_all = "camelCase")]
 pub struct CompressOptions {
     /// ElevenLabs model id. Default: `eleven_flash_v2_5`.
     #[tsify(optional)]
     pub model: Option<String>,
-    /// The budget in `count`'s unit, spaces included: a whole number from 1 to 30. Default: 6.
+    /// The budget in `count`'s unit, spaces included: a whole number. Default: 6.
     #[tsify(optional)]
     pub budget: Option<f64>,
     /// How the budget is counted: `"graphemes"`, as the chat's character counter does, or
     /// `"codepoints"`, as the long-form TTS does. Default: `"graphemes"`.
     #[tsify(optional, type = "\"graphemes\" | \"codepoints\"")]
     pub count: Option<String>,
-    /// A codepoint cap that holds in either unit: a whole number from 1 to 500. Default: 500.
+    /// A codepoint cap that holds in either unit: a whole number. Default: 500, the long-form
+    /// TTS's limit.
     #[tsify(optional)]
     pub max_codepoints: Option<f64>,
-    /// How many guesses to return at most: a whole number from 1 to 50. Default: 10.
+    /// How many guesses to return at most: a whole number. Default: 10.
     #[tsify(optional)]
     pub top_n: Option<f64>,
     /// Scripts the search may use, by name (`latin`, `hangul`, `yi`, …). Default: the model's
@@ -143,15 +134,14 @@ impl Request {
             None => defaults.count,
         };
         let config = SearchConfig {
-            budget: in_range("budget", options.budget, BUDGET, defaults.budget)?,
+            budget: whole_number("budget", options.budget, defaults.budget)?,
             count,
-            max_codepoints: in_range(
+            max_codepoints: whole_number(
                 "maxCodepoints",
                 options.max_codepoints,
-                MAX_CODEPOINTS,
                 defaults.max_codepoints,
             )?,
-            top_n: in_range("topN", options.top_n, TOP_N, defaults.top_n)?,
+            top_n: whole_number("topN", options.top_n, defaults.top_n)?,
             ..defaults
         };
         Ok(Request {
@@ -162,20 +152,13 @@ impl Request {
     }
 }
 
-/// A whole number within `range` (JavaScript numbers arrive as `f64`), or `default` if unset.
-fn in_range(
-    name: &str,
-    value: Option<f64>,
-    range: RangeInclusive<u32>,
-    default: usize,
-) -> Result<usize, String> {
-    let (lo, hi) = (*range.start(), *range.end());
+/// A whole number, 0 or more, as the CLI's flags take (JavaScript numbers arrive as `f64`), or
+/// `default` if unset. A number past `usize::MAX` becomes `usize::MAX`: no limit.
+fn whole_number(name: &str, value: Option<f64>, default: usize) -> Result<usize, String> {
     match value {
         None => Ok(default),
-        Some(v) if v.fract() == 0.0 && v >= f64::from(lo) && v <= f64::from(hi) => Ok(v as usize),
-        Some(v) => Err(format!(
-            "{name} must be a whole number from {lo} to {hi}, not {v}"
-        )),
+        Some(v) if v.fract() == 0.0 && v >= 0.0 => Ok(v as usize),
+        Some(v) => Err(format!("{name} must be a whole number, 0 or more, not {v}")),
     }
 }
 
@@ -340,15 +323,35 @@ mod tests {
             r.scripts,
             Scripts::Only(vec![Script::Latin, Script::Hangul])
         );
-        let r = Request::new(
-            "x",
-            options(r#"{"budget": 30, "maxCodepoints": 500, "topN": 1}"#),
-        )
-        .unwrap();
+    }
+
+    /// The numbers take what `phono compress`'s flags take: any whole number, 0 or more.
+    #[test]
+    fn numbers_have_the_clis_range() {
+        let numbers = |json: &str| {
+            let r = Request::new("x", options(json)).unwrap();
+            (r.config.budget, r.config.max_codepoints, r.config.top_n)
+        };
         assert_eq!(
-            (r.config.budget, r.config.max_codepoints, r.config.top_n),
-            (30, 500, 1)
+            numbers(r#"{"budget": 0, "maxCodepoints": 0, "topN": 0}"#),
+            (0, 0, 0)
         );
+        assert_eq!(
+            numbers(r#"{"budget": 200, "maxCodepoints": 5000, "topN": 1000}"#),
+            (200, 5000, 1000)
+        );
+        assert_eq!(numbers(r#"{"budget": -0.0}"#).0, 0);
+        assert_eq!(numbers(r#"{"topN": 1e300}"#).2, usize::MAX);
+        let o = CompressOptions {
+            budget: Some(f64::INFINITY),
+            ..Default::default()
+        };
+        assert!(Request::new("x", o).is_err());
+        let o = CompressOptions {
+            top_n: Some(f64::NAN),
+            ..Default::default()
+        };
+        assert!(Request::new("x", o).is_err());
     }
 
     #[test]
@@ -356,28 +359,21 @@ mod tests {
         assert!(err(" \t", "{}").contains("phrase is empty"));
         for (json, want) in [
             (
-                r#"{"budget": 0}"#,
-                "budget must be a whole number from 1 to 30, not 0",
+                r#"{"budget": 2.5}"#,
+                "budget must be a whole number, 0 or more, not 2.5",
             ),
             (
-                r#"{"budget": 31}"#,
-                "budget must be a whole number from 1 to 30, not 31",
-            ),
-            (r#"{"budget": 2.5}"#, "not 2.5"),
-            (
-                r#"{"maxCodepoints": 501}"#,
-                "maxCodepoints must be a whole number from 1 to 500, not 501",
+                r#"{"maxCodepoints": -1}"#,
+                "maxCodepoints must be a whole number, 0 or more, not -1",
             ),
             (
                 r#"{"count": "bytes"}"#,
                 "unknown count mode `bytes`; modes are: graphemes, codepoints",
             ),
             (
-                r#"{"topN": 0}"#,
-                "topN must be a whole number from 1 to 50, not 0",
+                r#"{"topN": -1}"#,
+                "topN must be a whole number, 0 or more, not -1",
             ),
-            (r#"{"topN": 51}"#, "not 51"),
-            (r#"{"topN": -1}"#, "not -1"),
             (
                 r#"{"model": "eleven_v4"}"#,
                 "no calibrated profile for model `eleven_v4`; calibrated models: eleven_flash_v2_5",
