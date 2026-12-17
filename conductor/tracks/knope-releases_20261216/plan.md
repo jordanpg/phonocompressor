@@ -4,7 +4,7 @@
 **Spec:** [spec.md](./spec.md)
 **Issue:** [#128](https://github.com/jordanpg/phonocompressor/issues/128)
 **Created:** 2026-12-16
-**Status:** [~] In Progress
+**Status:** [x] Complete
 
 ## Overview
 
@@ -105,7 +105,7 @@ Merging the bot's release PR tags the release and publishes it to npm through th
 
 ### Tasks
 
-- [~] Task 3.1: Document the release flow ([#134](https://github.com/jordanpg/phonocompressor/issues/134)):
+- [x] Task 3.1: Document the release flow ([#134](https://github.com/jordanpg/phonocompressor/issues/134)):
   - **`docs/RELEASES.md`:**
     - the tags table ("Released by");
     - cutting an npm release (merge the release PR);
@@ -116,7 +116,7 @@ Merging the bot's release PR tags the release and publishes it to npm through th
   - **`tech-stack.md`:** the knope decision and the tool row.
   - **README:** a pointer for contributors.
   - **`index.md`** and the `product.md` status.
-- [ ] Task 3.2: Cut the first release through the bot ([#135](https://github.com/jordanpg/phonocompressor/issues/135)):
+- [x] ~~Task 3.2: Cut the first release through the bot~~ ([#135](https://github.com/jordanpg/phonocompressor/issues/135), closed as not planned): **moved to follow-up [#137](https://github.com/jordanpg/phonocompressor/issues/137)**, since nothing was releasable when Phase 2 ended. #137 also does Phase 2's deferred check of the bot's release PR.
   - the user sets up the npm trusted publisher again (`publish-npm.yml`, `npm publish` allowed) and merges the release PR within 2 days;
   - check the tag, the GitHub Release, the CHANGELOG, and the npm page with its provenance badge;
   - tick #125's follow-ups if any are left.
@@ -125,14 +125,14 @@ Merging the bot's release PR tags the release and publishes it to npm through th
 
 ### Verification
 
-- [ ] The first release through the bot is on npm with provenance, and its tag and Release match `package.json`
+- [ ] The first release through the bot is on npm with provenance, and its tag and Release match `package.json` (follow-up [#137](https://github.com/jordanpg/phonocompressor/issues/137))
 
 ## Final Verification
 
-- [ ] All acceptance criteria met
-- [ ] `mise run ci` passes locally and in CI
-- [ ] Documentation updated
-- [ ] Ready for review
+- [x] All acceptance criteria met, except the bot's release PR and first release here, which follow-up #137 checks (spec, Acceptance Criteria)
+- [x] `mise run ci` passes locally and in CI (local full run 2026-12-17; CI on PR #136, which must be green to merge)
+- [x] Documentation updated
+- [x] Ready for review (PR [#136](https://github.com/jordanpg/phonocompressor/pull/136))
 
 ---
 

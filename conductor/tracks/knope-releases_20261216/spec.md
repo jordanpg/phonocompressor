@@ -3,7 +3,7 @@
 **Track ID:** knope-releases_20261216
 **Type:** Chore
 **Created:** 2026-12-16
-**Status:** Draft
+**Status:** Complete (2026-12-17; the first release through the bot is follow-up [#137](https://github.com/jordanpg/phonocompressor/issues/137))
 **Issue:** [#128 Manage the engine package's versions and changelog with knope](https://github.com/jordanpg/phonocompressor/issues/128)
 
 ## Summary
@@ -31,24 +31,24 @@ Use [knope](https://knope.tech) to bump the version of the `phonocompressor` npm
 
 ## Acceptance Criteria
 
-- [ ] **Baseline.** `phonocompressor/v0.1.0` tags the commit that 0.1.0 was published from, and `packages/phonocompressor/CHANGELOG.md` starts with a 0.1.0 entry.
-- [ ] **knope.toml.** `[packages.phonocompressor]` versions `Cargo.toml` (`[workspace.package]`), `packages/phonocompressor/package.json`, and the four workspace crates' entries in `Cargo.lock`. After a scratch `knope prepare-release`:
+- [x] **Baseline.** `phonocompressor/v0.1.0` tags the commit that 0.1.0 was published from, and `packages/phonocompressor/CHANGELOG.md` starts with a 0.1.0 entry.
+- [x] **knope.toml.** `[packages.phonocompressor]` versions `Cargo.toml` (`[workspace.package]`), `packages/phonocompressor/package.json`, and the four workspace crates' entries in `Cargo.lock`. After a scratch `knope prepare-release`:
   - `//packages/phonocompressor:version` passes;
   - `cargo metadata --locked` succeeds;
   - the changelog lists only changes since 0.1.0.
 
   `scopes` limit the package's conventional commits to the scopes that change what it ships.
-- [ ] **Commit rules.** `conductor/workflow.md` says:
+- [x] **Commit rules.** `conductor/workflow.md` says:
   - `feat`, `fix` and `!` are only for changes a user of a released package would notice, and always take a scope;
   - the track id moves from the summary to a footer;
   - a PR that changes what the package ships adds a change file (`knope document-change`), including a breaking one for a data-format change.
-- [ ] **Knope Bot.**
+- [x] **Knope Bot.** Checked in a scratch repository (Task 2.1); here, the release PR and its merge are checked at the first release (#137).
   - The bot is installed on the repository with `[bot.releases]` enabled.
   - Its `knope/release` PR shows the next version and changelog, and CI's required jobs run on it.
   - Merging it creates `phonocompressor/vX.Y.Z` and its GitHub Release.
-  - Ruleset 28262654 lets the bot create `phonocompressor/*` tags. `phono-data/*` stays admin-only.
-- [ ] **Publishing.** The bot's release starts `publish-npm.yml`. The workflow still checks that the tag equals the package version, builds from the tag alone, and keeps OIDC in the job that runs no repository code. A dry run passes.
-- [ ] **Docs.**
+  - Ruleset 28262654 lets the bot create `phonocompressor/*` tags. `phono-data/*` stays admin-only. (Done by a split: new ruleset 29769035 for `phonocompressor/*`; 28262654 keeps `phono-data/*`.)
+- [x] **Publishing.** (The trigger is unchanged: the bot's tag push starts it, shown in Task 2.1. The dry run passed on PR #136.) The bot's release starts `publish-npm.yml`. The workflow still checks that the tag equals the package version, builds from the tag alone, and keeps OIDC in the job that runs no repository code. A dry run passes.
+- [x] **Docs.**
   - `docs/RELEASES.md` covers: cutting an npm release (merge the release PR), change files, setting up the trusted publisher again before the first release through the bot, and `phono-data` unchanged.
   - `tech-stack.md` records the knope decision.
   - The `product.md`/`index.md` status is updated.
