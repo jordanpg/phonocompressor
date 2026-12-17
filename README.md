@@ -1,5 +1,7 @@
 # phonocompressor
 
+![NPM Version](https://img.shields.io/npm/v/phonocompressor?style=flat-square) ![phono-data GitHub Release](https://img.shields.io/github/v/release/jordanpg/phonocompressor?sort=semver&filter=phono-data%2F*&style=flat-square) ![GitHub License](https://img.shields.io/github/license/jordanpg/phonocompressor?style=flat-square)
+
 Turn an English phrase into a **very short string of Unicode characters** that sounds like the phrase when read aloud by ElevenLabs text-to-speech. The budget is configurable (default 6, spaces count) and is counted in one of two units:
 
 - **graphemes** (the default), as a live chat's character counter counts them (`Intl.Segmenter`): a letter plus any combining marks or conjoining Hangul jamo after it is one character;
