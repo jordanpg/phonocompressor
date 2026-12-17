@@ -53,7 +53,7 @@ Knope can prepare a correct release locally, and new commits feed the changelog 
 
 ### Verification
 
-- [ ] `knope release --dry-run` on this branch, with one sample change file, proposes the expected version, changelog entry and tag `phonocompressor/vX.Y.Z`
+- [ ] `knope prepare-release --dry-run` on this branch, with one sample change file, proposes the expected version and changelog entry. The tag `phonocompressor/vX.Y.Z` comes from a scratch run with knope's default `release` workflow, since `knope.toml` has none (spec, Findings from Task 1.1)
 - [ ] `mise run ci` passes, and `mise run --affected` selects nothing for a change to only `knope.toml` or `.changeset/`
 
 ## Phase 2: Knope Bot and publishing
