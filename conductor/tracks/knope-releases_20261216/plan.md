@@ -4,7 +4,7 @@
 **Spec:** [spec.md](./spec.md)
 **Issue:** [#128](https://github.com/jordanpg/phonocompressor/issues/128)
 **Created:** 2026-12-16
-**Status:** [ ] Not Started
+**Status:** [~] In Progress
 
 ## Overview
 
@@ -26,7 +26,7 @@ Knope can prepare a correct release locally, and new commits feed the changelog 
 
 ### Tasks
 
-- [ ] Task 1.1: Tag the 0.1.0 baseline and add knope.toml ([#129](https://github.com/jordanpg/phonocompressor/issues/129)):
+- [~] Task 1.1: Tag the 0.1.0 baseline and add knope.toml ([#129](https://github.com/jordanpg/phonocompressor/issues/129)):
   - **Find the commit 0.1.0 was published from** (#125). Compare the npm tarball with packs of the candidate commits. The user pushes an annotated `phonocompressor/v0.1.0` tag there. The `publish-npm` run it starts is expected to fail at "already on npm".
   - **`knope.toml`:**
     - `[packages.phonocompressor]` with `versioned_files`: the root `Cargo.toml`, `packages/phonocompressor/package.json`, and `Cargo.lock` once per workspace crate (`dependency`);

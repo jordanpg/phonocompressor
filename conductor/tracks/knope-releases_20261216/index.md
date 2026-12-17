@@ -1,7 +1,7 @@
 # Track: Manage the engine package's versions and changelog with knope
 
 **ID:** knope-releases_20261216
-**Status:** Pending
+**Status:** In Progress
 **Issue:** [#128](https://github.com/jordanpg/phonocompressor/issues/128)
 
 ## Documents

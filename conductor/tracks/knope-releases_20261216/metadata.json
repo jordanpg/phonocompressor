@@ -2,9 +2,9 @@
   "id": "knope-releases_20261216",
   "title": "Manage the engine package's versions and changelog with knope",
   "type": "chore",
-  "status": "pending",
+  "status": "in_progress",
   "created": "2026-12-16T00:00:00Z",
-  "updated": "2026-12-16T00:00:00Z",
+  "updated": "2026-12-17T02:50:43Z",
   "issue": 128,
   "task_issues": {
     "1.1": 129,
@@ -22,5 +22,8 @@
   "tasks": {
     "total": 7,
     "completed": 0
-  }
+  },
+  "current_phase": 1,
+  "current_task": "1.1",
+  "commits": []
 }
