@@ -118,7 +118,9 @@ jobs:
       - name: create the release
         working-directory: phono-data
         run: |
-          gh release create "$GITHUB_REF_NAME" --verify-tag \
+          # Never Latest: Knope Bot takes the Latest release as the npm package's previous release
+          # (docs/RELEASES.md, The Latest release).
+          gh release create "$GITHUB_REF_NAME" --verify-tag --latest=false \
             --repo "$GITHUB_REPOSITORY" \
             --title "phono-data $VERSION" --notes-file ../notes.md \
             phono.bin.gz manifest.json third-party-notices.html SHA256SUMS
