@@ -70,7 +70,7 @@ A new major starts at `X.0.0`. The first release was `phono-data/v2.0.0`. Data f
    - that the manifest's version matches the tag;
    - that `source.commit` is the tagged commit and the tree was clean.
 
-   Then it creates the release, with release notes listing the inputs.
+   Then it creates the release, with release notes listing the inputs. The release isn't marked Latest: Latest is kept for the npm package, whose release PR depends on it ([below](#the-latest-release)).
 5. If the run fails before publishing, fix `main`, delete the tag (`git push origin :refs/tags/phono-data/v3.1.0`; only the admin can) and tag again. Once a release is published, leave it: release the next version instead.
 
 **Dry runs** build the same files and upload them as a workflow artifact, without creating a release:
@@ -235,7 +235,7 @@ CI's `wasm` job already runs parity and the browser smoke test on the packed tar
 - **The tag:** Knope Bot creates it when its release PR is merged, so anyone who can merge to `main` can release. Ruleset 29769035 lets only the bot and the repository admin create, move or delete `phonocompressor/*` tags (see [Tags](#tags)).
 - **npm:** the package's trusted publisher is GitHub Actions, repository `jordanpg/phonocompressor`, workflow `publish-npm.yml`, with `npm publish` allowed. Its publishing access is "Require two-factor authentication and disallow tokens". So releases come from this workflow, with provenance, or from a maintainer with 2FA. To change the trusted publisher, delete it and add a new one, since npm can't edit one. A new trusted publisher expires unless it publishes within 2 days, so add it just before merging the release PR, and allow `npm publish` (since September 2026 new ones allow only `npm stage publish` by default). The one added on 2026-12-16 was never used, so set it up again before the first release through the bot.
 
-The first version, 0.1.0, was published by hand from a locally checked tarball ([#125](https://github.com/jordanpg/phonocompressor/issues/125)), because npm can't trust a publisher for a package that doesn't exist yet. It has no provenance attestation. Its tag, `phonocompressor/v0.1.0`, was added afterwards on fa61e71, the commit whose package files it was packed from, so knope's changelog starts after it. It also has a GitHub Release, added on 2026-12-17 like the ones Knope Bot makes: without one, the bot's first release PR listed commits from before 0.1.0, though the knope CLI found the tag. Releases from 0.1.1 on come from the workflow.
+The first version, 0.1.0, was published by hand from a locally checked tarball ([#125](https://github.com/jordanpg/phonocompressor/issues/125)), because npm can't trust a publisher for a package that doesn't exist yet. It has no provenance attestation. Its tag, `phonocompressor/v0.1.0`, was added afterwards on fa61e71, the commit whose package files it was packed from, so knope's changelog starts after it. It also has a GitHub Release, added on 2026-12-17. Releases from 0.1.1 on come from the workflow.
 
 ### Change files and the changelog
 
@@ -265,12 +265,25 @@ If the run fails:
 
 - **A flaky step:** rerun it (`gh run rerun <id> --failed`). It builds from the same tag.
 - **Anything else:** the tag stays; don't move or delete it. Fix `main` and add a `patch` change file, so the bot proposes the next version. Edit the failed version's GitHub Release to say it was never published to npm.
+- **The tag isn't the version in the files** (the build fails at "tag … doesn't match package.json's version"): that tag can never publish. The admin deletes it and its GitHub Release, then releases the files' version by hand (below). This happened once: the bot tagged 0.1.2 for a release PR that held 0.1.1, after the Latest release was changed while the PR was open.
 
 npm never accepts the same version twice, even after an unpublish. So once `publish` has succeeded, a mistake is fixed by releasing the next version and running `npm deprecate` on the bad one.
 
-**Without the bot,** the admin can release by hand: run `knope prepare-release` on a branch, merge it through a pull request, then tag the merge commit and push the tag on its own:
+**Without the bot,** the admin can release by hand: run `knope prepare-release` on a branch, merge it through a pull request, then tag the merge commit and push the tag on its own. Once it is published, create its GitHub Release, marked Latest, so the bot's next release PR starts after it:
 
 ```sh
 git tag -a phonocompressor/v0.1.1 -m "phonocompressor 0.1.1"
 git push origin phonocompressor/v0.1.1
+# after publish-npm has published it:
+gh release create phonocompressor/v0.1.1 --verify-tag --latest \
+  --title "phonocompressor 0.1.1 (2026-12-17)" --notes-file <notes>
 ```
+
+### The Latest release
+
+Knope Bot takes the repository's **Latest** GitHub Release as the previous release, not the newest `phonocompressor/v*` tag (seen 2026-12-17, [#137](https://github.com/jordanpg/phonocompressor/issues/137); its docs don't say). While `phono-data/v3.0.0` was Latest, its first release PR listed every package commit since that data release, including ones already in 0.1.0. The knope CLI uses the tag and wasn't affected. So:
+
+- The npm package's releases are Latest. The bot marks its own releases Latest; a hand-made release needs `--latest`.
+- `release-data.yml` creates `phono-data` releases with `--latest=false`. A data release made Latest would make the bot's next changelog start at the data tag.
+- Don't change which release is Latest while a release PR is open. The bot works the release out again when it is merged.
+
