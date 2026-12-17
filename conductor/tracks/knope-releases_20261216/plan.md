@@ -89,7 +89,7 @@ Merging the bot's release PR tags the release and publishes it to npm through th
     - The bot is installed on this repository only.
     - New ruleset **29769035** ("npm release tags"): `phonocompressor/*`, with the admin role and Knope Bot (app 656474) as bypass actors. Ruleset **28262654**, renamed "data release tags", now covers only `phono-data/*`, admin-only. The new one was created before the old one was narrowed.
     - **Deviation:** the check of the bot's release PR waits for the first releasable change after this branch merges (the user's choice). The bot reads `knope.toml` from `main`, and nothing since 0.1.0 is releasable. Task 2.1 showed the behaviour in a scratch repository; Task 3.2 (or its follow-up issue) checks it here.
-- [~] Task 2.3: Adapt `publish-npm.yml` to the bot's release ([#133](https://github.com/jordanpg/phonocompressor/issues/133)):
+- [x] Task 2.3: Adapt `publish-npm.yml` to the bot's release ([#133](https://github.com/jordanpg/phonocompressor/issues/133)):
   - the trigger that Task 2.1 found works;
   - keep the tag-equals-version check, the build from the tag alone, and OIDC only in the publish job, which runs no repository code;
   - update the header comment.
@@ -98,14 +98,14 @@ Merging the bot's release PR tags the release and publishes it to npm through th
 
 ### Verification
 
-- [ ] The `knope/release` PR shows the expected version, changelog and file bumps, and CI passes on it
-- [ ] The `publish-npm.yml` dry run passes on the PR that changes it
+- [ ] The `knope/release` PR shows the expected version, changelog and file bumps, and CI passes on it (deferred to the first releasable change after #136 merges, see Task 2.2; shown in the scratch repository in Task 2.1)
+- [x] The `publish-npm.yml` dry run passes on the PR that changes it (PR #136, 0594938: build and check passed, `npm publish --dry-run` skipped as 0.1.0 is on npm)
 
 ## Phase 3: Docs and first release
 
 ### Tasks
 
-- [ ] Task 3.1: Document the release flow ([#134](https://github.com/jordanpg/phonocompressor/issues/134)):
+- [~] Task 3.1: Document the release flow ([#134](https://github.com/jordanpg/phonocompressor/issues/134)):
   - **`docs/RELEASES.md`:**
     - the tags table ("Released by");
     - cutting an npm release (merge the release PR);

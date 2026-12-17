@@ -4,7 +4,7 @@
   "type": "chore",
   "status": "in_progress",
   "created": "2026-12-16T00:00:00Z",
-  "updated": "2026-12-17T03:32:09Z",
+  "updated": "2026-12-17T04:01:58Z",
   "issue": 128,
   "task_issues": {
     "1.1": 129,
@@ -17,18 +17,19 @@
   },
   "phases": {
     "total": 3,
-    "completed": 1
+    "completed": 2
   },
   "tasks": {
     "total": 7,
-    "completed": 4
+    "completed": 5
   },
-  "current_phase": 2,
-  "current_task": "2.3",
+  "current_phase": 3,
+  "current_task": "3.1",
   "commits": [
     "8f92538: build(knope): version the npm package and write its changelog with knope (knope-releases_20261216)",
     "b82b90b: docs(conductor): write commits and change files for knope's changelog",
     "c8b3a45: docs(conductor): record what Knope Bot does in a scratch repository",
-    "dd37094: build(knope): enable Knope Bot's release PR and keep its check skippable"
+    "dd37094: build(knope): enable Knope Bot's release PR and keep its check skippable",
+    "0594938: ci(publish-npm): say that Knope Bot's release PR makes the tag"
   ]
 }
