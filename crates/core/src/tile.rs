@@ -208,8 +208,9 @@ impl Tiler<'_> {
         // Counting graphemes, letters that can join cost nothing, but the first character
         // always costs one.
         let start = self.lim.graphemes && !join.joinable() && letters > 0;
-        if (need > 0 || start) && (left == 0 || need > left * self.max_letters)
-            || letters > (self.lim.cap - path.len()) * self.max_letters
+        // Saturating: a budget or cap can be any usize (`--max`, the binding's `budget`).
+        if (need > 0 || start) && (left == 0 || need > left.saturating_mul(self.max_letters))
+            || letters > (self.lim.cap - path.len()).saturating_mul(self.max_letters)
         {
             return;
         }
@@ -577,6 +578,18 @@ mod tests {
             "{texts:?}"
         );
         assert!(out.iter().all(|(t, _)| t.chars().count() <= 6));
+    }
+
+    /// Any budget the CLI or the binding takes works: past the phrase's length, it no longer
+    /// prunes, and `usize::MAX` doesn't overflow the pruning bound.
+    #[test]
+    fn a_budget_past_the_phrase_is_no_limit() {
+        let roomy = tiles(&set(), "bad dream", 100, 1, 1000, true);
+        assert!(!roomy.is_empty());
+        assert_eq!(tiles(&set(), "bad dream", usize::MAX, 1, 1000, true), roomy);
+        assert_eq!(tiles_in_graphemes(&set(), "bad dream", usize::MAX), {
+            tiles_in_graphemes(&set(), "bad dream", 100)
+        });
     }
 
     #[test]

@@ -33,15 +33,15 @@ for (const g of guesses) {
 engine.terminate(); // stops the Worker; later requests reject
 ```
 
-`request(phrase, options)` rejects with the engine's message when the phrase or an option is invalid. Every option is optional:
+`request(phrase, options)` rejects with the engine's message when the phrase or an option is invalid. Every option is optional, and the numbers take any whole number, 0 or more, as the CLI does:
 
 | Option           | Default               | Meaning                                                                         |
 | ---------------- | --------------------- | ------------------------------------------------------------------------------- |
 | `model`          | `"eleven_flash_v2_5"` | ElevenLabs model id                                                             |
-| `budget`         | `6`                   | Length limit in `count`'s unit, spaces included: 1–30                           |
+| `budget`         | `6`                   | Length limit in `count`'s unit, spaces included                                 |
 | `count`          | `"graphemes"`         | `"graphemes"`, as a chat's counter counts (`Intl.Segmenter`), or `"codepoints"` |
-| `maxCodepoints`  | `500`                 | A codepoint cap that holds in either unit: 1–500                                |
-| `topN`           | `10`                  | How many guesses to return at most: 1–50                                        |
+| `maxCodepoints`  | `500`                 | A codepoint cap that holds in either unit                                       |
+| `topN`           | `10`                  | How many guesses to return at most                                              |
 | `allowedScripts` | the model's           | Scripts the search may use, by name (`latin`, `hangul`, `yi`, …)                |
 
 Each `Guess` has:

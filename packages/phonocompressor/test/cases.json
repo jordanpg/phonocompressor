@@ -16,6 +16,14 @@
     { "phrase": "zorblax is here", "options": { "budget": 8, "topN": 25 } },
     {
       "phrase": "hundred thousand apartments",
+      "options": { "budget": 40, "topN": 60 }
+    },
+    {
+      "phrase": "hundred thousand apartments",
+      "options": { "count": "codepoints", "budget": 40, "maxCodepoints": 1000 }
+    },
+    {
+      "phrase": "hundred thousand apartments",
       "options": {
         "allowedScripts": [
           "latin",

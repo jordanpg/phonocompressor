@@ -121,7 +121,7 @@ engine.compress("bad dream", { budget: 6, topN: 10 });
 // → [{ text, latin, phones, score, closeEnough, graphemes, codepoints }, …]
 ```
 
-Options: `model` (default `eleven_flash_v2_5`), `budget` (1–30, default 6), `count` (the budget's unit, `"graphemes"` or `"codepoints"`, default `"graphemes"`), `maxCodepoints` (a cap in either unit, 1–500, default 500), `topN` (1–50, default 10) and `allowedScripts` (names such as `latin`, `hangul`, `yi`; default: the model's default scripts). Invalid input throws an `Error` that says what to change. When no guess has `closeEnough`, no string within the budget scores well, and the page should say so. The TypeScript types are generated into `phono_wasm.d.ts`.
+Options: `model` (default `eleven_flash_v2_5`), `budget` (default 6), `count` (the budget's unit, `"graphemes"` or `"codepoints"`, default `"graphemes"`), `maxCodepoints` (a cap in either unit, default 500), `topN` (default 10) and `allowedScripts` (names such as `latin`, `hangul`, `yi`; default: the model's default scripts). The numbers take what `phono compress`'s flags take: any whole number, 0 or more. Invalid input throws an `Error` that says what to change. When no guess has `closeEnough`, no string within the budget scores well, and the page should say so. The TypeScript types are generated into `phono_wasm.d.ts`.
 
 ```sh
 mise run //crates/wasm:build     # target/wasm-pkg: .wasm, JS glue, .d.ts, third-party notices
