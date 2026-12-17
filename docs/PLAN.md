@@ -2011,9 +2011,9 @@ notices for the bundled JavaScript (#96), and the GitHub Pages deploy of `web/`.
 `EngineClient` that were `web/src/lib/engine/`, built with plain `tsc` and loading the Worker and
 `.wasm` through `new URL(…, import.meta.url)`. `phonocompressor/binding` exposes the raw `Engine`
 for Node. `web/` uses it as `workspace:*` through a root aube workspace with per-project
-lockfiles (aube 2.12.0). The package is ready to publish (metadata, README, LICENSE, the crates'
-notices, pack checks with publint and attw, and `publish-npm.yml`, dry runs only); the first
-publish is #125. The notices for the bundled JavaScript (#96) and the GitHub Pages deploy of
+lockfiles (aube 2.12.0). The package is on npm: 0.1.0 was published by hand on 2026-12-16 (#125), and later
+versions come from `publish-npm.yml` on a `phonocompressor/v*` tag, by npm trusted publishing
+with provenance (pack checks with publint and attw run first). The notices for the bundled JavaScript (#96) and the GitHub Pages deploy of
 `web/` (`pages.yml`, manual runs) are done; the real UI is still to come.
 
 wasm-bindgen API (`crates/wasm`; TypeScript types generated with `tsify`):

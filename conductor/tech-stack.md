@@ -9,14 +9,14 @@
 | CLI | Rust (`phono-cli`, clap) | Working |
 | Browser binding | Rust (`phono-wasm`, wasm-bindgen + tsify) | Working: matches the CLI, runs in Chrome and Firefox |
 | Test harness | Python ≥ 3.13 (uv) | Working |
-| Engine package | `phonocompressor` npm package in `packages/phonocompressor/` (TypeScript, tsc): the binding plus a Web Worker client | Publish-ready, not published (`engine-package_20261213`, #112; first publish #125) |
+| Engine package | `phonocompressor` npm package in `packages/phonocompressor/` (TypeScript, tsc): the binding plus a Web Worker client | On npm since 0.1.0, 2026-12-16 (`engine-package_20261213`, #112; first publish #125) |
 | Web front end | TypeScript + Svelte 5 + Vite 8 in `web/`, over the `phonocompressor` package (aube workspace) | Scaffolded: test-page parity (`web-scaffold_20261129`, #88); the real UI is planned |
 | Backend | None: the engine runs client-side | — |
 | Database | None: one postcard-encoded data file | — |
 | Hosting | GitHub Pages (static) | `pages.yml` deploys `web/` (manual runs) |
 | CI | GitHub Actions (`.github/workflows/ci.yml`), through mise | Working |
 | Data releases | GitHub Releases tagged `phono-data/vX.Y.Z`, built by `.github/workflows/release-data.yml` (`docs/RELEASES.md`) | Working; first release `phono-data/v2.0.0` |
-| npm releases | `phonocompressor` on npm, tagged `phonocompressor/vX.Y.Z`, published by `.github/workflows/publish-npm.yml` with provenance | Dry runs only; the npm credential is #125 |
+| npm releases | `phonocompressor` on npm, tagged `phonocompressor/vX.Y.Z`, published by `.github/workflows/publish-npm.yml` with provenance | Trusted publishing from 0.1.1; 0.1.0 was published by hand, without provenance (#125) |
 
 ## Rust workspace
 
@@ -118,12 +118,12 @@ An aube project in the workspace (`web/package.json`, `web/aube-lock.yaml`), wit
 - **npm releases:** `.github/workflows/publish-npm.yml`.
   - **On a pushed `phonocompressor/v*` tag:** the `build` job fails unless the tag is `phonocompressor/v<package.json's version>`, runs `//packages/phonocompressor:check` from a clean checkout (no Rust cache), packs the tarball with `SHA256SUMS` and runs `npm publish --dry-run` on it. The `publish` job (`id-token: write`, no checkout, no repository code) downloads the tarball, checks it and runs `npm publish --provenance --access public` with the npm CLI, since aube 2.12 documents `--provenance` but not npm trusted publishing.
   - **Dry runs:** on `workflow_dispatch` and on pull requests that change the workflow: the `build` job only.
-  - **Not set up yet (#125):** the npm credential (trusted publishing preferred) and a tag ruleset for `phonocompressor/*`. Until then a tag fails at `npm publish`.
+  - **Credential:** npm trusted publishing (OIDC) naming `publish-npm.yml`, with tokens disallowed. 0.1.0 was published by hand (#125), since npm can't trust a publisher before the package exists.
 - **Data releases:** `.github/workflows/release-data.yml`.
   - **On a pushed `phono-data/v*` tag:** it runs `//crates/builder:repro` and `//crates/builder:release-data <version>`, checks the files, then creates a GitHub Release with `phono.bin.gz`, `manifest.json`, the data-only `third-party-notices.html` and `SHA256SUMS`.
   - **Permissions:** only the `publish` job has `contents: write`, and it runs no repository code.
   - **Dry runs:** on pull requests that touch the data's inputs, and on `workflow_dispatch`. They upload the files as a workflow artifact without creating a release.
-  - **Tag protection:** `phono-data/*` tags are protected by ruleset 28262654, so only the admin can create, move or delete them.
+  - **Tag protection:** `phono-data/*` and `phonocompressor/*` tags are protected by ruleset 28262654 ("release tags"), so only the admin can create, move or delete them.
 - **Code distribution:** GitHub (`jordanpg/phonocompressor`), with submodules.
 - **Secrets:** `ELEVENLABS_API_KEY` via fnox, exposed by mise only to the tasks that call the API (`//tools:credits`, `//tools:models`, `//tools:voices`, `//tools:synth`). `fnox.toml` is gitignored.
 - **CI:** GitHub Actions, `.github/workflows/ci.yml`, on every pull request and push to `main`. Job `checks` runs `mise run ci:affected origin/<base>` on a pull request, the same task as the pre-push hook, and `mise run ci` (fmt:check, lint, test, wasm32 check, then the engine package's check and `web/`'s type check and build, everywhere) on `main`. mise installs aube the first time a `//web:` or `//packages/phonocompressor:` task runs, so the workflow needs no Node setup of its own. Job `wasm` runs `mise run data`, `mise run //crates/cli:e2e` and `mise run //packages/phonocompressor:e2e`: parity with the CLI and a smoke test in the runner's Chrome, on the packed npm package installed outside the workspace. Packing builds the binding and its notices (the license gate) first. No secrets: nothing in CI calls ElevenLabs or needs `sample/library.json`, so `phono eval` stays a local gate. Actions are pinned by commit SHA.

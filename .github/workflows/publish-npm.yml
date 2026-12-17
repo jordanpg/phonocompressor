@@ -8,8 +8,8 @@
 # Nothing is published.
 #
 # Only the publish job can mint an OIDC token (provenance, npm trusted publishing), and it runs no
-# repo code: it downloads the build job's tarball, checks it and calls `npm publish`. The npm
-# credential (a trusted publisher or a token) is not set up yet; until it is, a tag fails there.
+# repo code: it downloads the build job's tarball, checks it and calls `npm publish`. npm
+# authenticates it by OIDC as the package's trusted publisher; there is no npm token.
 name: publish-npm
 
 on:
@@ -68,9 +68,20 @@ jobs:
           mkdir -p ../../target/npm
           mise x -- aube pack --pack-destination ../../target/npm
           cd ../../target/npm && sha256sum phonocompressor-*.tgz | tee SHA256SUMS
+      # npm refuses a version it already has, even in a dry run. That's an error on a tag; a dry
+      # run between releases (package.json still at the published version) skips the check.
       - name: npm publish --dry-run
         working-directory: target/npm
-        run: npm publish "phonocompressor-$VERSION.tgz" --dry-run --access public
+        run: |
+          if [ -n "$(npm view "phonocompressor@$VERSION" version 2>/dev/null)" ]; then
+            if [ "$GITHUB_REF_TYPE" = tag ]; then
+              echo "::error::phonocompressor $VERSION is already on npm"
+              exit 1
+            fi
+            echo "::notice::phonocompressor $VERSION is already on npm: skipping npm publish --dry-run"
+            exit 0
+          fi
+          npm publish "phonocompressor-$VERSION.tgz" --dry-run --access public
         env:
           VERSION: ${{ steps.version.outputs.version }}
       - uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
