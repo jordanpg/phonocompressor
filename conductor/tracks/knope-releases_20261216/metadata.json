@@ -4,7 +4,7 @@
   "type": "chore",
   "status": "in_progress",
   "created": "2026-12-16T00:00:00Z",
-  "updated": "2026-12-17T03:08:45Z",
+  "updated": "2026-12-17T03:24:26Z",
   "issue": 128,
   "task_issues": {
     "1.1": 129,
@@ -21,12 +21,13 @@
   },
   "tasks": {
     "total": 7,
-    "completed": 2
+    "completed": 3
   },
   "current_phase": 2,
-  "current_task": "2.1",
+  "current_task": "2.2",
   "commits": [
     "8f92538: build(knope): version the npm package and write its changelog with knope (knope-releases_20261216)",
-    "b82b90b: docs(conductor): write commits and change files for knope's changelog"
+    "b82b90b: docs(conductor): write commits and change files for knope's changelog",
+    "c8b3a45: docs(conductor): record what Knope Bot does in a scratch repository"
   ]
 }

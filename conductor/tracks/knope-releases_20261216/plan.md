@@ -62,7 +62,7 @@ Merging the bot's release PR tags the release and publishes it to npm through th
 
 ### Tasks
 
-- [~] Task 2.1: Try Knope Bot in a scratch repository ([#131](https://github.com/jordanpg/phonocompressor/issues/131)). The user approves creating the repository and installing the bot.
+- [x] Task 2.1: Try Knope Bot in a scratch repository ([#131](https://github.com/jordanpg/phonocompressor/issues/131)). The user approves creating the repository and installing the bot.
   - **Set up a private repository shaped like this one:**
     - a Cargo workspace version, a `package.json` and a `Cargo.lock`;
     - a `[packages.<name>]` knope.toml with `[bot.releases]`;
@@ -77,7 +77,7 @@ Merging the bot's release PR tags the release and publishes it to npm through th
     - whether a hand edit to the release PR's changelog survives the bot's next update. The commit rules (Task 1.2) let a change appear both as a commit and as a change file, to be tidied in the release PR.
   - **If it can't produce `<name>/vX.Y.Z` tags,** stop: the user picks a fallback (spec, Technical Notes) and the rest of the phase is re-planned.
   - Delete the scratch repository afterwards, with the user's go-ahead.
-- [ ] Task 2.2: Install Knope Bot here and change the rulesets ([#132](https://github.com/jordanpg/phonocompressor/issues/132)):
+- [~] Task 2.2: Install Knope Bot here and change the rulesets ([#132](https://github.com/jordanpg/phonocompressor/issues/132)):
   - **`knope.toml`:** `[bot.releases] enabled = true`. Settle `[bot.checks]`: keep it with `skip_labels`, or turn it off, since almost every PR here has a conventional commit.
   - **Install the app** on `jordanpg/phonocompressor` only (user).
   - **Split ruleset 28262654,** since bypass actors apply to a whole ruleset:
