@@ -73,7 +73,8 @@ Merging the bot's release PR tags the release and publishes it to npm through th
     - whether the bot supports the multi-package form, and the tag name it creates;
     - whether it updates `Cargo.lock`;
     - whether CI runs on its PR;
-    - which of the three triggers fire.
+    - which of the three triggers fire;
+    - whether a hand edit to the release PR's changelog survives the bot's next update. The commit rules (Task 1.2) let a change appear both as a commit and as a change file, to be tidied in the release PR.
   - **If it can't produce `<name>/vX.Y.Z` tags,** stop: the user picks a fallback (spec, Technical Notes) and the rest of the phase is re-planned.
   - Delete the scratch repository afterwards, with the user's go-ahead.
 - [ ] Task 2.2: Install Knope Bot here and change the rulesets ([#132](https://github.com/jordanpg/phonocompressor/issues/132)):
