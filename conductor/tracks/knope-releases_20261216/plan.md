@@ -84,6 +84,11 @@ Merging the bot's release PR tags the release and publishes it to npm through th
     - `phono-data/*` stays admin-only;
     - `phonocompressor/*` allows the admin and the bot (user).
   - **Check** that the bot opens `knope/release` and that ruleset 28203271's required jobs run on it.
+  - **Done 2026-12-17:**
+    - `[bot.checks]` is kept, with `skip_labels = ["no changelog"]` (the user's choice); the label exists.
+    - The bot is installed on this repository only.
+    - New ruleset **29769035** ("npm release tags"): `phonocompressor/*`, with the admin role and Knope Bot (app 656474) as bypass actors. Ruleset **28262654**, renamed "data release tags", now covers only `phono-data/*`, admin-only. The new one was created before the old one was narrowed.
+    - **Deviation:** the check of the bot's release PR waits for the first releasable change after this branch merges (the user's choice). The bot reads `knope.toml` from `main`, and nothing since 0.1.0 is releasable. Task 2.1 showed the behaviour in a scratch repository; Task 3.2 (or its follow-up issue) checks it here.
 - [ ] Task 2.3: Adapt `publish-npm.yml` to the bot's release ([#133](https://github.com/jordanpg/phonocompressor/issues/133)):
   - the trigger that Task 2.1 found works;
   - keep the tag-equals-version check, the build from the tag alone, and OIDC only in the publish job, which runs no repository code;
