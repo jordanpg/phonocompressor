@@ -43,3 +43,14 @@ type = "PrepareRelease"
 [github]
 owner = "jordanpg"
 repo = "phonocompressor"
+
+# Knope Bot (GitHub App, installed on this repository) keeps a release PR open from the branch
+# `knope/release`. Merging it creates the `phonocompressor/vX.Y.Z` tag and its GitHub Release, and
+# the tag starts publish-npm.yml. The bot reads this file from main.
+[bot.releases]
+enabled = true
+
+# The bot's "Require changes to be documented" check: a PR passes with a change file or a
+# conventional commit. It isn't a required check. Label a PR `no changelog` to skip it.
+[bot.checks]
+skip_labels = ["no changelog"]
