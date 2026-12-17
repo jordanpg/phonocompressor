@@ -1,0 +1,26 @@
+{
+  "id": "knope-releases_20261216",
+  "title": "Manage the engine package's versions and changelog with knope",
+  "type": "chore",
+  "status": "pending",
+  "created": "2026-12-16T00:00:00Z",
+  "updated": "2026-12-16T00:00:00Z",
+  "issue": 128,
+  "task_issues": {
+    "1.1": 129,
+    "1.2": 130,
+    "2.1": 131,
+    "2.2": 132,
+    "2.3": 133,
+    "3.1": 134,
+    "3.2": 135
+  },
+  "phases": {
+    "total": 3,
+    "completed": 0
+  },
+  "tasks": {
+    "total": 7,
+    "completed": 0
+  }
+}

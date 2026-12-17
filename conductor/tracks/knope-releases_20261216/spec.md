@@ -1,0 +1,93 @@
+# Specification: Manage the engine package's versions and changelog with knope
+
+**Track ID:** knope-releases_20261216
+**Type:** Chore
+**Created:** 2026-12-16
+**Status:** Draft
+**Issue:** [#128 Manage the engine package's versions and changelog with knope](https://github.com/jordanpg/phonocompressor/issues/128)
+
+## Summary
+
+Use [knope](https://knope.tech) to bump the version of the `phonocompressor` npm package and the Cargo workspace together and to write the package's CHANGELOG. The changelog is built from change files (`.changeset/*.md`) and from conventional commits. Knope Bot keeps a release PR open, and merging it creates the `phonocompressor/vX.Y.Z` tag and its GitHub Release, which then publish the package to npm. The Conductor commit rules change so that conventional commits are worth putting in a changelog. `phono-data` releases stay manual.
+
+## Context
+
+- Releases are tagged `<name>/vX.Y.Z` (`docs/RELEASES.md`). Two artifacts are released today:
+  - **`phono-data`:** its version comes from the data. The major is the data format, and the minor or patch depends on whether `phono.bin`'s checksum changed. Commits can't tell which.
+  - **The `phonocompressor` npm package:** its version is the Cargo `[workspace.package]` version. `//packages/phonocompressor:version` fails if `package.json` differs. `publish-npm.yml` publishes on a `phonocompressor/v*` tag push, with provenance through npm trusted publishing.
+- **0.1.0** was published to npm by hand (#125), and **no `phonocompressor/v0.1.0` tag exists** (checked 2026-12-16). Knope reads conventional commits since a package's last release tag. Without that tag, the first changelog would draw on the whole history.
+- **Tags:** ruleset 28262654 lets only the repository admin create, move or delete `phono-data/*` and `phonocompressor/*` tags. Ruleset 28203271 requires CI's two jobs on `main`.
+- **Commits:** PRs land as merge commits, so every commit reaches `main`. Most are small per-task steps. About 107 of roughly 290 non-merge commits are `chore(conductor):`. Summaries end with the track id, e.g. `(engine-package_20261213)`.
+- **`Cargo.lock`:** it lists all four workspace crates at the workspace version. `release-data.yml` and `pages.yml` build with `--locked`.
+- **The CLI:** `phono-cli` shares the workspace version but isn't released yet (`phono-cli/vX.Y.Z` is planned, via dist).
+
+## Decisions taken (2026-12-16)
+
+- **knope**, with change files plus conventional commits. Knope can ignore conventional commits only globally (`[changes] ignore_conventional_commits`), not per package, so they stay on and the commit rules change instead.
+- **Knope Bot** may manage a release PR and create the package's tags. The tag ruleset may change to allow this.
+- **`phono-data` stays manual.** It isn't a knope package.
+- **`phono-cli` is left out** unless it takes only a few config lines. It doesn't: as a second knope package it would share every versioned file with `phonocompressor`, and it would get its own tags and GitHub Releases, without binaries until dist is set up.
+- The user installs the knope CLI locally.
+
+## Acceptance Criteria
+
+- [ ] **Baseline.** `phonocompressor/v0.1.0` tags the commit that 0.1.0 was published from, and `packages/phonocompressor/CHANGELOG.md` starts with a 0.1.0 entry.
+- [ ] **knope.toml.** `[packages.phonocompressor]` versions `Cargo.toml` (`[workspace.package]`), `packages/phonocompressor/package.json`, and the four workspace crates' entries in `Cargo.lock`. After a scratch `knope prepare-release`:
+  - `//packages/phonocompressor:version` passes;
+  - `cargo metadata --locked` succeeds;
+  - the changelog lists only changes since 0.1.0.
+
+  `scopes` limit the package's conventional commits to the scopes that change what it ships.
+- [ ] **Commit rules.** `conductor/workflow.md` says:
+  - `feat`, `fix` and `!` are only for changes a user of a released package would notice, and always take a scope;
+  - the track id moves from the summary to a footer;
+  - a PR that changes what the package ships adds a change file (`knope document-change`), including a breaking one for a data-format change.
+- [ ] **Knope Bot.**
+  - The bot is installed on the repository with `[bot.releases]` enabled.
+  - Its `knope/release` PR shows the next version and changelog, and CI's required jobs run on it.
+  - Merging it creates `phonocompressor/vX.Y.Z` and its GitHub Release.
+  - Ruleset 28262654 lets the bot create `phonocompressor/*` tags. `phono-data/*` stays admin-only.
+- [ ] **Publishing.** The bot's release starts `publish-npm.yml`. The workflow still checks that the tag equals the package version, builds from the tag alone, and keeps OIDC in the job that runs no repository code. A dry run passes.
+- [ ] **Docs.**
+  - `docs/RELEASES.md` covers: cutting an npm release (merge the release PR), change files, setting up the trusted publisher again before the first release through the bot, and `phono-data` unchanged.
+  - `tech-stack.md` records the knope decision.
+  - The `product.md`/`index.md` status is updated.
+
+## Dependencies
+
+- #125 (0.1.0 on npm, `publish-npm.yml`, the trusted publisher) and the tag rulesets.
+- Admin-only steps the user does: pushing the `phonocompressor/v0.1.0` tag, installing Knope Bot, changing rulesets, setting up the npm trusted publisher again.
+- No incomplete tracks.
+
+## Out of Scope
+
+- `phono-data` versioning and its release workflow (unchanged).
+- `phono-cli` releases, and a knope package for the CLI. When the CLI ships with dist, a follow-up adds them.
+- `web/` (deployed to Pages, unversioned) and `tools/` (private harness).
+- Switching PRs to squash merges.
+- Rewriting a changelog for history before 0.1.0.
+
+## Technical Notes
+
+- **Things the docs don't settle (checked 2026-12-16, knope 0.24.0):**
+  - **Multi-package configs:** the bot's docs (Features, bot-workflow tutorial) don't say whether it supports `[packages.<name>]`. Its examples use the single `[package]` form, whose tags are `vX.Y.Z`. Only the multi-package form gives `{name}/v{version}`.
+  - **How the bot tags:** the docs say only that merging the PR "will create a GitHub release" and a tag. They don't say whether that tag starts `on: push: tags` workflows.
+  - **The recommended trigger:** the tutorial recommends `on: pull_request: types: [closed]` filtered to `head_ref == 'knope/release'`, and warns that `on: release` is "much more picky".
+  - **CI on the bot's PR:** nothing says whether workflows run on its PR, or how rulesets affect it.
+  - **`Cargo.lock` and the bot:** the CLI updates it through `versioned_files` with `dependency`; nothing says whether the bot does too.
+
+  Task 2.1 settles these in a scratch repository before anything changes here. If the bot can't produce `phonocompressor/v*` tags, the user chooses a fallback:
+  - knope's CLI in a workflow that opens the release PR (knope's workflow-dispatch recipe, with a GitHub App token so tags start workflows);
+  - or a local `knope prepare-release` plus a hand-pushed tag.
+- **Trusted publisher:** it is tied to the workflow file name (`publish-npm.yml`), so changing the trigger doesn't affect it. It expires unless it publishes within 2 days of being added, so set it up again just before the first release through the bot.
+- **The bot's documentation check** passes if a PR has any conventional commit, which almost every PR here does. Task 2.2 decides whether to keep it (with `skip_labels`) or turn it off.
+- **Pushing `phonocompressor/v0.1.0`** starts `publish-npm.yml`, whose build fails at "already on npm". That run is expected and harmless, since publish never starts.
+- **Scope mapping (draft):**
+  - The package counts `core`, `reader`, `score`, `search`, `g2p`, `model`, `translit`, `wasm` and a new `package` scope.
+  - Not `builder`, `cli`, `harness`, `web`, `data`, `plan` or `conductor`.
+  - Unscoped commits always count, so `feat`/`fix` need a scope.
+- **knope in mise:** it isn't in mise's registry (2026.12.7). Its GitHub tags are `knope/vX.Y.Z`. Pin it with the `github:` backend if that installs cleanly; otherwise document the manual install.
+
+---
+
+_Generated by Conductor. Review and edit as needed._
