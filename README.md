@@ -132,7 +132,9 @@ mise run //crates/wasm:serve     # test page at http://127.0.0.1:8000/; open /?b
 
 ### npm package
 
-`packages/phonocompressor` is the binding as an npm package, `phonocompressor`, for any web page: `EngineClient` runs the engine in a module Web Worker, and `phonocompressor/binding` exposes the raw `Engine` for Node or a custom host. The page hosts `phono.bin` itself, from the `phono-data` release whose major equals the package's `DATA_FORMAT`. Its [README](packages/phonocompressor/README.md) covers usage, hosting the data and bundlers. It is on npm as [`phonocompressor`](https://www.npmjs.com/package/phonocompressor) (`npm install phonocompressor`); releases are tagged `phonocompressor/vX.Y.Z` ([docs/RELEASES.md](docs/RELEASES.md)).
+`packages/phonocompressor` is the binding as an npm package, `phonocompressor`, for any web page: `EngineClient` runs the engine in a module Web Worker, and `phonocompressor/binding` exposes the raw `Engine` for Node or a custom host. The page hosts `phono.bin` itself, from the `phono-data` release whose major equals the package's `DATA_FORMAT`. Its [README](packages/phonocompressor/README.md) covers usage, hosting the data and bundlers. It is on npm as [`phonocompressor`](https://www.npmjs.com/package/phonocompressor) (`npm install phonocompressor`); releases are tagged `phonocompressor/vX.Y.Z`, and each version's changes are in its [CHANGELOG](packages/phonocompressor/CHANGELOG.md).
+
+A pull request that changes what the package ships adds a change file with [knope](https://knope.tech) (`knope document-change`, installed by `mise install`), which goes into the next release's changelog. Releases are cut by merging Knope Bot's release PR ([docs/RELEASES.md](docs/RELEASES.md)).
 
 ```js
 import { EngineClient } from "phonocompressor";

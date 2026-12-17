@@ -10,14 +10,19 @@ Every release is made from a tag `<name>/v<semver>`:
 | Artifact | Tag | Released by | Released to |
 |---|---|---|---|
 | Runtime data (`phono.bin`) | `phono-data/vX.Y.Z` | `.github/workflows/release-data.yml` | a GitHub Release |
-| npm package `phonocompressor` | `phonocompressor/vX.Y.Z` | `.github/workflows/publish-npm.yml` | npm, with provenance ([below](#the-npm-package)) |
+| npm package `phonocompressor` | `phonocompressor/vX.Y.Z` | Knope Bot's release PR makes the tag; `.github/workflows/publish-npm.yml` publishes it | npm, with provenance ([below](#the-npm-package)) |
 | CLI (later) | `phono-cli/vX.Y.Z` | not set up yet | a GitHub Release |
 
 - `<name>` is the Cargo or npm package name where there is one. That is the form [dist](https://github.com/axodotdev/cargo-dist) reads as a release of one package in a workspace (`PACKAGE/VERSION`). `@` is not one of its forms. `phono-data` is not a package: it names the data.
 - The artifacts release out of step. Retraining the G2P model or bumping `deunicode`, CMUdict or Phoible changes the data without new code, and most code changes need no new data. The data format number ties them: each engine build reads exactly one format (see [Versioning the data](#versioning-the-data)).
 - The `.wasm` is code. It ships inside the npm package and with the web tool's deploy, never as a file on a GitHub Release.
 
-Tags matching `refs/tags/phono-data/*` and `refs/tags/phonocompressor/*` are protected by repository ruleset **28262654** ("release tags"): only the repository admin can create, move or delete them. A published tag is never moved. A mistake is fixed by releasing the next version.
+Release tags are protected by repository rulesets:
+
+- `refs/tags/phono-data/*`: ruleset **28262654** ("data release tags"). Only the repository admin can create, move or delete them.
+- `refs/tags/phonocompressor/*`: ruleset **29769035** ("npm release tags"). Only the admin and Knope Bot (a GitHub App, which creates them when its release PR is merged) can.
+
+A published tag is never moved. A mistake is fixed by releasing the next version.
 
 ## Versioning the data
 
@@ -210,7 +215,9 @@ The client checks the unpacked file rather than the `.gz`. Its checksum depends 
 
 `phonocompressor` on npm is the engine for web pages: the binding's `.wasm` and glue, `EngineClient` and its Worker, and the crates' `third-party-notices.html` (`packages/phonocompressor`; its README is the user documentation). It doesn't contain `phono.bin`: a site mirrors a `phono-data` release as above, picking the major that equals the package's `DATA_FORMAT`.
 
-**Versions.** The package's version is the Cargo workspace version (`[workspace.package]` in `Cargo.toml`), since it ships the crates' build: `mise run //packages/phonocompressor:version` fails if `package.json` differs, and `:check` runs that. A release is tagged `phonocompressor/v<that version>`. When `DATA_FORMAT` changes, users must mirror a new `phono-data` major before upgrading, since the old `phono.bin` stops loading; say so in the release notes.
+**Versions.** The package's version is the Cargo workspace version (`[workspace.package]` in `Cargo.toml`), since it ships the crates' build: `mise run //packages/phonocompressor:version` fails if `package.json` differs, and `:check` runs that. A release is tagged `phonocompressor/v<that version>`. [knope](https://knope.tech) bumps them together (`knope.toml`): the workspace `Cargo.toml`, `package.json` and the four crates' entries in `Cargo.lock`. It also writes [`packages/phonocompressor/CHANGELOG.md`](../packages/phonocompressor/CHANGELOG.md). When `DATA_FORMAT` changes, users must mirror a new `phono-data` major before upgrading, since the old `phono.bin` stops loading; the change file for it says so.
+
+The CLI (`phono-cli`) shares the workspace version, so its crate version moves with the npm package's. It isn't released yet.
 
 **The workflow** (`.github/workflows/publish-npm.yml`):
 
@@ -225,20 +232,45 @@ CI's `wasm` job already runs parity and the browser smoke test on the packed tar
 
 ### Who can publish
 
-- **The tag:** ruleset 28262654 lets only the repository admin create, move or delete `phonocompressor/*` tags (see [Tags](#tags)).
-- **npm:** the package's trusted publisher is GitHub Actions, repository `jordanpg/phonocompressor`, workflow `publish-npm.yml`, with `npm publish` allowed. Its publishing access is "Require two-factor authentication and disallow tokens". So releases come from this workflow, with provenance, or from a maintainer with 2FA. To change the trusted publisher, delete it and add a new one, since npm can't edit one. A new trusted publisher expires unless it publishes within 2 days, so add it just before pushing a tag, and allow `npm publish` (since September 2026 new ones allow only `npm stage publish` by default).
+- **The tag:** Knope Bot creates it when its release PR is merged, so anyone who can merge to `main` can release. Ruleset 29769035 lets only the bot and the repository admin create, move or delete `phonocompressor/*` tags (see [Tags](#tags)).
+- **npm:** the package's trusted publisher is GitHub Actions, repository `jordanpg/phonocompressor`, workflow `publish-npm.yml`, with `npm publish` allowed. Its publishing access is "Require two-factor authentication and disallow tokens". So releases come from this workflow, with provenance, or from a maintainer with 2FA. To change the trusted publisher, delete it and add a new one, since npm can't edit one. A new trusted publisher expires unless it publishes within 2 days, so add it just before merging the release PR, and allow `npm publish` (since September 2026 new ones allow only `npm stage publish` by default). The one added on 2026-12-16 was never used, so set it up again before the first release through the bot.
 
-The first version, 0.1.0, was published by hand from a locally checked tarball ([#125](https://github.com/jordanpg/phonocompressor/issues/125)), because npm can't trust a publisher for a package that doesn't exist yet. It has no provenance attestation. Releases from 0.1.1 on come from the workflow.
+The first version, 0.1.0, was published by hand from a locally checked tarball ([#125](https://github.com/jordanpg/phonocompressor/issues/125)), because npm can't trust a publisher for a package that doesn't exist yet. It has no provenance attestation. Its tag, `phonocompressor/v0.1.0`, was added afterwards on fa61e71, the commit whose package files it was packed from, so knope's changelog starts after it. Releases from 0.1.1 on come from the workflow.
+
+### Change files and the changelog
+
+knope builds each release's changelog from two sources since the last `phonocompressor/v*` tag:
+
+- **Change files** in `.changeset/`, written for the package's users. Add one with `knope document-change` in any pull request that changes what the package ships. Its type is `major` (a breaking change, including a new `DATA_FORMAT`), `minor` (new behaviour) or `patch` (a fix). knope deletes it at the release.
+- **Conventional commits** in the package's scopes (`scopes` in `knope.toml`): every `feat`, `fix`, `!` and `BREAKING CHANGE:` footer. Commits with no scope count too.
+
+`conductor/workflow.md` (Commits) has the rules: which scopes count, and when to use `feat` and `fix`. A change can appear twice, once from its commit and once from its change file; tidy that in the release PR (below).
+
+While the version is `0.x`, knope reads it as `0.<major>.<minor>`: a breaking change bumps 0.1.x to 0.2.0, and a feature or a fix bumps the last number.
+
+Knope Bot also adds a "Require changes to be documented" check to each ready pull request, which passes when the PR has a change file or a conventional commit. It isn't required. The `no changelog` label skips it.
 
 ### Cutting an npm release
 
-1. Bump `[workspace.package].version` in `Cargo.toml` and `packages/phonocompressor/package.json` together (`mise run //packages/phonocompressor:version` checks they match) and merge to `main`. Wait for `main`'s CI to pass: its `wasm` job runs `//packages/phonocompressor:e2e` on the packed tarball, which the release workflow doesn't rerun.
-2. Tag the commit on `main` and push the tag on its own:
+[Knope Bot](https://knope.tech/reference/knope-bot-github-app/features/) keeps a pull request from the branch `knope/release` ("Release packages") open whenever there is something to release. It holds the next version in every versioned file and the new changelog entry, and its body previews the release notes. The bot rebuilds it, as one force-pushed commit, each time `main` changes. CI runs on it like on any pull request.
 
-   ```sh
-   git tag -a phonocompressor/v0.1.1 -m "phonocompressor 0.1.1"
-   git push origin phonocompressor/v0.1.1
-   ```
+1. **Review the release PR:** the version, the changelog entry and the file bumps.
+2. **Tidy the changelog, last thing before merging:** remove duplicates and fix wording in `packages/phonocompressor/CHANGELOG.md`, in a commit on `knope/release`. Do it after the last change to `main`: the bot's next rebuild drops edits made before it.
+3. **For the first release through the bot:** set up the npm trusted publisher again (see [Who can publish](#who-can-publish)), and merge within 2 days.
+4. **Merge it** once CI passes. The bot creates the tag `phonocompressor/vX.Y.Z` on the merge commit and a GitHub Release, and the tag push starts `publish-npm.yml`.
+5. **Fix the Release's notes if you tidied the changelog:** the bot writes them from the change files and commits, not from the edited changelog (`gh release edit phonocompressor/vX.Y.Z --notes-file <file>`).
+6. **Watch the run** (`gh run watch`), then check that the [npm page](https://www.npmjs.com/package/phonocompressor) shows the version with its provenance badge.
 
-3. Watch the run (`gh run watch`), then check that the [npm page](https://www.npmjs.com/package/phonocompressor) shows the version with its provenance badge.
-4. If `build` fails, fix `main`, delete the tag (`git push origin :refs/tags/phonocompressor/v0.1.1`; only the admin can) and tag again. npm never accepts the same version twice, even after an unpublish. So once `publish` has succeeded, a mistake is fixed by releasing the next version and running `npm deprecate` on the bad one.
+If the run fails:
+
+- **A flaky step:** rerun it (`gh run rerun <id> --failed`). It builds from the same tag.
+- **Anything else:** the tag stays; don't move or delete it. Fix `main` and add a `patch` change file, so the bot proposes the next version. Edit the failed version's GitHub Release to say it was never published to npm.
+
+npm never accepts the same version twice, even after an unpublish. So once `publish` has succeeded, a mistake is fixed by releasing the next version and running `npm deprecate` on the bad one.
+
+**Without the bot,** the admin can release by hand: run `knope prepare-release` on a branch, merge it through a pull request, then tag the merge commit and push the tag on its own:
+
+```sh
+git tag -a phonocompressor/v0.1.1 -m "phonocompressor 0.1.1"
+git push origin phonocompressor/v0.1.1
+```
