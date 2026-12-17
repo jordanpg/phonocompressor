@@ -77,7 +77,7 @@ Merging the bot's release PR tags the release and publishes it to npm through th
     - whether a hand edit to the release PR's changelog survives the bot's next update. The commit rules (Task 1.2) let a change appear both as a commit and as a change file, to be tidied in the release PR.
   - **If it can't produce `<name>/vX.Y.Z` tags,** stop: the user picks a fallback (spec, Technical Notes) and the rest of the phase is re-planned.
   - Delete the scratch repository afterwards, with the user's go-ahead.
-- [~] Task 2.2: Install Knope Bot here and change the rulesets ([#132](https://github.com/jordanpg/phonocompressor/issues/132)):
+- [x] Task 2.2: Install Knope Bot here and change the rulesets ([#132](https://github.com/jordanpg/phonocompressor/issues/132)):
   - **`knope.toml`:** `[bot.releases] enabled = true`. Settle `[bot.checks]`: keep it with `skip_labels`, or turn it off, since almost every PR here has a conventional commit.
   - **Install the app** on `jordanpg/phonocompressor` only (user).
   - **Split ruleset 28262654,** since bypass actors apply to a whole ruleset:
@@ -89,7 +89,7 @@ Merging the bot's release PR tags the release and publishes it to npm through th
     - The bot is installed on this repository only.
     - New ruleset **29769035** ("npm release tags"): `phonocompressor/*`, with the admin role and Knope Bot (app 656474) as bypass actors. Ruleset **28262654**, renamed "data release tags", now covers only `phono-data/*`, admin-only. The new one was created before the old one was narrowed.
     - **Deviation:** the check of the bot's release PR waits for the first releasable change after this branch merges (the user's choice). The bot reads `knope.toml` from `main`, and nothing since 0.1.0 is releasable. Task 2.1 showed the behaviour in a scratch repository; Task 3.2 (or its follow-up issue) checks it here.
-- [ ] Task 2.3: Adapt `publish-npm.yml` to the bot's release ([#133](https://github.com/jordanpg/phonocompressor/issues/133)):
+- [~] Task 2.3: Adapt `publish-npm.yml` to the bot's release ([#133](https://github.com/jordanpg/phonocompressor/issues/133)):
   - the trigger that Task 2.1 found works;
   - keep the tag-equals-version check, the build from the tag alone, and OIDC only in the publish job, which runs no repository code;
   - update the header comment.
