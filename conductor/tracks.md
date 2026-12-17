@@ -10,7 +10,7 @@
 | [x] | [web-scaffold_20261129](./tracks/_archive/web-scaffold_20261129/index.md) | [Scaffold the Svelte front end](https://github.com/jordanpg/phonocompressor/issues/88) | 2026-11-29 | 2026-11-29 |
 | [x] | [grapheme-count_20261212](./tracks/grapheme-count_20261212/index.md) | [Count the budget in grapheme clusters](https://github.com/jordanpg/phonocompressor/issues/98) | 2026-12-12 | 2026-12-13 |
 | [x] | [engine-package_20261213](./tracks/_archive/engine-package_20261213/index.md) | [Extract the engine into the phonocompressor npm package](https://github.com/jordanpg/phonocompressor/issues/112) | 2026-12-13 | 2026-12-16 |
-| [x] | [knope-releases_20261216](./tracks/knope-releases_20261216/index.md) | [Manage the engine package's versions and changelog with knope](https://github.com/jordanpg/phonocompressor/issues/128) | 2026-12-16 | 2026-12-17 |
+| [x] | [knope-releases_20261216](./tracks/_archive/knope-releases_20261216/index.md) | [Manage the engine package's versions and changelog with knope](https://github.com/jordanpg/phonocompressor/issues/128) | 2026-12-16 | 2026-12-17 |
 
 <!-- Tracks registered by /conductor:new-track -->
 
