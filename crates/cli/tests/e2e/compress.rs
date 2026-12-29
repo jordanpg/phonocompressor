@@ -108,6 +108,15 @@ fn multilingual_defaults() {
 
 #[test]
 #[ignore = "needs phono.bin: mise run //crates/cli:e2e"]
+fn flash_v2_defaults() {
+    for model in ["eleven_flash_v2", "eleven_turbo_v2"] {
+        check_defaults("bad dream", model);
+    }
+    check_defaults("shipping is free", "eleven_flash_v2");
+}
+
+#[test]
+#[ignore = "needs phono.bin: mise run //crates/cli:e2e"]
 fn budget_and_top_options() {
     let flash = profile("eleven_flash_v2_5").unwrap();
     let default_on = |s: Script| flash.script(s).default_on;

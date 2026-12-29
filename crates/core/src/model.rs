@@ -6,9 +6,8 @@
 //! holds those. Each profile comes from harness runs on its own model, so a new model needs an
 //! exp0-style probe and a community-message run before it gets a profile.
 //!
-//! Only Flash v2.5 is calibrated (exp0–exp8). Some reader behavior is still code, not profile
-//! data, because only Flash v2.5 has been measured: the capital-letter rules and plurals in
-//! [`crate::reading`] and number grouping. Models that read scripts natively (exp0: v3 and v4)
+//! Some reader behavior is still code, not profile data, because only Flash v2.5 has been
+//! measured: the capital-letter rules and plurals in [`crate::reading`] and number grouping. Models that read scripts natively (exp0: v3 and v4)
 //! also need reading model N, which doesn't exist yet ([`ScriptReading::Native`] scripts are
 //! never searched).
 
@@ -101,7 +100,7 @@ impl ModelProfile {
 }
 
 /// Every calibrated profile.
-pub static PROFILES: &[&ModelProfile] = &[&FLASH_V2_5, &MULTILINGUAL_V2];
+pub static PROFILES: &[&ModelProfile] = &[&FLASH_V2_5, &FLASH_V2, &MULTILINGUAL_V2];
 
 /// The profile used when none is named: the model the community writes for.
 pub static DEFAULT: &ModelProfile = &FLASH_V2_5;
@@ -233,6 +232,29 @@ const FLASH_PREDICT: Predict = Predict {
 // Being above it is not a promise: 12% of those answers were still misheard.
 const FLASH_CLOSE_ENOUGH: f32 = 0.90;
 
+/// `eleven_flash_v2` and `eleven_turbo_v2`, the English-only models. Provisional: only what exp0
+/// and exp23 heard differ from Flash v2.5 is set here, and the rest is Flash v2.5's until more v2
+/// clips are in (#155). In exp23 the two models were given the same normalized text for all 39
+/// texts and were heard alike (truth per text correlates at 0.985), so they share a profile.
+pub static FLASH_V2: ModelProfile = ModelProfile {
+    model_ids: &["eleven_flash_v2", "eleven_turbo_v2"],
+    scripts: flash_v2_scripts,
+    script_preference: SCRIPT_PREFERENCE,
+    reader: ReaderParams {
+        // exp23: a digit glued to letters was read in 12 of 12 clips: `3the` "three the" ×6 (the
+        // normalization writes it out) and a digit inside a run, `8i2`, ×6. Flash v2.5 drops
+        // about half.
+        glued_number_drop: 0.0,
+        // exp23: `@` "at" and `+` "plus", 6 of 6 clips each. `&` and `%` are Flash v2.5's.
+        ..FLASH_READER
+    },
+    weights: FLASH_WEIGHTS,
+    predict: FLASH_PREDICT,
+    close_enough: FLASH_CLOSE_ENOUGH,
+    // The texts behind Flash v2.5's limit were cut the same way on both v2 models (exp23).
+    max_run: FLASH_V2_5.max_run,
+};
+
 /// `eleven_multilingual_v2`, probed in exp11 and calibrated on exp11–exp13 (338 clips). It reads
 /// most scripts by transliteration like Flash v2.5, but less clearly (mean truth 0.70 vs 0.78
 /// on the same 160 texts).
@@ -315,6 +337,22 @@ fn multilingual_v2_scripts(s: Script) -> ScriptProfile {
             reading: Unmeasured,
             risk: 0.1,
             default_on: false,
+        },
+        _ => flash_v2_5_scripts(s),
+    }
+}
+
+/// Flash v2's scripts: Flash v2.5's, except that the normalization transliterates Devanagari
+/// (exp0 `क` → "k"; exp23 `शिp` → "ship", heard in 6 of 6 clips) and Cyrillic (exp0 `Ж` → "Zh";
+/// exp23 `жиp` → "zhip"), which v2.5 keeps in their own script. One or two texts per script are
+/// enough to search them but not to measure a risk, so they start at 0.01, like Flash v2.5's
+/// other scripts that read well (Cherokee, compatibility jamo, combining letters).
+fn flash_v2_scripts(s: Script) -> ScriptProfile {
+    match s {
+        Script::Devanagari | Script::Cyrillic => ScriptProfile {
+            reading: ScriptReading::Transliterated,
+            risk: 0.01,
+            default_on: true,
         },
         _ => flash_v2_5_scripts(s),
     }
@@ -409,6 +447,48 @@ mod tests {
         );
         let ids = known_model_ids();
         assert!(ids.contains(&"eleven_flash_v2_5") && ids.contains(&"eleven_multilingual_v2"));
+    }
+
+    #[test]
+    fn flash_v2_and_turbo_v2_share_a_profile() {
+        let p = for_model("eleven_flash_v2").unwrap();
+        assert_eq!(p.id(), "eleven_flash_v2");
+        assert!(std::ptr::eq(for_model("eleven_turbo_v2").unwrap(), p));
+        assert!(!std::ptr::eq(p, &FLASH_V2_5));
+        assert!(profile("eleven_flash_v3").is_err());
+    }
+
+    #[test]
+    fn flash_v2_scripts() {
+        let p = for_model("eleven_flash_v2").unwrap();
+        // exp0, exp23: transliterated here, native on v2.5.
+        for s in [Script::Devanagari, Script::Cyrillic] {
+            assert_eq!(p.script(s).reading, ScriptReading::Transliterated, "{s:?}");
+            assert!(p.script(s).default_on, "{s:?}");
+            assert!(p.script(s).risk < FLASH_V2_5.script(s).risk, "{s:?}");
+        }
+        assert_eq!(
+            p.script(Script::CombiningLatinSupplement).reading,
+            ScriptReading::Dropped
+        );
+        // Everything else is as on v2.5.
+        for s in Script::ALL {
+            if !matches!(s, Script::Devanagari | Script::Cyrillic) {
+                assert_eq!(p.script(s), FLASH_V2_5.script(s), "{s:?}");
+            }
+        }
+    }
+
+    #[test]
+    fn flash_v2_reads_every_digit() {
+        // exp23: a digit before letters was read in 12 of 12 clips.
+        let p = for_model("eleven_flash_v2").unwrap();
+        assert_eq!(p.reader.glued_number_drop, 0.0);
+        for c in ['@', '&', '+', '%'] {
+            assert!(p.reader.symbol_word(c).is_some(), "{c}");
+        }
+        // It splits long runs as v2.5 does.
+        assert_eq!(p.max_run, FLASH_V2_5.max_run);
     }
 
     #[test]

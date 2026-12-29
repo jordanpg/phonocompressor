@@ -806,6 +806,26 @@ mod tests {
     }
 
     #[test]
+    fn flash_v2_searches_devanagari_and_cyrillic() {
+        let t = translit(&[
+            ('k', "k"),
+            ('क', "k"),
+            ('श', "sh"),
+            ('щ', "shch"),
+            ('Щ', "Shch"),
+            ('\u{1DE4}', "s"),
+        ]);
+        let v2 = crate::model::for_model("eleven_flash_v2").unwrap();
+        let set = ChunkSet::for_scripts(&t, v2, &Scripts::Default).unwrap();
+        let mut chars: Vec<char> = set.chunks.iter().map(|c| c.ch).collect();
+        chars.sort();
+        assert_eq!(chars, ['k', 'щ', 'श'], "a plain letter wins over `क`");
+        let only = Scripts::from_names(&["devanagari", "cyrillic"]).unwrap();
+        let set = ChunkSet::for_scripts(&t, v2, &only).unwrap();
+        assert_eq!(set.chunks.len(), 3);
+    }
+
+    #[test]
     fn script_names_round_trip() {
         for s in Script::ALL {
             assert_eq!(Script::from_name(s.name()), Ok(s));

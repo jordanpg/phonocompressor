@@ -211,7 +211,8 @@ Two models have profiles: `eleven_flash_v2_5` (the default, also covering
 `eleven_turbo_v2_5`) and, since exp11–exp14, `eleven_multilingual_v2`. Its
 profile differs in the script table (kana native; risks for `҈`, syllabics,
 Ethiopic, conjoining jamo), the symbol words (`@` silent) and
-`glued_number_drop`; the rest is Flash's. A new model needs an exp0-style
+`glued_number_drop`; the rest is Flash's. `eleven_flash_v2` and
+`eleven_turbo_v2` share a provisional one (see "Provisional v2 profile"). A new model needs an exp0-style
 probe, a community-message run and a replay of earlier answers to get one.
 Models that read scripts natively (v3, v4) also need reading model N.
 
@@ -2367,6 +2368,40 @@ Multilingual v2), and these letters count towards the edit limit.
 - A year is still long: `1984` is read "one thousand nine hundred eighty four", as the reader has
   it, so `it is 1984 again` stays at 0.560 in 6 graphemes and needs 8 for 0.847 (jamo on). Whether
   ElevenLabs says "nineteen eighty four" hasn't been checked.
+
+### Provisional v2 profile (#152, 2026-12-29)
+
+`eleven_flash_v2` and `eleven_turbo_v2` now have a profile, shared because exp23 heard them alike. It
+is Flash v2.5's except where exp0 or exp23 heard v2 differ:
+
+- **Devanagari and Cyrillic** are transliterated, so they are searched by default. Their risk starts
+  at 0.01, like v2.5's other scripts that read well; there are too few clips to measure it.
+- **A digit glued to letters** is always read: 12 of 12 clips (`3the` ×6, and `8i2` inside a run ×6),
+  against about half on v2.5.
+- `@` "at" and `+` "plus" were read in 6 of 6 clips each, as v2.5's reader already has them.
+
+Baseline for #155, `phono calibrate` on exp23's 234 v2 clips (39 texts, so the ranking has only 14
+pairs that differ clearly):
+
+| profile | clips | pearson | spearman | pairs ordered right |
+|---|---|---|---|---|
+| Flash v2.5's | both v2 models | 0.540 | 0.598 | 13 of 14 |
+| v2 | both v2 models | 0.562 | 0.632 | 13 of 14 |
+| v2 | Flash v2 | 0.572 | 0.633 | 14 of 15 |
+| v2 | Turbo v2 | 0.553 | 0.634 | 13 of 14 |
+
+- Most misses are probes of odd words (`tisle`, `geuph`), not misread characters.
+- The close-enough cut is still v2.5's 0.90. These clips would put it at 0.84, but 39 texts, 18 of
+  them probes, are too few to move it.
+
+`phono eval` in grapheme mode with the default scripts: 0.9826 over the 298 on v2 (294 at or above the
+community's), against 0.9806 on v2.5. 45 answers differ, 28 score higher and none lower. v2.5's own
+answers are unchanged.
+
+**Nearly all of that rests on one character that no clip has tested.** 44 answers use a newly
+searchable character: `ѯ` "ks" in 43, `ञ` in 2, `҂` "*1000*" and `ट` in 1 each. exp0 and exp23 only
+heard `Ж`, `ж`, `и`, `क`, `श` and `ि`. If v2 reads `ѯ` some other way, those answers are wrong, so it
+needs a probe before the profile is final.
 
 ## Data and licenses
 

@@ -440,6 +440,18 @@ mod tests {
     }
 
     #[test]
+    fn flash_v2_transliterates_what_v2_5_keeps() {
+        let mut e = engine();
+        let a = |n: usize| "a".repeat(n);
+        let text = "क".to_string() + &a(30);
+        assert_eq!(e.latin(&text), "ka".to_string() + &a(30));
+        // Transliterated, `क` is two letters, so the same text runs one over the limit.
+        let v2 = model::for_model("eleven_flash_v2").unwrap();
+        e.configure(v2, Scripts::Default).unwrap();
+        assert_eq!(e.latin(&text), format!("ka{} a", a(29)));
+    }
+
+    #[test]
     fn switching_scripts_and_back_restores_the_default() {
         let mut e = engine();
         let default = chars(&e);

@@ -129,6 +129,16 @@ fn bad_options_found_after_loading_are_errors() {
             "scripts it can use: latin, hangul",
         ],
     );
+    // Flash v2 transliterates it, so it can be searched there.
+    phono(&[
+        "--model",
+        "eleven_flash_v2",
+        "--scripts",
+        "devanagari",
+        "phones",
+        "x",
+    ])
+    .ok();
     phono(&["--g2p-nbest", "0", "phones", "x"]).fails(1, &["--g2p-nbest must be at least 1"]);
     phono(&["--g2p-temperature", "0", "phones", "x"])
         .fails(1, &["--g2p-temperature must be above 0"]);
