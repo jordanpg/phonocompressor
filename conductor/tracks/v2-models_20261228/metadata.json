@@ -4,7 +4,7 @@
   "type": "feature",
   "status": "in_progress",
   "created": "2026-12-29T02:56:33Z",
-  "updated": "2026-12-29T03:10:24Z",
+  "updated": "2026-12-29T04:20:38Z",
   "issue": 147,
   "task_issues": {
     "1.1": 148,
@@ -27,12 +27,14 @@
   },
   "tasks": {
     "total": 13,
-    "completed": 2
+    "completed": 3
   },
   "current_phase": 2,
-  "current_task": "2.1",
+  "current_task": "2.4",
   "commits": [
     "4d5fa68: build(harness): add a keep task for experiment artifacts",
-    "5599c9a: exp: exp23 long messages and probes on Flash/Turbo v2 and v2.5"
+    "5599c9a: exp: exp23 long messages and probes on Flash/Turbo v2 and v2.5",
+    "be8b9b7: fix(search): find the best spellings of long messages",
+    "d35e206: perf(search): speed up generation and re-ranking"
   ]
 }
