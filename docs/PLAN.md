@@ -2498,6 +2498,8 @@ Multilingual v2), and these letters count towards the edit limit.
 
 ### Provisional v2 profile (#152, 2026-12-29)
 
+Finished in #155: see "The v2 profile" below.
+
 `eleven_flash_v2` and `eleven_turbo_v2` now have a profile, shared because exp23 heard them alike. It
 is Flash v2.5's except where exp0 or exp23 heard v2 differ:
 
@@ -2529,6 +2531,63 @@ answers are unchanged.
 searchable character: `ѯ` "ks" in 43, `ञ` in 2, `҂` "*1000*" and `ट` in 1 each. exp0 and exp23 only
 heard `Ж`, `ж`, `и`, `क`, `श` and `ि`. Since then exp24 heard `ѯ` as "ks" in 12 of 12 clips, and `ञ`
 and `ट` as intended; `҂` glued to a word only in 2 of 4 (see "exp24 result").
+
+### The v2 profile (#155, 2026-12-29)
+
+Flash v2 and Turbo v2 share one profile, calibrated on the 1230 clips of exp23–exp25. No credits.
+Two things about how v2 reads changed; everything else measured stays as it was.
+
+**Changed:**
+
+- **Four-digit numbers are read in pairs** (`ReaderParams::four_digit_pairs`): "nineteen eighty
+  four", "fifteen hundred", "twenty twenty four", but "two thousand five" and "three thousand". The
+  phrase's numbers follow the same rule, so they are also spelled that way: `back in 1984` finds
+  0.865 in 6 graphemes. `1905` "nineteen oh five" and `1066` "ten sixty six" are assumed. v2.5 and
+  Multilingual v2 keep "one thousand nine hundred eighty four" until they are measured, which is
+  probably wrong for them too (a probe for exp26).
+- **`@` is not "at" inside a run:** 0 of 20 v2 clips (5 texts), where v2.5 says it nearly every time.
+  `chuxdung@joMama` comes out as "Dunga Joe Mama". Between plain letters (`look@me`) ElevenLabs'
+  normalization writes "at" for v2, but the search puts it between other scripts, so v2's reader
+  takes it as silent. `&` is "and" there too, so it stays.
+
+Because of `@`, a symbol in the *phrase* is now always its word. Before, it was left out on models that
+don't read it, so on Multilingual v2 `me @ you` was compressed as "me you".
+
+**Kept, with the check that says so:**
+
+| what | result on the v2 clips |
+|---|---|
+| weights (`phono fit`) | held-out ranking 74.6–75.3% against 75.1% |
+| every script's risk refitted | held-out ranking 74.9% against 75.1% |
+| split costs, each moved down and up | 135–139 of 181 pairs against 137; the best (`split_g2p_letter` 0.2) drops v2.5's exp1–exp9 clips from 84.6% to 79.6% |
+| `glued_number_drop` 0 | 137 of 181 at 0, 0.1 and 1; pearson best at 0 |
+| capitals | only `PC` heard ("PC", 4 of 4) |
+| close-enough cut 0.90 | Youden's J 0.32, against 0.31–0.35 from 0.88 to 0.94: too flat to move |
+
+Tried and undone:
+
+- **Devanagari risk 0** (the fit gives −0.079): the search swapped it for plain letters with the same
+  score, and two answers got worse (`ua7fe923c` 0.995 → 0.898).
+- **A risk for `҈`** (the fit gives +0.172, but the 90% interval starts at 0): it changed no answer
+  and only lowered 26 predictions.
+- **A higher Cyrillic risk** (the fit gives +0.066): 133–134 of 181 pairs. `ѯ` is heard level with
+  `ks`; it is the phrases that use it that are over-predicted.
+- `҂` is left alone too: "thousand" in 8 of 8 clips inside library answers, although only 6 of 12
+  next to "cats". It counts as Cyrillic, so v2.5 doesn't search it, but v2.5 reads it well (6 of 6
+  clips): a possible gain there.
+
+`phono calibrate` on those clips, provisional → finished: pearson 0.515 → 0.512,
+spearman 0.513 → 0.506, 136 → 137 of 181 pairs ordered right (Flash v2 142 of 190, Turbo v2 139 of
+184). So on these clips the changes are a wash; they matter for phrases with numbers or `@`.
+
+`phono eval` in grapheme mode with the default scripts, over the 298: 0.9823 on v2 (294 at or
+above the community's), against 0.9826 with the provisional profile. Two answers changed, the two that
+used `@` (`85`, `u39c62440`): they now spell "at" and are predicted about 0.045 lower. exp25 heard
+`85` with `@` at only 0.72, against 0.94 predicted. v2.5 (0.9806) and Multilingual v2 (0.9451) give
+the same 298 answers as before.
+
+`calibrate --fit-risks` also learned which exp23 and exp25 cases are our answers: it had counted them
+as community messages and probes.
 
 ## Data and licenses
 

@@ -1,15 +1,16 @@
 //! Everything that depends on which TTS model reads the output.
 //!
 //! The target side (phrase → phones), the phone distances and the search are the same for any
-//! model. What differs is how the model reads each script, how reliably it does so, how it
-//! splits run-together letters, and the scorer weights fitted to its clips. A [`ModelProfile`]
-//! holds those. Each profile comes from harness runs on its own model, so a new model needs an
-//! exp0-style probe and a community-message run before it gets a profile.
+//! model, except that the phrase's numbers are said as the model reads them
+//! ([`ReaderParams::four_digit_pairs`]). What differs is how the model reads each script, how
+//! reliably it does so, how it splits run-together letters, and the scorer weights fitted to its
+//! clips. A [`ModelProfile`] holds those. Each profile comes from harness runs on its own model,
+//! so a new model needs an exp0-style probe and a community-message run before it gets a profile.
 //!
 //! Some reader behavior is still code, not profile data, because only Flash v2.5 has been
-//! measured: the capital-letter rules and plurals in [`crate::reading`] and number grouping. Models that read scripts natively (exp0: v3 and v4)
-//! also need reading model N, which doesn't exist yet ([`ScriptReading::Native`] scripts are
-//! never searched).
+//! measured: the capital-letter rules and plurals in [`crate::reading`] and number grouping.
+//! Models that read scripts natively (exp0: v3 and v4) also need reading model N, which doesn't
+//! exist yet ([`ScriptReading::Native`] scripts are never searched).
 
 use crate::Predict;
 use crate::chunks::Script;
@@ -181,6 +182,8 @@ const FLASH_READER: ReaderParams = ReaderParams {
     // exp2–exp5 heard the digit in 5 of 10 clips with a number glued to letters (`3the`,
     // `2eut`). Plural `2s` was read both times.
     glued_number_drop: 1.0,
+    // Not measured: no clip has a four-digit number on its own.
+    four_digit_pairs: false,
     // exp9: `&` → "and". `@` between words → "at" in 11 of 14 harness clips (clips-all9);
     // at the end of a text it was silent.
     symbol_words: crate::chunks::SYMBOL_WORDS,
@@ -232,10 +235,11 @@ const FLASH_PREDICT: Predict = Predict {
 // Being above it is not a promise: 12% of those answers were still misheard.
 const FLASH_CLOSE_ENOUGH: f32 = 0.90;
 
-/// `eleven_flash_v2` and `eleven_turbo_v2`, the English-only models. Provisional: only what exp0
-/// and exp23 heard differ from Flash v2.5 is set here, and the rest is Flash v2.5's until more v2
-/// clips are in (#155). In exp23 the two models were given the same normalized text for all 39
-/// texts and were heard alike (truth per text correlates at 0.985), so they share a profile.
+/// `eleven_flash_v2` and `eleven_turbo_v2`, the English-only models, calibrated on exp23–exp25
+/// (1230 clips with a target, 288 answers to 106 phrases). What is not set here is Flash v2.5's,
+/// because the clips gave no reason to move it. The two models share a profile: they were given
+/// the same normalized text for every text, and in exp24 and exp25 they said the 74
+/// library phrases' messages alike (truth correlates at 0.93, means 0.002 apart).
 pub static FLASH_V2: ModelProfile = ModelProfile {
     model_ids: &["eleven_flash_v2", "eleven_turbo_v2"],
     scripts: flash_v2_scripts,
@@ -245,11 +249,29 @@ pub static FLASH_V2: ModelProfile = ModelProfile {
         // normalization writes it out) and a digit inside a run, `8i2`, ×6. Flash v2.5 drops
         // about half.
         glued_number_drop: 0.0,
-        // exp23: `@` "at" and `+` "plus", 6 of 6 clips each. `&` and `%` are Flash v2.5's.
+        // exp24, exp25: "1984" is "nineteen eighty four", "1900" "nineteen hundred", "2024"
+        // "twenty twenty four" and "i have 1500 cats" "fifteen hundred", but "2005" and "3000" are
+        // read in full: one text each, 4 of 4 clips.
+        four_digit_pairs: true,
+        // `@` inside a run of other scripts, which is how the search uses it, was never "at": 0
+        // of 20 clips in 5 texts (`chuxdung@joMama` "Dunga Joe Mama"; v2.5 says "dung at Joe
+        // Mama"). Only between plain letters does the normalization write it out (`look@me` "look
+        // at me", exp23), as it does `+` ("plus", 6 of 6). `&` was "and" in runs too (exp24,
+        // exp25). `%` is Flash v2.5's.
+        symbol_words: &[('&', "and"), ('+', "plus"), ('%', "percent")],
+        // Split costs: moving each one down and up left `calibrate` within 135–139 of 181
+        // within-phrase pairs (137 here). The best, `split_g2p_letter` 0.2, orders 183 of 230
+        // on Flash v2.5's exp1–exp9 clips against 192 of 227 at 0.3, so it stays. Capitals: v2
+        // has only been heard on `PC` ("PC", 4 of 4 clips).
         ..FLASH_READER
     },
+    // Flash v2.5's weights. `phono fit --model eleven_flash_v2 --prior profile --fix
+    // sub_scale,vowel_sub_scale,risk_scale --group phrase` on exp23–exp25: held-out
+    // within-phrase ranking 74.6–75.3% (5 folds × 4) against 75.1% for these, so no gain.
     weights: FLASH_WEIGHTS,
     predict: FLASH_PREDICT,
+    // The clips would allow 0.88–0.94 (Youden's J 0.31–0.35, 0.32 at 0.90; 288 answers), too
+    // flat to move it. 70% of the answers above 0.90 were heard well, 38% below.
     close_enough: FLASH_CLOSE_ENOUGH,
     // The texts behind Flash v2.5's limit were cut the same way on both v2 models (exp23).
     max_run: FLASH_V2_5.max_run,
@@ -342,11 +364,22 @@ fn multilingual_v2_scripts(s: Script) -> ScriptProfile {
     }
 }
 
-/// Flash v2's scripts: Flash v2.5's, except that the normalization transliterates Devanagari
-/// (exp0 `क` → "k"; exp23 `शिp` → "ship", heard in 6 of 6 clips) and Cyrillic (exp0 `Ж` → "Zh";
-/// exp23 `жиp` → "zhip"), which v2.5 keeps in their own script. One or two texts per script are
-/// enough to search them but not to measure a risk, so they start at 0.01, like Flash v2.5's
-/// other scripts that read well (Cherokee, compatibility jamo, combining letters).
+/// Flash v2's scripts, from exp0 and exp23–exp25: Flash v2.5's, except Devanagari and Cyrillic,
+/// which the normalization transliterates and v2.5 keeps in their own script. Both get the 0.01
+/// of v2.5's other scripts that read well:
+/// - Devanagari was heard as intended in every probe (`शिp` "ship", `ञ` "ny", `ट` "tt": 14 of 14
+///   clips). `calibrate --fit-risks` puts it below 0 (−0.079), but at 0 the search swaps it for
+///   plain letters that score the same, and loses two better answers.
+/// - Cyrillic is nearly all `ѯ` "ks": 12 of 12 probe clips, and answers with it are heard level
+///   with the same ones spelled `ks`. The fit's +0.066 comes from the phrases that use it, not
+///   the letter: a risk of 0.03 or 0.05 orders 2–3 fewer pairs right. It includes `҂` "*1000*",
+///   heard as "thousand" in 8 of 8 clips inside library answers but 6 of 12 next to "cats".
+///
+/// Refitting every script's risk from these clips doesn't rank held-out phrases better (74.9%
+/// against 75.1%), so the others stay. `҈` "*100.000*" fits at +0.172, but its 90% interval starts
+/// at 0 (22 clips), and a risk of 0.05 to 0.15 orders no more pairs right. CJK characters were
+/// heard worse than their 0.03 says (+0.056, 0.028 to 0.102), but v2.5's clips of the same texts
+/// say so too (+0.088).
 fn flash_v2_scripts(s: Script) -> ScriptProfile {
     match s {
         Script::Devanagari | Script::Cyrillic => ScriptProfile {
@@ -484,7 +517,14 @@ mod tests {
         // exp23: a digit before letters was read in 12 of 12 clips.
         let p = for_model("eleven_flash_v2").unwrap();
         assert_eq!(p.reader.glued_number_drop, 0.0);
-        for c in ['@', '&', '+', '%'] {
+        // exp24, exp25: "1984" is "nineteen eighty four". Not measured on the others.
+        assert!(p.reader.four_digit_pairs);
+        assert!(!FLASH_V2_5.reader.four_digit_pairs);
+        assert!(!MULTILINGUAL_V2.reader.four_digit_pairs);
+        // exp24, exp25: `@` inside a run is never "at" (0 of 20 clips), unlike on v2.5.
+        assert_eq!(p.reader.symbol_word('@'), None);
+        assert_eq!(FLASH_V2_5.reader.symbol_word('@'), Some("at"));
+        for c in ['&', '+', '%'] {
             assert!(p.reader.symbol_word(c).is_some(), "{c}");
         }
         // It splits long runs as v2.5 does.

@@ -26,7 +26,8 @@ use phono_core::chunks::Script;
 pub enum Source {
     /// A community entry (exp1, and the library side of exp15–exp16).
     Community,
-    /// One of our answers (exp2–exp8, the `_ours-…` side of exp15–exp16).
+    /// One of our answers (exp2–exp8, the `_ours-…` side of exp15–exp16, exp23's `-default` and
+    /// `-dp`, exp25).
     Ours,
     /// Anything else: probes such as exp9 and exp10.
     Probe,
@@ -45,12 +46,18 @@ impl Source {
 
     /// The source of a harness case. Community entries have ids `msg<key>`; read from several
     /// files, our answers get the file's stem as a suffix (`msgu1a2b3c4d_ours-exp16`). exp2–exp8
-    /// read only our answers, under plain `msg<key>` ids. Anything else is a probe.
+    /// and exp25 read only our answers, under plain `msg<key>` ids too. Anything else is a probe.
     pub fn of_case(exp: &str, case: &str) -> Source {
         let n: Option<u32> = exp.strip_prefix("exp").and_then(|n| n.parse().ok());
-        if case.contains("_ours-") || matches!(n, Some(2..=8)) {
+        let msg = case.starts_with("msg");
+        if case.contains("_ours-")
+            || matches!(n, Some(2..=8))
+            || (msg && n == Some(25))
+            || case.ends_with("_exp23-default")
+            || case.ends_with("_exp23-dp")
+        {
             Source::Ours
-        } else if case.starts_with("msg") && !case.contains('_') {
+        } else if msg && !case.contains('_') {
             Source::Community
         } else {
             Source::Probe
@@ -359,6 +366,12 @@ mod tests {
             Source::Ours
         );
         assert_eq!(Source::of_case("exp16", "msgu1a2b3c4d"), Source::Community);
+        for case in ["msg8", "msg8_exp25-new", "msg8_exp25-exp22-jamo"] {
+            assert_eq!(Source::of_case("exp25", case), Source::Ours, "{case}");
+        }
+        assert_eq!(Source::of_case("exp25", "num_1500"), Source::Probe);
+        assert_eq!(Source::of_case("exp23", "msglong1_exp23-dp"), Source::Ours);
+        assert_eq!(Source::of_case("exp23", "msglong1"), Source::Community);
         assert_eq!(Source::of_case("exp15", "thousand_sign"), Source::Probe);
         assert_eq!(Source::of_case("exp9", "doeg_E"), Source::Probe);
     }

@@ -164,9 +164,17 @@ impl Engine {
         Scorer::with_weights(&self.dist, self.weights.clone())
     }
 
+    /// Reads the phrase to compress: as [`Engine::reader`], but a symbol is always the word it
+    /// stands for, even if the model wouldn't say it.
+    fn phrase_reader(&self) -> Reader<'_> {
+        let mut reader = self.reader();
+        reader.params.symbol_words = chunks::SYMBOL_WORDS;
+        reader
+    }
+
     /// Target pronunciation of an English phrase, one phone list per word.
     pub fn target(&self, phrase: &str) -> Vec<Vec<Phone>> {
-        self.reader()
+        self.phrase_reader()
             .read(phrase)
             .into_iter()
             .map(|w| w.phones)
@@ -178,7 +186,7 @@ impl Engine {
     /// pronounces it in pieces (`chungus` → chun + gus); a number token becomes its number
     /// words (`100,000` → one hundred thousand).
     pub fn target_words(&self, phrase: &str) -> Vec<words::TargetWord> {
-        let reader = self.reader();
+        let reader = self.phrase_reader();
         let mut out = Vec::new();
         for token in phrase.split_whitespace() {
             let token = token.replace(['\u{2019}', '\u{2018}'], "'");
@@ -357,6 +365,7 @@ mod tests {
             split_lone_letter: 0.7,
             split_onset: 1.0,
             glued_number_drop: 1.0,
+            four_digit_pairs: false,
             symbol_words: chunks::SYMBOL_WORDS,
             g2p: reading::G2pConfidence::V2,
         },

@@ -223,9 +223,34 @@ pub fn number_words(n: u64) -> Vec<&'static str> {
     out
 }
 
+/// A four-digit number read as two two-digit ones: `1984` → nineteen eighty four, `1500` → fifteen
+/// hundred. `None` for round thousands and what follows them up to nine (`3000`, `2005`), which
+/// are read in full.
+fn pair_words(n: u64) -> Option<Vec<&'static str>> {
+    let (high, low) = (n / 100, n % 100);
+    if !(10..=99).contains(&high) || (high.is_multiple_of(10) && low < 10) {
+        return None;
+    }
+    let mut out = Vec::new();
+    below_thousand(high, &mut out);
+    match low {
+        0 => out.push("hundred"),
+        1..=9 => out.extend(["oh", ONES[low as usize]]),
+        _ => below_thousand(low, &mut out),
+    }
+    Some(out)
+}
+
 /// Words for a digit run. Separators followed by exactly three digits group thousands
 /// (`100.000`, `100,000`); any other separator is read as "point" with digits spelled out.
-pub(crate) fn number_token_words(tok: &str) -> Vec<&'static str> {
+/// `pairs`: [`ReaderParams::four_digit_pairs`].
+pub(crate) fn number_token_words(tok: &str, pairs: bool) -> Vec<&'static str> {
+    if pairs
+        && tok.len() == 4
+        && let Some(words) = tok.parse().ok().and_then(pair_words)
+    {
+        return words;
+    }
     let groups: Vec<&str> = tok.split(['.', ',']).collect();
     let grouped = groups.len() > 1 && groups[1..].iter().all(|g| g.len() == 3);
     if grouped || groups.len() == 1 {
@@ -274,6 +299,9 @@ pub struct ReaderParams {
     /// How often a number glued to following letters (`3the`, `2eut`) is dropped, relative to
     /// being read.
     pub glued_number_drop: f32,
+    /// Whether a four-digit number is read in pairs (`1984` → nineteen eighty four, `1500` →
+    /// fifteen hundred) rather than in full (one thousand nine hundred eighty four).
+    pub four_digit_pairs: bool,
     /// Symbols read as words (`&` → and). Any other symbol separates words silently. A subset of
     /// [`crate::chunks::SYMBOL_WORDS`].
     pub symbol_words: &'static [(char, &'static str)],
@@ -497,7 +525,7 @@ impl Reader<'_> {
             match tok {
                 Token::Letters(w) => self.letters(&w, &mut out),
                 Token::Number { text, glued } => {
-                    let words = number_token_words(&text);
+                    let words = number_token_words(&text, self.params.four_digit_pairs);
                     if glued {
                         // One word, so the n-best expectation can drop it as a whole.
                         let phones = words.iter().flat_map(|w| self.word(w)).collect();
@@ -639,11 +667,30 @@ mod tests {
         assert_eq!(number_words(100_000).join(" "), "one hundred thousand");
         assert_eq!(number_words(21).join(" "), "twenty one");
         assert_eq!(number_words(1_000_005).join(" "), "one million five");
-        assert_eq!(
-            number_token_words("100.000").join(" "),
-            "one hundred thousand"
-        );
-        assert_eq!(number_token_words("3.14").join(" "), "three point one four");
+        let words = |t| number_token_words(t, false).join(" ");
+        assert_eq!(words("100.000"), "one hundred thousand");
+        assert_eq!(words("3.14"), "three point one four");
+        assert_eq!(words("1984"), "one thousand nine hundred eighty four");
+    }
+
+    #[test]
+    fn four_digit_numbers_in_pairs() {
+        let words = |t| number_token_words(t, true).join(" ");
+        // As exp24 and exp25 heard Flash v2 and Turbo v2 read them.
+        assert_eq!(words("1984"), "nineteen eighty four");
+        assert_eq!(words("1900"), "nineteen hundred");
+        assert_eq!(words("1500"), "fifteen hundred");
+        assert_eq!(words("2024"), "twenty twenty four");
+        assert_eq!(words("2005"), "two thousand five");
+        assert_eq!(words("3000"), "three thousand");
+        // By the same pattern.
+        assert_eq!(words("1000"), "one thousand");
+        assert_eq!(words("1066"), "ten sixty six");
+        assert_eq!(words("1905"), "nineteen oh five");
+        // Only bare four-digit numbers.
+        for t in ["7", "150", "10000", "1,984", "1.000", "3.14", "0123"] {
+            assert_eq!(words(t), number_token_words(t, false).join(" "), "{t}");
+        }
     }
 
     fn toks(s: &str) -> Vec<String> {

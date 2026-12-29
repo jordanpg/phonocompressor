@@ -117,6 +117,17 @@ fn flash_v2_defaults() {
 
 #[test]
 #[ignore = "needs phono.bin: mise run //crates/cli:e2e"]
+fn a_symbol_the_model_skips_is_still_in_the_phrase() {
+    // Flash v2 doesn't say `@` inside a run, so the search spells "at".
+    for g in check_defaults("me @ you", "eleven_flash_v2") {
+        assert!(!g.latin.contains('@'), "{g:?}");
+    }
+    let best = |phrase| check_defaults(phrase, "eleven_flash_v2").remove(0).text;
+    assert_eq!(best("me @ you"), best("me at you"));
+}
+
+#[test]
+#[ignore = "needs phono.bin: mise run //crates/cli:e2e"]
 fn budget_and_top_options() {
     let flash = profile("eleven_flash_v2_5").unwrap();
     let default_on = |s: Script| flash.script(s).default_on;

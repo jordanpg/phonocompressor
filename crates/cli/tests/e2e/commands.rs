@@ -68,6 +68,17 @@ fn combining_letters_read_as_the_model_does() {
 
 #[test]
 #[ignore = "needs phono.bin: mise run //crates/cli:e2e"]
+fn four_digit_numbers_read_as_the_model_does() {
+    let reads = |model: &str| {
+        let run = phono(&["--model", model, "read", "1984"]).ok();
+        run.line("reads: ").expect("a reads line").to_string()
+    };
+    assert!(reads("eleven_flash_v2").contains("nineteen["));
+    assert!(reads("eleven_flash_v2_5").contains("thousand["));
+}
+
+#[test]
+#[ignore = "needs phono.bin: mise run //crates/cli:e2e"]
 fn plain_english_scores_perfectly_against_itself() {
     let run = phono(&["score", "bad dream", "bad dream"]).ok();
     run.has_line("latin:    \"bad dream\"")

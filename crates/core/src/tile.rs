@@ -28,7 +28,7 @@
 //! left); a best-first search then uses it as an exact bound, so it only ever extends tilings
 //! that can be finished, cheapest first.
 
-use crate::chunks::{BOUNDARY, ChunkKind, ChunkSet, Trie};
+use crate::chunks::{BOUNDARY, ChunkKind, ChunkSet, Trie, symbol_word};
 use crate::model::ModelProfile;
 use crate::reading::{number_end, number_token_words};
 use crate::search::{Join, Limits};
@@ -441,7 +441,8 @@ fn walk(
     }
 }
 
-/// The phrase's pieces: its words, with numbers and symbols where the model reads them. Other
+/// The phrase's pieces: its words, with numbers as the model reads them and symbols as the words
+/// they stand for, which is what the phrase says whether or not the model reads them. Other
 /// punctuation has nothing to say, and doesn't end a word (`don't`, `well-known`).
 fn pieces(profile: &ModelProfile, phrase: &str) -> Vec<Piece> {
     let mut out = Vec::new();
@@ -460,14 +461,14 @@ fn pieces(profile: &ModelProfile, phrase: &str) -> Vec<Piece> {
                 let start = i - 1;
                 i = number_end(&chars, start);
                 let number: String = chars[start..i].iter().collect();
-                let words = number_token_words(&number);
+                let words = number_token_words(&number, profile.reader.four_digit_pairs);
                 if words.is_empty() {
                     // Too long to read.
                     Piece::Other(alnum(&number))
                 } else {
                     Piece::Number(alnum(&number), words)
                 }
-            } else if let Some(symbol) = profile.reader.symbol_word(c) {
+            } else if let Some(symbol) = symbol_word(c) {
                 Piece::Word(symbol.into())
             } else {
                 continue;
@@ -953,10 +954,29 @@ mod tests {
             spelled_out("5 @ 6", &[], &FLASH_V2_5),
             spelled_out("five at six", &[], &FLASH_V2_5)
         );
-        // Multilingual v2 doesn't read `@`.
+        // Multilingual v2 doesn't read `@`, so there the word has to be spelled.
+        let extra = [('@', "@")];
+        let has_sign = |p| {
+            spelled_out("5 @ 6", &extra, p)
+                .iter()
+                .any(|t| t.contains('@'))
+        };
+        assert!(has_sign(&FLASH_V2_5));
+        assert!(!has_sign(&MULTILINGUAL_V2));
         assert_eq!(
-            spelled_out("5 @ 6", &[], &MULTILINGUAL_V2),
-            spelled_out("five six", &[], &MULTILINGUAL_V2)
+            spelled_out("5 @ 6", &extra, &MULTILINGUAL_V2),
+            spelled_out("five at six", &extra, &MULTILINGUAL_V2)
+        );
+    }
+
+    #[test]
+    fn four_digit_numbers_are_spelled_as_the_model_reads_them() {
+        let out = |p, m| spelled_out(p, &[], m);
+        let v2 = crate::model::for_model("eleven_flash_v2").unwrap();
+        assert_eq!(out("in 1984", v2), out("in nineteen eighty four", v2));
+        assert_eq!(
+            letters("1984", &FLASH_V2_5),
+            "onethousandninehundredeightyfour".len()
         );
     }
 
