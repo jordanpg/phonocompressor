@@ -14,6 +14,7 @@
 //! The same units read backwards give phone→spelling options ([`G2p::spellings`]), which
 //! the search uses to propose spellings for target phones.
 
+use crate::fasthash::FastMap;
 use crate::phone::Phone;
 use serde::{Deserialize, Serialize};
 use std::collections::HashMap;
@@ -686,7 +687,7 @@ pub struct Spelling {
 pub struct G2p {
     /// The model with its n-gram tables moved into `grams` / `backoff` below.
     model: G2pModel,
-    by_letters: HashMap<String, Vec<u32>>,
+    by_letters: FastMap<String, Vec<u32>>,
     order: usize,
     bits: u32,
     /// `grams[k - 1]` / `backoff[k - 1]`: lookup tables for contexts of k units.
@@ -696,12 +697,12 @@ pub struct G2p {
     /// Stress-collapsed phones → spellings, cheapest first.
     p2g: HashMap<Vec<Phone>, Vec<Spelling>>,
     max_phones: usize,
-    cache: Mutex<HashMap<(String, usize), Pronunciations>>,
+    cache: Mutex<FastMap<(String, usize), Pronunciations>>,
 }
 
 impl G2p {
     pub fn new(mut model: G2pModel) -> Self {
-        let mut by_letters: HashMap<String, Vec<u32>> = HashMap::new();
+        let mut by_letters: FastMap<String, Vec<u32>> = FastMap::default();
         for (id, u) in model.units.iter().enumerate().skip(1) {
             by_letters
                 .entry(u.letters.clone())
@@ -827,20 +828,32 @@ impl G2p {
         (hist << self.bits | w as u64) & self.mask(self.order - 1)
     }
 
-    /// ln P(w | hist): the longest seen context's probability times the backoff weights of
-    /// the longer contexts that were seen without `w`.
-    fn logp(&self, hist: u64, w: u32) -> f64 {
+    /// The contexts of `hist` that were seen, longest first: (level, the context as the high bits
+    /// of an n-gram's key, sum of the backoff weights of the longer ones). Returns the sum of all.
+    /// A context that was never seen has neither a backoff weight nor n-grams (training
+    /// guarantees it, and the data file can't say otherwise), so it needs no lookups.
+    fn contexts(&self, hist: u64, out: &mut Vec<(usize, u64, f32)>) -> f32 {
+        out.clear();
         let mut bow = 0f32;
         for k in (1..self.order).rev() {
             let h = hist & self.mask(k);
-            if let Some(&p) = self.grams[k - 1].get(&(h << self.bits | w as u64)) {
-                return (bow + p) as f64;
-            }
             if let Some(&g) = self.backoff[k - 1].get(&h) {
+                out.push((k - 1, h << self.bits, bow));
                 bow += g;
             }
         }
-        (bow + self.model.unigram[w as usize]) as f64
+        bow
+    }
+
+    /// ln P(w | hist), given the [`G2p::contexts`] of `hist`: the longest seen context's
+    /// probability times the backoff weights of the longer contexts that were seen without `w`.
+    fn logp(&self, (seen, backoff): (&[(usize, u64, f32)], f32), w: u32) -> f64 {
+        for &(level, context, bow) in seen {
+            if let Some(&p) = self.grams[level].get(&(context | w as u64)) {
+                return (bow + p) as f64;
+            }
+        }
+        (backoff + self.model.unigram[w as usize]) as f64
     }
 
     /// N-best pronunciations of a lowercase word, with log-probabilities. Letters the model
@@ -876,11 +889,13 @@ impl G2p {
         let mut states: Vec<KeyMap<(f64, usize)>> = vec![KeyMap::default(); n + 1];
         states[0].insert(0, (0.0, 0));
         let mut key = String::new();
+        let mut seen = Vec::new();
         for i in 0..n {
             let mut cur: Vec<(u64, (f64, usize))> = states[i].drain().collect();
             cur.sort_by(|a, b| b.1.0.total_cmp(&a.1.0));
             cur.truncate(BEAM);
             for (hist, (lp, node)) in cur {
+                let backoff = self.contexts(hist, &mut seen);
                 for len in 1..=self.max_letters.min(n - i) {
                     key.clear();
                     key.extend(&letters[i..i + len]);
@@ -888,7 +903,7 @@ impl G2p {
                         continue;
                     };
                     for &w in units {
-                        let nlp = lp + self.logp(hist, w);
+                        let nlp = lp + self.logp((&seen, backoff), w);
                         let slot = states[i + len]
                             .entry(self.push(hist, w))
                             .or_insert((f64::NEG_INFINITY, 0));
@@ -902,7 +917,10 @@ impl G2p {
         }
         let mut finals: Vec<(f64, usize)> = states[n]
             .iter()
-            .map(|(&hist, &(lp, node))| (lp + self.logp(hist, BOUNDARY), node))
+            .map(|(&hist, &(lp, node))| {
+                let backoff = self.contexts(hist, &mut seen);
+                (lp + self.logp((&seen, backoff), BOUNDARY), node)
+            })
             .collect();
         finals.sort_by(|a, b| b.0.total_cmp(&a.0));
         let mut out: Vec<(Vec<Phone>, f64)> = Vec::new();

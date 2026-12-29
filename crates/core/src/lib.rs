@@ -10,6 +10,7 @@
 pub mod chunks;
 pub mod count;
 pub mod data;
+mod fasthash;
 pub mod features;
 pub mod g2p;
 pub mod lexicon;

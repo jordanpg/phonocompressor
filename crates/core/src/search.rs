@@ -19,6 +19,7 @@
 use crate::Engine;
 use crate::chunks::{BOUNDARY, Chunk, ChunkKind, ChunkSet, Hangul, Script, Trie};
 use crate::count::{self, CountMode};
+use crate::fasthash::FastMap;
 use crate::phone::{PHONE_CODES, Phone};
 use crate::reading::Word;
 use crate::score::{Scorer, TargetPhone};
@@ -342,6 +343,11 @@ impl Paths {
         (self.steps.len() - 1) as u32
     }
 
+    /// Forget the steps from `len` on: those of entries that weren't kept.
+    fn truncate(&mut self, len: usize) {
+        self.steps.truncate(len);
+    }
+
     /// Last two letters of the closed chunks on this path: the orthographic context English
     /// reading depends on (`to|c…` vs `toe|c…`), which the trie node alone doesn't capture.
     fn context(&self, chunks: &ChunkSet, mut at: u32) -> u16 {
@@ -372,16 +378,24 @@ impl Paths {
     }
 }
 
-/// Entries at one target position, at most `per_state` per (node, k, join, flags, context).
+/// Entries at one target position, at most `per_state` per state ([`Layer::key`]).
 struct Layer {
-    states: HashMap<(u32, u16, Join, u8, u16), Vec<Entry>>,
+    states: FastMap<(u64, u8), Vec<Entry>>,
 }
 
 impl Layer {
     fn new() -> Self {
         Layer {
-            states: HashMap::new(),
+            states: FastMap::default(),
         }
+    }
+
+    /// (node, k, context) and (join, flags), packed: hashing them is much of the search.
+    fn key(e: &Entry, context: u16) -> (u64, u8) {
+        (
+            u64::from(e.node) << 32 | u64::from(e.k) << 16 | u64::from(context),
+            (e.join.index() as u8) << 2 | e.flags,
+        )
     }
 
     /// Insert if it ranks among the best for its state. Returns whether it was kept.
@@ -392,10 +406,7 @@ impl Layer {
             cfg.per_state
         };
         let ctx = paths.context(chunks, e.path);
-        let v = self
-            .states
-            .entry((e.node, e.k, e.join, e.flags, ctx))
-            .or_default();
+        let v = self.states.entry(Layer::key(&e, ctx)).or_default();
         if v.len() >= cap {
             let worst = v
                 .iter()
@@ -716,6 +727,7 @@ impl<'a> Searcher<'a> {
         );
         let mut goals: Vec<Entry> = Vec::new();
         let mut walked = Vec::new();
+        let mut next = Vec::new();
         let phonetic_matches = self.phonetic_matches(target);
 
         for i in 0..=n {
@@ -735,7 +747,7 @@ impl<'a> Searcher<'a> {
                 );
             }
             while let Some(e) = work.pop() {
-                let mut next = Vec::new();
+                next.clear();
                 if e.node != Trie::ROOT {
                     for (chunk, closed) in self.close(&lim, &e) {
                         let ends_space = self.engine.chunks.get(chunk).latin.ends_with(' ');
@@ -789,7 +801,7 @@ impl<'a> Searcher<'a> {
                         }
                     }
                 }
-                for ne in next {
+                for &ne in &next {
                     if !lim.fits(&ne) {
                         continue;
                     }
@@ -829,6 +841,21 @@ impl<'a> Searcher<'a> {
                 break;
             }
 
+            // Spellings of the next one or two phones (or a near neighbour of a single phone):
+            // (phones covered, letters, cost).
+            let mut options: Vec<(usize, &[u8], f32)> = Vec::new();
+            for len in 1..=g2p.max_phones_per_unit().min(n - i) {
+                let phones: Vec<Phone> = target[i..i + len].iter().map(|t| t.phone).collect();
+                let near = &self.near[target[i].phone.code() as usize];
+                let near = near.iter().filter(|_| len == 1).map(|&(q, c)| (vec![q], c));
+                for (ph, extra) in std::iter::once((phones, 0.0)).chain(near) {
+                    let spellings = g2p.spellings(&ph).iter().take(cfg.spellings_per_phone);
+                    options.extend(
+                        spellings.map(|s| (len, s.letters.as_bytes(), extra + s.cost * SPELL_W)),
+                    );
+                }
+            }
+
             // Advancing moves.
             let t = target[i];
             for e in entries {
@@ -840,29 +867,21 @@ impl<'a> Searcher<'a> {
                     ..e
                 };
                 layers[i + 1].offer(del, cfg, &paths, chunks);
-                // Spell the next one or two phones (or a near neighbour of a single phone).
-                for len in 1..=g2p.max_phones_per_unit().min(n - i) {
-                    let phones: Vec<Phone> = target[i..i + len].iter().map(|t| t.phone).collect();
-                    let mut options: Vec<(Vec<Phone>, f32)> = vec![(phones.clone(), 0.0)];
-                    if len == 1 {
-                        options.extend(
-                            self.near[t.phone.code() as usize]
-                                .iter()
-                                .map(|&(q, c)| (vec![q], c)),
-                        );
+                for &(len, letters, cost) in &options {
+                    walked.clear();
+                    let from = Entry {
+                        cost: e.cost + cost,
+                        ..e
+                    };
+                    let steps = paths.steps.len();
+                    self.walk(&mut paths, &lim, from, letters, &mut walked);
+                    let mut kept = false;
+                    for w in &walked {
+                        kept |= layers[i + len].offer(Entry { flags, ..*w }, cfg, &paths, chunks);
                     }
-                    for (ph, extra) in options {
-                        for s in g2p.spellings(&ph).iter().take(cfg.spellings_per_phone) {
-                            walked.clear();
-                            let from = Entry {
-                                cost: e.cost + extra + s.cost * SPELL_W,
-                                ..e
-                            };
-                            self.walk(&mut paths, &lim, from, s.letters.as_bytes(), &mut walked);
-                            for w in &walked {
-                                layers[i + len].offer(Entry { flags, ..*w }, cfg, &paths, chunks);
-                            }
-                        }
+                    // Most are not kept, and their steps were most of the search's memory.
+                    if !kept {
+                        paths.truncate(steps);
                     }
                 }
                 // Whole phonetic chunks: start versions, so one unit each.
