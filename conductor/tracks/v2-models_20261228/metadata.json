@@ -4,7 +4,7 @@
   "type": "feature",
   "status": "in_progress",
   "created": "2026-12-29T02:56:33Z",
-  "updated": "2026-12-29T02:58:33Z",
+  "updated": "2026-12-29T03:01:54Z",
   "issue": 147,
   "task_issues": {
     "1.1": 148,
@@ -26,8 +26,11 @@
   },
   "tasks": {
     "total": 12,
-    "completed": 0
+    "completed": 1
   },
   "current_phase": 1,
-  "current_task": "1.1"
+  "current_task": "1.2",
+  "commits": [
+    "4d5fa68: build(harness): add a keep task for experiment artifacts"
+  ]
 }
