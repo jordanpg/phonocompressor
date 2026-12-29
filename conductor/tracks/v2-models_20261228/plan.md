@@ -62,7 +62,7 @@ Credit estimates (upper bounds: 0.5 × codepoints per clip, rounded up; exp22 wa
 
 ### Tasks
 
-- [~] Task 3.1: A provisional v2 profile from exp23: the script table (Devanagari and Cyrillic searched if exp23 heard them as transliterated), Flash v2.5's reader constants and weights. Tests first (both ids resolve; the scripts' readings). `calibrate` baseline on exp23's v2 clips. ([#152](https://github.com/jordanpg/phonocompressor/issues/152))
+- [x] Task 3.1: A provisional v2 profile from exp23: the script table (Devanagari and Cyrillic searched if exp23 heard them as transliterated), Flash v2.5's reader constants and weights. Tests first (both ids resolve; the scripts' readings). `calibrate` baseline on exp23's v2 clips. ([#152](https://github.com/jordanpg/phonocompressor/issues/152))
   - Deviation: `glued_number_drop` is 0 rather than Flash v2.5's 1, because exp23 heard the digit in 12 of 12 v2 clips.
   - Finding: 43 of the 298 library answers on v2 now use `ѯ` "ks", which no clip has tested. It needs a probe before 3.4. Results in PLAN.md, "Provisional v2 profile".
 - [ ] Task 3.2: exp24: the community's messages for the 74 keys on both v2 models. Dry run, approval, spend, transcribe, report, keep; write-up next to the cached v2.5 clips for the same texts. ([#153](https://github.com/jordanpg/phonocompressor/issues/153))

@@ -4,7 +4,7 @@
   "type": "feature",
   "status": "in_progress",
   "created": "2026-12-29T02:56:33Z",
-  "updated": "2026-12-29T19:28:15Z",
+  "updated": "2026-12-29T19:54:27Z",
   "issue": 147,
   "task_issues": {
     "1.1": 148,
@@ -27,10 +27,10 @@
   },
   "tasks": {
     "total": 13,
-    "completed": 6
+    "completed": 7
   },
   "current_phase": 3,
-  "current_task": "3.1",
+  "current_task": "3.2",
   "commits": [
     "4d5fa68: build(harness): add a keep task for experiment artifacts",
     "5599c9a: exp: exp23 long messages and probes on Flash/Turbo v2 and v2.5",
@@ -38,6 +38,7 @@
     "d35e206: perf(search): speed up generation and re-ranking",
     "f539e3a: fix(reader): split long runs as ElevenLabs does",
     "242c3f0: feat(search): respell f as ph, y as ee and ck as k",
-    "2b7da62: feat(search): spell numbers and symbols as words"
+    "2b7da62: feat(search): spell numbers and symbols as words",
+    "d09b3f4: feat(models): add a provisional Flash v2 and Turbo v2 profile"
   ]
 }
