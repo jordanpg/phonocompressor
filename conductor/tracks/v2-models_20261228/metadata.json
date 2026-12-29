@@ -4,7 +4,7 @@
   "type": "feature",
   "status": "in_progress",
   "created": "2026-12-29T02:56:33Z",
-  "updated": "2026-12-29T23:17:58Z",
+  "updated": "2026-12-29T23:41:08Z",
   "issue": 147,
   "task_issues": {
     "1.1": 148,
@@ -27,10 +27,10 @@
   },
   "tasks": {
     "total": 13,
-    "completed": 10
+    "completed": 11
   },
   "current_phase": 4,
-  "current_task": "4.1",
+  "current_task": "4.2",
   "commits": [
     "4d5fa68: build(harness): add a keep task for experiment artifacts",
     "5599c9a: exp: exp23 long messages and probes on Flash/Turbo v2 and v2.5",
@@ -42,6 +42,7 @@
     "d09b3f4: feat(models): add a provisional Flash v2 and Turbo v2 profile",
     "edc39eb: exp: exp24 community messages and probes on Flash/Turbo v2",
     "843e493: exp: exp25 our answers and number probes on Flash/Turbo v2",
-    "48bb485: feat(model): finish the Flash v2 and Turbo v2 profile"
+    "48bb485: feat(model): finish the Flash v2 and Turbo v2 profile",
+    "25d073e: exp: exp26 live check with jamo on, v2 and v2.5, and Edward"
   ]
 }
