@@ -63,7 +63,13 @@ def cmd_voices(_args) -> None:
         desc = ", ".join(
             f"{k}={labels[k]}" for k in ("language", "accent", "gender", "age") if labels.get(k)
         )
-        print(f"{v['voice_id']}  {v.get('category', '?'):12} {v.get('name', '')[:28]:28} {desc}")
+        # A Voice Library voice can have its own rate, which `synth`'s estimate doesn't know.
+        sharing = v.get("sharing") or {}
+        rates = [f"{k}={sharing[k]}" for k in ("rate", "fiat_rate") if sharing.get(k) is not None]
+        print(
+            f"{v['voice_id']}  {v.get('category', '?'):12} {v.get('name', '')[:28]:28} "
+            + ", ".join(filter(None, [desc, *rates]))
+        )
 
 
 def cmd_synth(args) -> None:
