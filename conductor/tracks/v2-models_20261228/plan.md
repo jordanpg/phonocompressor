@@ -15,7 +15,7 @@ Credit estimates (upper bounds: 0.5 × codepoints per clip, rounded up; exp22 wa
 | Run | What | Credits |
 |---|---|---|
 | exp23 | `long1`–`long7` × 3 arms and 18 probes, 4 models, 3 seeds | 1,505 billed (dry run ≤ 3,729) |
-| exp24 | Community messages, 74 keys, and 7 probes, both v2 models, 2 seeds | 293 billed (dry run ≤ 941) |
+| exp24 | Community messages, 74 keys, and 7 probes, both v2 models, 2 seeds | 331 billed (dry run ≤ 941) |
 | exp25 | exp22's answers and the new tiler's, both v2 models, 2 seeds | ~3,200 plus the new answers (~1,400) |
 | exp26 | Finished engine: 74 keys and `long1`–`long7` on all 4 models, 2 seeds; Edward subset | ~4,500 |
 

@@ -1976,7 +1976,7 @@ enough to search them, not to set risks: those wait for exp24 and exp25.
 Limits: seven phrases, so the intervals are wide, and the prototype's list of
 respellings was written by hand for them.
 
-**exp24 result (real TTS, 2026-12-29, 293 credits; 3637/32924 used after): v2
+**exp24 result (real TTS, 2026-12-29, 331 credits; 3675/32924 used after): v2
 hears the community's messages slightly worse than Flash v2.5, and reads `ѯ`
 as "ks" (#153).** Setup (`tools/experiments/exp24.toml`): the community's
 message for each of the 74 keys in `exp22.keys`, plus 7 probes, on Flash v2 and
