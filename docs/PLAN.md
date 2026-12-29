@@ -1884,7 +1884,7 @@ Decisions (`model::flash_v2_5_scripts`, shared by Turbo v2.5):
   never uses it, `--scripts` refuses it, and the reader leaves it out
   (`Engine::latin`).
 - `hangul-jamo` risk 0.03 → 0, still off by default (no measured gain; with
-  jamo on the spelled tiler loses some spellings, #122).
+  jamo on the spelled tiler lost some spellings, fixed since in #122).
 
 Measured on the change: `phono eval` gives the same answers in codepoint mode
 and grapheme mode (default scripts). The community mean moves 0.861 → 0.863
@@ -2200,7 +2200,8 @@ letters and spaces. The long-form TTS still counts codepoints.
 **Decision.** `CountMode { Graphemes, Codepoints }` (`crates/core/src/count.rs`), default
 graphemes, in `SearchConfig`, the CLI (`--count`) and the binding (`count`). The budget
 (default 6) is in the active unit; `max_codepoints` (default 500, the long-form TTS's limit)
-caps both. Codepoint mode gives `main`'s answers before #98, byte for byte in `phono eval`.
+caps both. Codepoint mode gave `main`'s answers before #98, byte for byte in `phono eval`, until
+the exact tiler (#122, below) changed some.
 
 How the search uses it:
 - **Joining versions.** A chunk that can join the character before it (a combining Latin
@@ -2237,8 +2238,53 @@ to the predicted one (+0.098). For "where is the skip button" the top answer goe
 Cost: a grapheme-mode search takes 2–3.5× as long as a codepoint-mode one (the CLI e2e suite
 went from 56 s to 138 s).
 
-Follow-ups: other grapheme-joining sequences (#109), duplicate beam entries (#111), and pruning
-dominated partial tilings, which loses spellings when jamo are on (#122).
+Follow-ups: other grapheme-joining sequences (#109) and duplicate beam entries (#111).
+
+### The exact spelled tiler (#122, 2026-12-28)
+
+The spelled tiler used to walk tilings depth first and stop at a cap, so with several versions of
+each letter it never reached some spellings. It now finds the cheapest tiling of each spelling:
+
+- A backward pass tabulates the least cost of finishing from every state (position, join state,
+  edits, units left, and codepoints left where the cap can bind). A best-first search uses that
+  as an exact bound and returns up to 400 distinct spellings, fewest edits first. The cost is
+  the re-rank's own: script risk × `risk_scale`, plus the length costs. Ties go by text.
+- A test compares it with brute force on short words. The tiler takes about 20 ms of a search.
+- The table is limited to 256 MB. Only hundreds of letters with a budget of dozens of graphemes
+  need more, and those get generated answers only.
+
+`phono eval`, mean predicted fidelity over the 298 (in brackets: ours ≥ community), Flash v2.5:
+
+| | before | after | higher | lower |
+|---|---|---|---|---|
+| codepoint mode | 0.9545 (284) | 0.9555 (287) | 9 | 1 |
+| grapheme mode, default scripts | 0.9791 (291) | 0.9791 (291) | 2 | 3 |
+| grapheme mode, jamo on | 0.9878 (293) | 0.9890 (293) | 21 | 0 |
+
+- The plan expected codepoint mode to stay the same, but 12 answers differ. The one that is lower
+  is `u77e17fe6` (−0.008).
+- The three lower in grapheme mode are `91` (−0.008), `u3465cc0e` and `uc5e74541` (−0.006 each).
+  The last two save a grapheme for it. The likely cause of the drops is that a different 400
+  spellings get re-ranked; that wasn't traced.
+- With jamo on, the spellings #122 lost are back. Against the default scripts, one answer is still
+  lower (`132`, 1.0 → 0.976), as before.
+- exp23's `long1`–`long7` (numbers typed as words, jamo on) all fit 6 graphemes, at 0.855, 0.782,
+  0.905, 0.981, 0.819, 0.857 and 0.932. The prototype had 0.833, 0.715, 0.885, 0.962, 0.779,
+  0.844 and 0.899.
+
+Generation and re-ranking were most of a search's time, so they were made faster with the same
+answers: a cheaper hash and smaller keys for the beam's states, spelling options found once per
+position, the G2P's seen contexts looked up once per history, and the paths of rejected entries
+freed. Peak memory for a 25-letter phrase went from 267 to 184 MB. Seconds per search (one
+run each, three side by side on one machine):
+
+| letters | before, default scripts | after, default scripts | after, jamo on |
+|---|---|---|---|
+| 9 | 3.95 | 2.52 | 3.36 |
+| 21 | 9.03 | 5.84 | 6.69 |
+| 26 | 9.41 | 6.23 | 8.68 |
+| 31 | 10.86 | 7.08 | 10.59 |
+| 31 | 9.09 | 6.25 | 8.73 |
 
 ## Data and licenses
 

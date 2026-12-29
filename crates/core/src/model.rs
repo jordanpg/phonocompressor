@@ -330,8 +330,8 @@ fn multilingual_v2_scripts(s: Script) -> ScriptProfile {
 ///   [`ScriptReading::Dropped`].
 /// - Conjoining jamo (exp22): a decomposed syllable gives the same audio as the precomposed
 ///   one, and the fit puts their risk at −0.020 (−0.036 to −0.004), so 0. They stay off by
-///   default: with them on, grapheme-mode answers were heard no better (+0.005) and the
-///   spelled tiler loses some spellings (#122).
+///   default: with them on, grapheme-mode answers were heard no better (+0.005). That was with
+///   a spelled tiler that lost some spellings, since fixed (#122); not heard again yet.
 fn flash_v2_5_scripts(s: Script) -> ScriptProfile {
     use Script::*;
     use ScriptReading::*;

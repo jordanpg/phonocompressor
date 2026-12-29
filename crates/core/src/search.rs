@@ -151,6 +151,26 @@ pub(crate) enum Join {
 }
 
 impl Join {
+    /// Every state, in [`Join::index`] order.
+    pub(crate) const ALL: [Join; 7] = [
+        Join::Start,
+        Join::Base,
+        Join::Hangul(Hangul::L),
+        Join::Hangul(Hangul::V),
+        Join::Hangul(Hangul::T),
+        Join::Hangul(Hangul::LV),
+        Join::Hangul(Hangul::LVT),
+    ];
+
+    /// This state's place in [`Join::ALL`].
+    pub(crate) fn index(self) -> usize {
+        match self {
+            Join::Start => 0,
+            Join::Base => 1,
+            Join::Hangul(t) => 2 + t as usize,
+        }
+    }
+
     /// Whether a joining version may follow.
     pub(crate) fn joinable(self) -> bool {
         self != Join::Start
@@ -576,11 +596,14 @@ impl<'a> Searcher<'a> {
                 max_edits: cfg.spelled_edits,
                 limit: cfg.spelled,
                 spaces: cfg.spaces,
-            },
-            &|chunks: &mut Vec<u32>| {
-                if lim.graphemes {
-                    self.spend_spare_graphemes(chunks, cfg);
-                }
+                charges: crate::tile::Charges {
+                    risk_scale: cfg
+                        .predict
+                        .unwrap_or(self.engine.profile.predict)
+                        .risk_scale,
+                    unit: cfg.length_cost(1, 0),
+                    codepoint: cfg.length_cost(0, 1),
+                },
             },
         );
         // Phonetic candidates first, then spelled ones not already among them.
@@ -895,9 +918,10 @@ impl<'a> Searcher<'a> {
         out
     }
 
-    /// Counting graphemes, generation and the spelled tiler join wherever they can. Where graphemes are left over,
-    /// swap joining versions back to start versions (`ͭ` → `t`, the same reading) from the
-    /// left, when the script risk saved is worth more than the grapheme it costs.
+    /// Counting graphemes, generation joins wherever it can. Where graphemes are left over, swap
+    /// joining versions back to start versions (`ͭ` → `t`, the same reading) from the left, when
+    /// the script risk saved is worth more than the grapheme it costs. (The spelled tiler weighs
+    /// the two itself.)
     fn spend_spare_graphemes(&self, chunks: &mut [u32], cfg: &SearchConfig) {
         let set = &self.engine.chunks;
         let risk_scale = cfg
@@ -993,6 +1017,13 @@ mod tests {
     use super::*;
     use crate::chunks::Script;
     use unicode_segmentation::UnicodeSegmentation;
+
+    #[test]
+    fn join_states_are_indexed_in_order() {
+        for (i, j) in Join::ALL.into_iter().enumerate() {
+            assert_eq!(j.index(), i, "{j:?}");
+        }
+    }
 
     /// The search's running grapheme count ([`Join::after`]) agrees with UAX #29 on random
     /// chunk sequences: plain letters, a space, CJK, Hangul, Yi and combining letters from

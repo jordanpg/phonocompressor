@@ -18,12 +18,20 @@
 //! as `x` (`chucks` → `chux`). Number tokens are matched by number chunks with the same digits
 //! (`100,000` → `҈` "*100.000*"), and the words `at`, `and`, `plus`, `percent` may be spelled
 //! by their symbol. The reranker decides which tilings actually sound right.
+//!
+//! The tiler is exact: it returns the cheapest distinct spellings, each as its cheapest tiling,
+//! fewest edits first, where the cost is what the re-rank charges a string for its scripts and
+//! its length ([`Charges`]). One spelling can have millions of tilings (most letters can also be
+//! a mark, and with conjoining jamo an L, V or T), so it doesn't enumerate them. A backward pass
+//! finds the least cost of finishing from every state (position, join state, edits and units
+//! left); a best-first search then uses it as an exact bound, so it only ever extends tilings
+//! that can be finished, cheapest first.
 
-use crate::chunks::{BOUNDARY, ChunkKind, ChunkSet, Script, Trie};
-use crate::count::{self, CountMode};
+use crate::chunks::{BOUNDARY, ChunkKind, ChunkSet, Trie};
 use crate::model::ModelProfile;
-use crate::search::{Join, Limits, versions};
-use std::collections::HashMap;
+use crate::search::{Join, Limits};
+use std::cmp::Reverse;
+use std::collections::{BinaryHeap, HashMap, HashSet};
 
 /// One piece of the phrase to cover.
 enum Seg {
@@ -33,52 +41,44 @@ enum Seg {
     Fixed(Vec<u32>),
 }
 
-/// Tilings enumerated per tiling kept, before ranking.
-const POOL_FACTOR: usize = 25;
-
 /// Letter clusters that `x` spells, at the cost of one edit.
 const X_CLUSTERS: [&[u8]; 3] = [b"cks", b"ks", b"cs"];
 
-/// A chunk that covers `len` letters from the current offset with `edits` edits. `spaced`: it
-/// also ends with a word boundary, so it closes the word (`kaka ` for "kaka"). `joined`: it is
-/// a joining version that adds no grapheme.
-struct Found {
-    len: usize,
-    chunk: u32,
-    edits: usize,
-    spaced: bool,
-    joined: bool,
+/// What a tiling is charged, in the re-rank's own terms: its script risk and its length.
+#[derive(Clone, Copy)]
+pub(crate) struct Charges {
+    /// Multiplier on a codepoint's script risk ([`crate::Predict::risk_scale`]).
+    pub(crate) risk_scale: f32,
+    /// Per unit (a grapheme, or a codepoint when counting those).
+    pub(crate) unit: f32,
+    /// Per codepoint, on top.
+    pub(crate) codepoint: f32,
 }
 
-/// How to tile: the budget, the edits allowed, how many tilings to return, and whether a space
-/// may separate words.
+/// How to tile: the budget, the edits allowed, how many spellings to return, whether a space
+/// may separate words, and what tilings are ranked by.
 pub(crate) struct Spelling {
     pub(crate) lim: Limits,
     pub(crate) max_edits: usize,
     pub(crate) limit: usize,
     pub(crate) spaces: bool,
+    pub(crate) charges: Charges,
 }
+
+/// Costs are whole numbers, so that sums compare exactly: this many per point of fidelity.
+const COST_SCALE: f32 = 100_000.0;
+
+/// The most states to tabulate (256 MB). Only a text of hundreds of letters, with a budget of
+/// dozens of graphemes that the codepoint cap also limits, needs more; it gets no spelled tilings.
+const MAX_STATES: usize = 1 << 26;
+
+/// No way to finish.
+const NEVER: u32 = u32::MAX;
 
 /// Letters that can stand in for each other at the cost of one edit.
 fn similar(a: u8, b: u8) -> bool {
     const CLASSES: [&[u8]; 6] = [b"aeiouy", b"ckq", b"sz", b"fv", b"gj", b"iy"];
     a != b && CLASSES.iter().any(|c| c.contains(&a) && c.contains(&b))
-}
-
-/// How tilings rank among those with the same edits: the most reliable scripts, then the
-/// fewest units, then the fewest codepoints.
-fn rank(profile: &ModelProfile, lim: Limits, s: &str) -> (u32, usize, usize) {
-    let risk = s
-        .chars()
-        .map(|c| (profile.script(Script::of(c)).risk * 1000.0).round() as u32)
-        .sum::<u32>();
-    let cp = s.chars().count();
-    let units = if lim.graphemes {
-        count::count(s, CountMode::Graphemes)
-    } else {
-        cp
-    };
-    (risk, units, cp)
 }
 
 fn alnum(s: &str) -> String {
@@ -88,289 +88,281 @@ fn alnum(s: &str) -> String {
         .collect()
 }
 
-struct Tiler<'a> {
-    chunks: &'a ChunkSet,
-    profile: &'a ModelProfile,
-    segs: Vec<Seg>,
-    lim: Limits,
-    /// Units used and the join state after each prefix of the path: `states[i]` is after
-    /// `path[..i]`.
-    states: Vec<(usize, Join)>,
-    /// Letters that may cost no grapheme: they appear in a joining version, or, with conjoining
-    /// jamo, in a Hangul syllable (which joins after a jamo L).
-    free: [bool; 256],
-    /// Applied to each complete tiling before it is kept.
-    relax: &'a dyn Fn(&mut Vec<u32>),
-    max_edits: usize,
-    limit: usize,
-    /// Whether a space codepoint may separate words.
-    spaces: bool,
-    /// (text, edits, letters spelled with boundaries as spaces).
-    out: Vec<(String, usize, String)>,
-    /// Counting graphemes: where each spelling is in `out`. Most letters can also be a mark, so
-    /// one spelling has very many tilings; only the best of each is kept, and the pool counts
-    /// spellings.
-    spellings: HashMap<String, usize>,
-    /// Counting graphemes: complete tilings seen in this pass, and the most to see.
-    leaves: usize,
-    max_leaves: usize,
-    /// Longest chunk, in letters (for pruning).
-    max_letters: usize,
+/// One way on from a position: a chunk, or nothing (the next word runs on, or a dropped letter).
+struct Arc {
+    to: u32,
+    edits: u32,
+    chunk: Option<u32>,
+    /// Cost of the chunk itself, without its units.
+    cost: u32,
+    /// Units the chunk adds and the join state after it, by the state before it. `None`: it
+    /// can't follow (a combining letter can't start the text).
+    after: [Option<(u32, u8)>; Join::ALL.len()],
 }
 
-impl Tiler<'_> {
-    /// Letters left to cover from (segment, offset), and how many of them need a unit (a
-    /// grapheme, or a codepoint) of their own; a number token counts as one of each.
-    fn remaining(&self, seg: usize, off: usize) -> (usize, usize) {
-        let mut letters = 0;
-        let mut need = 0;
-        for (k, s) in self.segs[seg..].iter().enumerate() {
-            match s {
-                Seg::Letters(l, _) => {
-                    let l = &l[if k == 0 { off.min(l.len()) } else { 0 }..];
-                    letters += l.len();
-                    need += if self.lim.graphemes {
-                        l.iter().filter(|&&b| !self.free[b as usize]).count()
-                    } else {
-                        l.len()
-                    };
-                }
-                Seg::Fixed(_) => {
-                    letters += 1;
-                    need += 1;
-                }
-            }
-        }
-        (letters, need)
-    }
+/// A partial tiling: where it is and what it may still spend.
+#[derive(Clone, Copy, PartialEq, Eq, Hash, PartialOrd, Ord)]
+struct State {
+    pos: u32,
+    join: u8,
+    edits: u32,
+    units: u32,
+    codepoints: u32,
+}
 
-    /// Append `chunk` if it fits the budget.
-    fn push(&mut self, path: &mut Vec<u32>, chunk: u32) -> bool {
-        let (units, join) = *self.states.last().expect("the empty path has a state");
-        let (add, next) = if self.lim.graphemes {
-            join.after(self.chunks.get(chunk), self.lim.jamo)
-        } else {
-            (1, Join::Base)
+/// The phrase as a graph: positions between its letters, words apart, and the arcs from each.
+struct Graph {
+    arcs: Vec<Vec<Arc>>,
+    /// Sizes of the budget dimensions: the most units and codepoints left, at the start.
+    units: u32,
+    codepoints: u32,
+    /// Whether the unit budget can bind; otherwise units aren't tracked.
+    budgeted: bool,
+    /// Whether the codepoint cap can bind; otherwise codepoints aren't tracked.
+    capped: bool,
+    unit_cost: u32,
+}
+
+impl Graph {
+    fn new(chunks: &ChunkSet, profile: &ModelProfile, segs: &[Seg], how: &Spelling) -> Graph {
+        let lim = &how.lim;
+        let cost = |x: f32| (x * COST_SCALE).round() as u32;
+        let arc = |to: usize, edits: usize, chunk: Option<u32>| Arc {
+            to: to as u32,
+            edits: edits as u32,
+            chunk,
+            cost: chunk.map_or(0, |c| {
+                let risk = profile.script(chunks.get(c).script).risk;
+                cost(risk * how.charges.risk_scale) + cost(how.charges.codepoint)
+            }),
+            after: Join::ALL.map(|j| match chunk {
+                None => Some((0, j.index() as u8)),
+                Some(_) if !lim.graphemes => Some((1, Join::Base.index() as u8)),
+                Some(c) if chunks.get(c).script.joins() && !j.joinable() => None,
+                Some(c) => {
+                    let (units, next) = j.after(chunks.get(c), lim.jamo);
+                    Some((u32::from(units), next.index() as u8))
+                }
+            }),
         };
-        let units = units + usize::from(add);
-        if units > self.lim.max || path.len() >= self.lim.cap {
-            return false;
-        }
-        path.push(chunk);
-        self.states.push((units, next));
-        true
-    }
-
-    fn pop(&mut self, path: &mut Vec<u32>) {
-        path.pop();
-        self.states.pop();
-    }
-
-    fn go(&mut self, seg: usize, off: usize, path: &mut Vec<u32>, edits: usize) {
-        if self.out.len() >= self.limit || self.leaves >= self.max_leaves {
-            return;
-        }
-        if seg == self.segs.len() {
-            if self.lim.graphemes && edits < self.max_edits {
-                return; // Kept by an earlier pass.
-            }
-            let mut path = path.clone();
-            (self.relax)(&mut path);
-            let text: String = path.iter().map(|&c| self.chunks.get(c).ch).collect();
-            let spelled: String = path
-                .iter()
-                .map(|&c| self.chunks.get(c).latin.as_str())
-                .collect();
-            let spelled = spelled.trim_end().to_string();
-            if !self.lim.graphemes {
-                self.out.push((text, edits, spelled));
-                return;
-            }
-            self.leaves += 1;
-            match self.spellings.get(&spelled) {
-                Some(&i) => {
-                    let new = (rank(self.profile, self.lim, &text), text.as_str());
-                    let old = &self.out[i].0;
-                    if new < (rank(self.profile, self.lim, old), old.as_str()) {
-                        self.out[i].0 = text;
-                    }
+        let trie = &chunks.trie;
+        let space = trie
+            .step(Trie::ROOT, BOUNDARY)
+            .and_then(|n| trie.chunk_at(n))
+            .filter(|_| how.spaces);
+        let mut arcs: Vec<Vec<Arc>> = Vec::new();
+        for (k, seg) in segs.iter().enumerate() {
+            let base = arcs.len();
+            // Positions `base..=end` are this word's; `end + 1` starts the next, or is the goal.
+            let end = base
+                + match seg {
+                    Seg::Letters(l, _) => l.len(),
+                    Seg::Fixed(_) => 1,
+                };
+            match seg {
+                Seg::Fixed(options) => {
+                    arcs.push(options.iter().map(|&c| arc(end, 0, Some(c))).collect());
                 }
-                None => {
-                    self.spellings.insert(spelled.clone(), self.out.len());
-                    self.out.push((text, edits, spelled));
-                }
-            }
-            return;
-        }
-        let (units, join) = *self.states.last().expect("the empty path has a state");
-        let left = self.lim.max - units;
-        let (letters, need) = self.remaining(seg, off);
-        // Counting graphemes, letters that can join cost nothing, but the first character
-        // always costs one.
-        let start = self.lim.graphemes && !join.joinable() && letters > 0;
-        // Saturating: a budget or cap can be any usize (`--max`, the binding's `budget`).
-        if (need > 0 || start) && (left == 0 || need > left.saturating_mul(self.max_letters))
-            || letters > (self.lim.cap - path.len()).saturating_mul(self.max_letters)
-        {
-            return;
-        }
-        match &self.segs[seg] {
-            Seg::Fixed(options) => {
-                for c in options.clone() {
-                    if self.push(path, c) {
-                        self.boundary(seg + 1, path, edits);
-                        self.pop(path);
+                Seg::Letters(letters, whole) => {
+                    for off in 0..letters.len() {
+                        let mut found = Vec::new();
+                        let from = (Trie::ROOT, 0, 0);
+                        walk(
+                            chunks,
+                            lim,
+                            &letters[off..],
+                            from,
+                            how.max_edits,
+                            &mut found,
+                        );
+                        found.sort_unstable();
+                        found.dedup();
+                        let mut out: Vec<Arc> = found
+                            .into_iter()
+                            .map(|(len, edits, spaced, chunk)| {
+                                let to = if spaced { end + 1 } else { base + off + len };
+                                arc(to, edits, Some(chunk))
+                            })
+                            .collect();
+                        if off == 0 {
+                            out.extend(whole.iter().map(|&c| arc(end, 0, Some(c))));
+                        }
+                        // Drop this letter.
+                        if how.max_edits > 0 {
+                            out.push(arc(base + off + 1, 1, None));
+                        }
+                        arcs.push(out);
                     }
                 }
             }
-            Seg::Letters(letters, whole) => {
-                if off == letters.len() {
-                    return self.boundary(seg + 1, path, edits);
-                }
-                let (letters, whole) = (letters.clone(), whole.clone());
-                if off == 0 {
-                    for c in whole {
-                        if self.push(path, c) {
-                            self.boundary(seg + 1, path, edits);
-                            self.pop(path);
+            // Between words: run on, or spend a unit on a space.
+            let mut out = vec![arc(end + 1, 0, None)];
+            if k + 1 < segs.len()
+                && let Some(space) = space
+            {
+                let mut space = arc(end + 1, 0, Some(space));
+                // Not at the start of the text, after dropping the whole first word.
+                space.after[Join::Start.index()] = None;
+                out.push(space);
+            }
+            arcs.push(out);
+        }
+        // Every arc with a chunk moves on at least one position, so no tiling is longer.
+        let longest = arcs.len() as u32;
+        let fit = |x: usize| u32::try_from(x).unwrap_or(u32::MAX).min(longest);
+        let capped = lim.graphemes && fit(lim.cap) < longest;
+        // A unit takes at least a codepoint.
+        let budgeted = fit(lim.max) < if capped { fit(lim.cap) } else { longest };
+        Graph {
+            units: if budgeted { fit(lim.max) } else { 0 },
+            codepoints: if capped { fit(lim.cap) } else { 0 },
+            budgeted,
+            capped,
+            unit_cost: cost(how.charges.unit),
+            arcs,
+        }
+    }
+
+    fn goal(&self) -> u32 {
+        self.arcs.len() as u32
+    }
+
+    /// The state after `arc` from `s`, and the arc's cost, if the budget allows it.
+    fn step(&self, s: State, arc: &Arc) -> Option<(State, u32)> {
+        let (units, join) = arc.after[s.join as usize]?;
+        let codepoints = u32::from(self.capped && arc.chunk.is_some());
+        let next = State {
+            pos: arc.to,
+            join,
+            edits: s.edits.checked_sub(arc.edits)?,
+            units: s.units.checked_sub(if self.budgeted { units } else { 0 })?,
+            codepoints: s.codepoints.checked_sub(codepoints)?,
+        };
+        Some((next, arc.cost + units * self.unit_cost))
+    }
+}
+
+/// The least cost of reaching the goal from every state, spending exactly its edits.
+struct Finish {
+    cost: Vec<u32>,
+    edits: usize,
+    units: usize,
+    codepoints: usize,
+}
+
+impl Finish {
+    /// `None` if the table would pass [`MAX_STATES`].
+    fn new(g: &Graph, max_edits: usize) -> Option<Finish> {
+        let mut f = Finish {
+            cost: Vec::new(),
+            edits: max_edits.checked_add(1)?,
+            units: g.units as usize + 1,
+            codepoints: g.codepoints as usize + 1,
+        };
+        let goal = g.goal();
+        let sizes = [goal as usize + 1, f.edits, f.units, f.codepoints];
+        let states = sizes
+            .into_iter()
+            .try_fold(Join::ALL.len(), usize::checked_mul)
+            .filter(|&n| n <= MAX_STATES)?;
+        f.cost = vec![NEVER; states];
+        for pos in (0..=goal).rev() {
+            for join in 0..Join::ALL.len() as u8 {
+                for edits in 0..f.edits as u32 {
+                    for units in 0..f.units as u32 {
+                        for codepoints in 0..f.codepoints as u32 {
+                            let s = State {
+                                pos,
+                                join,
+                                edits,
+                                units,
+                                codepoints,
+                            };
+                            let best = if pos == goal {
+                                if edits == 0 { 0 } else { NEVER }
+                            } else {
+                                g.arcs[pos as usize]
+                                    .iter()
+                                    .filter_map(|a| g.step(s, a))
+                                    .map(|(next, c)| f.get(next).saturating_add(c))
+                                    .min()
+                                    .unwrap_or(NEVER)
+                            };
+                            let at = f.index(s);
+                            f.cost[at] = best;
                         }
                     }
                 }
-                // Longest chunks first: fewer units. Of the same length, a joining version
-                // first: it costs no grapheme.
-                let mut found: Vec<Found> = Vec::new();
-                let join = self.states.last().expect("the empty path has a state").1;
-                self.walk(
-                    &letters,
-                    off,
-                    (Trie::ROOT, 0, 0),
-                    (self.max_edits - edits, join),
-                    &mut found,
-                );
-                found.sort_by_key(|f| (f.edits, std::cmp::Reverse(f.len), !f.joined, f.spaced));
-                for f in found {
-                    if !self.push(path, f.chunk) {
-                        continue;
-                    }
-                    if f.spaced {
-                        self.go(seg + 1, 0, path, edits + f.edits);
-                    } else {
-                        self.go(seg, off + f.len, path, edits + f.edits);
-                    }
-                    self.pop(path);
-                }
-                // Drop this letter.
-                if edits < self.max_edits {
-                    self.go(seg, off + 1, path, edits + 1);
-                }
             }
         }
+        Some(f)
     }
 
-    /// Chunks matching `letters[start..]`, found by walking the trie from `node` with `used`
-    /// letters covered and `edits` ≤ `budget` edits so far. Each match gives its
-    /// [`versions`] after `join`, the state before it.
-    fn walk(
-        &self,
-        letters: &[u8],
-        start: usize,
-        (node, used, edits): (u32, usize, usize),
-        (budget, join): (usize, Join),
-        found: &mut Vec<Found>,
-    ) {
-        let trie = &self.chunks.trie;
-        let any = self.lim.graphemes && (join.joinable() || self.lim.jamo);
-        let step = |node: u32, symbol: u8| {
-            if any {
-                trie.step_any(node, symbol)
-            } else {
-                trie.step(node, symbol)
-            }
-        };
-        if used > 0 {
-            for (chunk, units, _) in versions(self.chunks, &self.lim, join, node) {
-                found.push(Found {
-                    len: used,
-                    chunk,
-                    edits,
-                    spaced: false,
-                    joined: units == 0,
-                });
-            }
-            if start + used == letters.len()
-                && let Some(chunk) = trie.step(node, BOUNDARY).and_then(|n| trie.chunk_at(n))
-            {
-                found.push(Found {
-                    len: used,
-                    chunk,
-                    edits,
-                    spaced: true,
-                    joined: false,
-                });
-            }
-        }
-        let rest = &letters[start + used..];
-        let Some(&want) = rest.first() else { return };
-        let opts = (budget, join);
-        if let Some(next) = step(node, want) {
-            self.walk(letters, start, (next, used + 1, edits), opts, found);
-        }
-        if edits < budget {
-            for alt in (b'a'..=b'z').filter(|&alt| similar(want, alt)) {
-                if let Some(next) = step(node, alt) {
-                    self.walk(letters, start, (next, used + 1, edits + 1), opts, found);
-                }
-            }
-            if let Some(next) = step(node, b'x') {
-                for cluster in X_CLUSTERS.iter().filter(|c| rest.starts_with(c)) {
-                    self.walk(
-                        letters,
-                        start,
-                        (next, used + cluster.len(), edits + 1),
-                        opts,
-                        found,
-                    );
-                }
-            }
-        }
+    fn index(&self, s: State) -> usize {
+        let i = s.pos as usize * Join::ALL.len() + s.join as usize;
+        let i = i * self.edits + s.edits as usize;
+        let i = i * self.units + s.units as usize;
+        i * self.codepoints + s.codepoints as usize
     }
 
-    /// Between words: run on, or spend a unit on a space.
-    fn boundary(&mut self, seg: usize, path: &mut Vec<u32>, edits: usize) {
-        self.go(seg, 0, path, edits);
-        if self.spaces
-            && seg < self.segs.len()
-            && seg > 0
-            && let Some(space) = self
-                .chunks
-                .trie
-                .step(Trie::ROOT, BOUNDARY)
-                .and_then(|n| self.chunks.trie.chunk_at(n))
-            && self.push(path, space)
+    fn get(&self, s: State) -> u32 {
+        self.cost[self.index(s)]
+    }
+}
+
+/// Chunks matching the start of `letters`, found by walking the trie from `node` with `used`
+/// letters covered and `edits` ≤ `budget` edits so far: (letters covered, edits, whether it also
+/// ends with a word boundary and so closes the word, as `kaka ` for "kaka", chunk).
+fn walk(
+    chunks: &ChunkSet,
+    lim: &Limits,
+    letters: &[u8],
+    (node, used, edits): (u32, usize, usize),
+    budget: usize,
+    found: &mut Vec<(usize, usize, bool, u32)>,
+) {
+    let trie = &chunks.trie;
+    let step = |node: u32, symbol: u8| {
+        if lim.graphemes {
+            trie.step_any(node, symbol)
+        } else {
+            trie.step(node, symbol)
+        }
+    };
+    if used > 0 {
+        found.extend(trie.chunk_at(node).map(|c| (used, edits, false, c)));
+        if lim.graphemes {
+            found.extend(trie.joins_at(node).iter().map(|&c| (used, edits, false, c)));
+        }
+        if used == letters.len()
+            && let Some(chunk) = trie.step(node, BOUNDARY).and_then(|n| trie.chunk_at(n))
         {
-            self.go(seg, 0, path, edits);
-            self.pop(path);
+            found.push((used, edits, true, chunk));
+        }
+    }
+    let rest = &letters[used..];
+    let Some(&want) = rest.first() else { return };
+    if let Some(next) = step(node, want) {
+        walk(chunks, lim, letters, (next, used + 1, edits), budget, found);
+    }
+    if edits < budget {
+        for alt in (b'a'..=b'z').filter(|&alt| similar(want, alt)) {
+            if let Some(next) = step(node, alt) {
+                let at = (next, used + 1, edits + 1);
+                walk(chunks, lim, letters, at, budget, found);
+            }
+        }
+        if let Some(next) = step(node, b'x') {
+            for cluster in X_CLUSTERS.iter().filter(|c| rest.starts_with(c)) {
+                let at = (next, used + cluster.len(), edits + 1);
+                walk(chunks, lim, letters, at, budget, found);
+            }
         }
     }
 }
 
-/// Tilings of `phrase`'s spelling within `how.lim` with ≤ `how.max_edits` letter edits, fewest
-/// edits first (at most `how.limit`). Returns (text, edits). Without `how.spaces`, words are
-/// only separated by chunks that end in a boundary (`嬶` "Kaka "). `relax` may change each
-/// tiling's chunks before it is ranked (swapping joined letters back where graphemes are spare).
-pub(crate) fn tile(
-    chunks: &ChunkSet,
-    profile: &ModelProfile,
-    phrase: &str,
-    how: &Spelling,
-    relax: &dyn Fn(&mut Vec<u32>),
-) -> Vec<(String, usize)> {
-    let Spelling {
-        lim,
-        max_edits,
-        limit,
-        spaces,
-    } = *how;
+/// The phrase's pieces, or `None` if it has a number or symbol we have no chunk for.
+fn segments(chunks: &ChunkSet, profile: &ModelProfile, phrase: &str) -> Option<Vec<Seg>> {
     let mut fixed: HashMap<String, Vec<u32>> = HashMap::new();
     let mut symbols: HashMap<&str, Vec<u32>> = HashMap::new();
     for (i, c) in chunks.chunks.iter().enumerate() {
@@ -401,82 +393,141 @@ pub(crate) fn tile(
         } else if alnum(token).is_empty() {
             // Punctuation (`-`, `!`): nothing to say. (v4 matched it with every symbol chunk,
             // so "joe mama - ha ha" came out with an `@` that the TTS read as "at".)
-        } else if let Some(options) = fixed.get(&alnum(token)) {
-            segs.push(Seg::Fixed(options.clone()));
         } else {
-            return Vec::new(); // A number or symbol we have no chunk for.
+            segs.push(Seg::Fixed(fixed.get(&alnum(token))?.clone()));
         }
     }
-    if segs.is_empty() {
-        return Vec::new();
-    }
-    let max_letters = chunks
-        .chunks
-        .iter()
-        .map(|c| c.latin.trim().len())
-        .max()
-        .unwrap_or(1);
-    // Enumerate a wide pool, then keep the best `limit`. Depth-first order alone would fill the
-    // cap with variants of whatever prefix it tries first (`푼Ճ…` before `푼ch…`).
-    let pool = limit.saturating_mul(POOL_FACTOR);
-    let mut free = [false; 256];
-    for c in &chunks.chunks {
-        if c.joins || (lim.jamo && c.script == Script::Hangul) {
-            for b in c.latin.bytes() {
-                free[b as usize] = true;
-            }
-        }
-    }
-    let mut t = Tiler {
-        chunks,
-        profile,
-        segs,
-        lim,
-        states: vec![(0, Join::Start)],
-        free,
-        relax,
-        max_edits,
-        limit: pool,
-        spaces,
-        out: Vec::new(),
-        spellings: HashMap::new(),
-        leaves: 0,
-        max_leaves: usize::MAX,
-        max_letters,
+    Some(segs)
+}
+
+/// A partial tiling in the search. The order is the search's: the least cost of the whole tiling,
+/// then the smallest text, which finds equally cheap tilings in text order.
+#[derive(PartialEq, Eq, PartialOrd, Ord)]
+struct Partial {
+    /// The cost so far plus the least cost of finishing.
+    total: u32,
+    text: String,
+    /// The letters `text` spells, with its boundaries as spaces.
+    spelled: String,
+    cost: u32,
+    state: State,
+}
+
+/// The best tilings of `phrase`'s spelling within `how.lim`, with ≤ `how.max_edits` letter
+/// edits: the cheapest tiling ([`Charges`]) of each of the `how.limit` best spellings, fewest
+/// edits first, then cheapest. Returns (text, edits). Without `how.spaces`, words are only
+/// separated by chunks that end in a boundary (`嬶` "Kaka ").
+pub(crate) fn tile(
+    chunks: &ChunkSet,
+    profile: &ModelProfile,
+    phrase: &str,
+    how: &Spelling,
+) -> Vec<(String, usize)> {
+    let segs = match segments(chunks, profile, phrase) {
+        Some(segs) if !segs.is_empty() => segs,
+        _ => return Vec::new(),
     };
-    // Exact tilings first, then one edit, then two: if the pool fills, it holds the closest.
-    // Counting graphemes, the pool counts spellings, each pass keeps only tilings with exactly
-    // its number of edits and has a pool of its own (else the exact pass would use it all),
-    // and each pass sees at most `pool` × POOL_FACTOR complete tilings.
-    for budget in 0..=max_edits {
-        t.max_edits = budget;
-        if lim.graphemes {
-            t.limit = t.out.len() + pool;
-            t.leaves = 0;
-            t.max_leaves = pool.saturating_mul(POOL_FACTOR);
+    let g = Graph::new(chunks, profile, &segs, how);
+    let Some(finish) = Finish::new(&g, how.max_edits) else {
+        return Vec::new();
+    };
+    let mut out: Vec<(String, usize)> = Vec::new();
+    let mut spellings: HashSet<String> = HashSet::new();
+    for edits in 0..=how.max_edits {
+        if out.len() >= how.limit {
+            break;
         }
-        t.go(0, 0, &mut Vec::new(), 0);
+        cheapest(chunks, &g, &finish, edits as u32, &mut |text, spelled| {
+            // Tilings that spell the same words read alike, so the first is enough. (Dropping a
+            // whole word can leave two spaces.)
+            let words = spelled.split_whitespace().collect::<Vec<_>>().join(" ");
+            if !words.is_empty() && spellings.insert(words) {
+                out.push((text, edits));
+            }
+            out.len() < how.limit
+        });
     }
-    let mut all: Vec<(String, usize, String)> = t.out;
-    // Fewest edits, then by `rank`.
-    all.sort_by_cached_key(|(s, e, _)| (*e, rank(profile, lim, s), s.clone()));
-    // Tilings that spell the same letters read alike: keep the best of each, so the rerank
-    // budget goes to distinct spellings rather than re-chunkings of one.
-    let mut seen = std::collections::HashSet::new();
-    let mut out: Vec<(String, usize)> = all
-        .into_iter()
-        .filter(|(_, _, spelled)| seen.insert(spelled.clone()))
-        .map(|(s, e, _)| (s, e))
-        .collect();
-    out.truncate(limit);
     out
+}
+
+/// Give `keep` the tilings with exactly `edits` edits (text, letters spelled), cheapest first,
+/// until it returns false. A spelling's cheapest tiling comes before its others.
+fn cheapest(
+    chunks: &ChunkSet,
+    g: &Graph,
+    finish: &Finish,
+    edits: u32,
+    keep: &mut dyn FnMut(String, &str) -> bool,
+) {
+    let start = State {
+        pos: 0,
+        join: Join::Start.index() as u8,
+        edits,
+        units: g.units,
+        codepoints: g.codepoints,
+    };
+    let mut queue: BinaryHeap<Reverse<Partial>> = BinaryHeap::new();
+    let mut seen: HashSet<(State, String)> = HashSet::new();
+    if finish.get(start) != NEVER {
+        queue.push(Reverse(Partial {
+            total: finish.get(start),
+            text: String::new(),
+            spelled: String::new(),
+            cost: 0,
+            state: start,
+        }));
+    }
+    while let Some(Reverse(p)) = queue.pop() {
+        if p.state.pos == g.goal() {
+            if !keep(p.text, &p.spelled) {
+                return;
+            }
+            continue;
+        }
+        // The same letters spelled up to the same state: the first to get there was cheapest.
+        if !seen.insert((p.state, p.spelled.clone())) {
+            continue;
+        }
+        for arc in &g.arcs[p.state.pos as usize] {
+            let Some((state, c)) = g.step(p.state, arc) else {
+                continue;
+            };
+            let rest = finish.get(state);
+            if rest == NEVER {
+                continue;
+            }
+            let (mut text, mut spelled) = (p.text.clone(), p.spelled.clone());
+            if let Some(chunk) = arc.chunk {
+                let chunk = chunks.get(chunk);
+                text.push(chunk.ch);
+                spelled.push_str(&chunk.latin);
+            }
+            queue.push(Reverse(Partial {
+                total: p.cost + c + rest,
+                text,
+                spelled,
+                cost: p.cost + c,
+                state,
+            }));
+        }
+    }
 }
 
 #[cfg(test)]
 mod tests {
     use super::*;
-    use crate::chunks::Translit;
+    use crate::chunks::{Script, Translit};
+    use crate::count::{self, CountMode};
     use crate::model::FLASH_V2_5;
+
+    /// The re-rank's charges on Flash ([`crate::search::SearchConfig`]).
+    fn charges(graphemes: bool) -> Charges {
+        Charges {
+            risk_scale: 1.3,
+            unit: 0.005,
+            codepoint: if graphemes { 0.001 } else { 0.0 },
+        }
+    }
 
     /// Tilings counted in codepoints, as before grapheme counting.
     fn tiles(
@@ -498,33 +549,30 @@ mod tests {
             max_edits,
             limit,
             spaces,
+            charges: charges(false),
         };
-        tile(set, &FLASH_V2_5, phrase, &how, &|_| {})
+        tile(set, &FLASH_V2_5, phrase, &how)
     }
 
-    /// Tilings within `max` graphemes, with no swapping back.
+    /// Exact spellings within `max` graphemes, without jamo.
     fn tiles_in_graphemes(set: &ChunkSet, phrase: &str, max: usize) -> Vec<(String, usize)> {
-        tiles_relaxed(set, phrase, max, &|_| {})
+        tile(set, &FLASH_V2_5, phrase, &in_graphemes(set, max, 0))
     }
 
-    fn tiles_relaxed(
-        set: &ChunkSet,
-        phrase: &str,
-        max: usize,
-        relax: &dyn Fn(&mut Vec<u32>),
-    ) -> Vec<(String, usize)> {
-        let how = Spelling {
+    /// Up to 1000 spellings within `max` graphemes, with jamo if the set has them.
+    fn in_graphemes(set: &ChunkSet, max: usize, max_edits: usize) -> Spelling {
+        Spelling {
             lim: Limits {
                 graphemes: true,
                 max,
                 cap: 500,
-                jamo: false,
+                jamo: set.chunks.iter().any(|c| c.script == Script::HangulJamo),
             },
-            max_edits: 0,
+            max_edits,
             limit: 1000,
             spaces: true,
-        };
-        tile(set, &FLASH_V2_5, phrase, &how, relax)
+            charges: charges(true),
+        }
     }
 
     /// Plain letters a–z, a space, and the combining letters of U+0363–036F.
@@ -668,20 +716,9 @@ mod tests {
         let out = tiles_in_graphemes(&set, "joy", 2);
         assert_eq!(out, vec![("j\u{366}y".to_string(), 0)]);
         assert!(tiles_in_graphemes(&set, "joy", 1).is_empty());
-        // A letter joins wherever it can; `relax` is what swaps it back when graphemes are
-        // spare (the search swaps by risk, as for generation).
-        assert_eq!(tiles_in_graphemes(&set, "joy", 3)[0].0, "j\u{366}y");
-        let plain = |path: &mut Vec<u32>| {
-            for c in path.iter_mut() {
-                let latin = &set.get(*c).latin;
-                if set.get(*c).joins {
-                    *c = (0..set.chunks.len() as u32)
-                        .find(|&s| !set.get(s).joins && &set.get(s).latin == latin)
-                        .expect("a plain letter");
-                }
-            }
-        };
-        assert_eq!(tiles_relaxed(&set, "joy", 3, &plain)[0].0, "joy");
+        // With graphemes to spare, a plain letter: its risk is less than the mark's, by more
+        // than the grapheme it costs.
+        assert_eq!(tiles_in_graphemes(&set, "joy", 3)[0].0, "joy");
     }
 
     #[test]
@@ -698,23 +735,12 @@ mod tests {
             t.map.insert(c, l.into());
         }
         let set = ChunkSet::new(&t, &FLASH_V2_5, |_| true);
-        let how = |max| Spelling {
-            lim: Limits {
-                graphemes: true,
-                max,
-                cap: 500,
-                jamo: true,
-            },
-            max_edits: 0,
-            limit: 1000,
-            spaces: true,
-        };
         // L `ᄂ`, LV `테`, T `ᆫ`: one grapheme. A jamo L that doesn't join still lets `테` join it.
-        let out = tile(&set, &FLASH_V2_5, "nten", &how(1), &|_| {});
+        let out = tile(&set, &FLASH_V2_5, "nten", &in_graphemes(&set, 1, 0));
         assert_eq!(out, vec![("\u{1102}테\u{11AB}".to_string(), 0)]);
         // With graphemes to spare, the same spelling with the least script risk, then the
         // fewest graphemes: jamo have no risk on Flash (exp22).
-        let out = tile(&set, &FLASH_V2_5, "nten", &how(3), &|_| {});
+        let out = tile(&set, &FLASH_V2_5, "nten", &in_graphemes(&set, 3, 0));
         assert_eq!(out, vec![("\u{1102}테\u{11AB}".to_string(), 0)]);
     }
 
@@ -722,5 +748,239 @@ mod tests {
     fn numbers_use_number_chunks() {
         let out = tiles(&set(), "100,000 bad", 6, 0, 100, true);
         assert!(out.iter().any(|(t, _)| t.starts_with('҈')), "{out:?}");
+    }
+
+    /// Letters, marks, syllables, conjoining jamo, a space and a chunk with its own boundary.
+    fn mixed() -> ChunkSet {
+        let mut t = Translit::default();
+        for (c, l) in [
+            ('b', "b"),
+            ('a', "a"),
+            ('n', "n"),
+            ('d', "d"),
+            ('k', "k"),
+            ('x', "x"),
+            (' ', " "),
+            ('\u{363}', "a"),
+            ('\u{369}', "d"),
+            ('\u{36F}', "x"),
+            ('바', "ba"),
+            ('나', "na"),
+            ('안', "an"),
+            ('ᄇ', "b"),
+            ('ᄂ', "n"),
+            ('ᅡ', "a"),
+            ('ᆫ', "n"),
+            ('ᆨ', "k"),
+            ('ꀊ', "a"),
+            ('Ꮎ', "na"),
+            ('嬶', "Kaka "),
+        ] {
+            t.map.insert(c, l.into());
+        }
+        ChunkSet::new(&t, &FLASH_V2_5, |_| true)
+    }
+
+    /// Every spelling of `words` with up to `edits` edits, boundaries included, with its fewest
+    /// edits: written apart from the tiler, letter by letter.
+    fn spellings(words: &[&str], edits: usize) -> HashMap<String, usize> {
+        let mut all: HashMap<String, usize> = HashMap::from([(String::new(), 0)]);
+        for (k, word) in words.iter().enumerate() {
+            // (letters covered, spelled so far) → edits.
+            let mut at: Vec<HashMap<String, usize>> = vec![HashMap::new(); word.len() + 1];
+            at[0] = all;
+            let put = |m: &mut HashMap<String, usize>, s: String, e: usize| {
+                if e <= edits {
+                    let old = m.entry(s).or_insert(e);
+                    *old = e.min(*old);
+                }
+            };
+            for i in 0..word.len() {
+                for (s, e) in at[i].clone() {
+                    let want = word.as_bytes()[i];
+                    put(&mut at[i + 1], format!("{s}{}", want as char), e);
+                    put(&mut at[i + 1], s.clone(), e + 1);
+                    for alt in (b'a'..=b'z').filter(|&alt| similar(want, alt)) {
+                        put(&mut at[i + 1], format!("{s}{}", alt as char), e + 1);
+                    }
+                    for c in ["cks", "ks", "cs"] {
+                        if word[i..].starts_with(c) {
+                            put(&mut at[i + c.len()], format!("{s}x"), e + 1);
+                        }
+                    }
+                }
+            }
+            all = at.pop().expect("the word's end");
+            if k + 1 < words.len() {
+                for (s, e) in all.clone() {
+                    put(&mut all, format!("{s} "), e);
+                }
+            }
+        }
+        all.remove("");
+        all
+    }
+
+    /// The least [`Charges`] of writing `spelled` within `max` graphemes, by trying every
+    /// string of chunks and counting its graphemes as UAX #29 does.
+    fn brute_force(set: &ChunkSet, spelled: &str, max: usize) -> Option<u32> {
+        fn go(set: &ChunkSet, rest: &str, text: &mut String, max: usize, best: &mut Option<u32>) {
+            if rest.is_empty() {
+                let units = count::count(text, CountMode::Graphemes);
+                if units <= max && !Script::of(text.chars().next().expect("a chunk")).joins() {
+                    let c = charge(text);
+                    *best = Some(best.map_or(c, |b| b.min(c)));
+                }
+                return;
+            }
+            for c in &set.chunks {
+                // A chunk may bring the space after the last word, which says nothing.
+                let after = rest
+                    .strip_prefix(c.latin.as_str())
+                    .or((c.latin.len() > 1 && c.latin.trim_end() == rest).then_some(""));
+                if let Some(after) = after {
+                    text.push(c.ch);
+                    go(set, after, text, max, best);
+                    text.pop();
+                }
+            }
+        }
+        let mut best = None;
+        go(set, spelled, &mut String::new(), max, &mut best);
+        best
+    }
+
+    /// What `text` is charged, counted from the string itself.
+    fn charge(text: &str) -> u32 {
+        let c = charges(true);
+        let cost = |x: f32| (x * COST_SCALE).round() as u32;
+        let units = count::count(text, CountMode::Graphemes) as u32;
+        let chars = text.chars().map(|ch| {
+            let risk = FLASH_V2_5.script(Script::of(ch)).risk;
+            cost(risk * c.risk_scale) + cost(c.codepoint)
+        });
+        chars.sum::<u32>() + units * cost(c.unit)
+    }
+
+    /// Every spelling that fits is found, once, with its fewest edits and as its cheapest
+    /// tiling, and the results are in order.
+    #[test]
+    fn matches_brute_force() {
+        let set = mixed();
+        for (phrase, edits) in [
+            ("banana", 0),
+            ("band", 1),
+            ("naan", 2),
+            ("kaka ban", 0),
+            ("bad nan", 1),
+            ("backs an", 1),
+            ("a ban", 1),
+        ] {
+            let words: Vec<&str> = phrase.split(' ').collect();
+            for max in 1..=5 {
+                let mut want: HashMap<String, (usize, u32)> = HashMap::new();
+                for (s, e) in spellings(&words, edits) {
+                    // A dropped word leaves a space that says nothing.
+                    if s.starts_with(' ') {
+                        continue;
+                    }
+                    let trimmed = s.split_whitespace().collect::<Vec<_>>().join(" ");
+                    let Some(c) = brute_force(&set, &s, max) else {
+                        continue;
+                    };
+                    let old = want.entry(trimmed).or_insert((e, c));
+                    *old = (*old).min((e, c));
+                }
+                let mut how = in_graphemes(&set, max, edits);
+                how.limit = usize::MAX;
+                let got = tile(&set, &FLASH_V2_5, phrase, &how);
+                let of = |text: &str| -> String {
+                    let latin = |ch| set.chunks.iter().find(|c| c.ch == ch).expect("a chunk");
+                    let s: String = text.chars().map(|ch| latin(ch).latin.clone()).collect();
+                    s.split_whitespace().collect::<Vec<_>>().join(" ")
+                };
+                let keys: Vec<(usize, u32)> = got.iter().map(|(t, e)| (*e, charge(t))).collect();
+                assert!(keys.is_sorted(), "{phrase:?} in {max}: {got:?}");
+                let found: HashMap<String, (usize, u32)> = got
+                    .iter()
+                    .zip(&keys)
+                    .map(|((t, _), &k)| (of(t), k))
+                    .collect();
+                assert_eq!(found.len(), got.len(), "{phrase:?} in {max}: a repeat");
+                assert_eq!(found, want, "{phrase:?} in {max} with {edits} edits");
+                // A smaller limit gives the start of the same list.
+                how.limit = 7;
+                let first = tile(&set, &FLASH_V2_5, phrase, &how);
+                assert_eq!(first, got[..got.len().min(7)], "{phrase:?} in {max}");
+            }
+        }
+    }
+
+    /// 60 letters, 20 words, with marks and jamo: more tilings than could be tried one by one.
+    #[test]
+    fn a_long_phrase_with_jamo() {
+        let mut t = Translit::default();
+        for c in letters_and_marks().chunks {
+            t.map.insert(c.ch, c.latin);
+        }
+        for (range, letters) in [
+            (
+                '\u{1100}'..='\u{1112}',
+                "g gg n d dd r m b bb s ss _ j jj c k t p h",
+            ),
+            ('\u{1161}'..='\u{1166}', "a ae ya yae eo e"),
+            ('\u{11A8}'..='\u{11AF}', "g gg gs n nj nh d l"),
+        ] {
+            for (c, l) in range.zip(letters.split(' ')).filter(|(_, l)| *l != "_") {
+                t.map.insert(c, l.into());
+            }
+        }
+        let set = ChunkSet::new(&t, &FLASH_V2_5, |_| true);
+        let phrase =
+            "the red cat ate hot tomato and the mad rat had a hot red tea at the mat at home";
+        for edits in [0, 2] {
+            let mut how = in_graphemes(&set, 6, edits);
+            how.limit = 400;
+            let out = tile(&set, &FLASH_V2_5, phrase, &how);
+            assert_eq!(out.len(), 400);
+            for (t, _) in &out {
+                assert!(count::count(t, CountMode::Graphemes) <= 6, "{t:?}");
+            }
+        }
+    }
+
+    /// A codepoint cap below what the graphemes allow is kept to, and found exactly.
+    #[test]
+    fn the_codepoint_cap_holds() {
+        let set = mixed();
+        let mut how = in_graphemes(&set, 2, 0);
+        for cap in 0..=6 {
+            how.lim.cap = cap;
+            let out = tile(&set, &FLASH_V2_5, "band", &how);
+            assert!(out.iter().all(|(t, _)| t.chars().count() <= cap), "{out:?}");
+            // `바`, or `ᄇ` and `안`, then marks or jamo: "band" takes 3 codepoints.
+            assert_eq!(out.is_empty(), cap < 3, "{cap}: {out:?}");
+        }
+    }
+
+    /// The CLI and the npm package take any budget, for text of any length.
+    #[test]
+    fn any_budget_is_safe() {
+        let set = mixed();
+        let phrase = ["bandana"; 70].join(" ");
+        // Units never outnumber codepoints, so past the cap the budget needs no tracking.
+        let mut how = in_graphemes(&set, usize::MAX, 1);
+        how.limit = 3;
+        assert!(how.lim.cap < phrase.len());
+        let out = tile(&set, &FLASH_V2_5, &phrase, &how);
+        assert_eq!(out.len(), 3);
+        assert!(out.iter().all(|(t, _)| t.chars().count() <= how.lim.cap));
+        // Both bind, and the table would take gigabytes: leave it to generation.
+        how.lim.max = 200;
+        assert_eq!(tile(&set, &FLASH_V2_5, &phrase, &how), vec![]);
+        // So would this many edits.
+        how.lim.max = 6;
+        how.max_edits = usize::MAX - 1;
+        assert_eq!(tile(&set, &FLASH_V2_5, &phrase, &how), vec![]);
     }
 }
