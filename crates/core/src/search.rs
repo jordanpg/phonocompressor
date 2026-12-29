@@ -47,9 +47,9 @@ pub struct SearchConfig {
     pub spellings_per_phone: usize,
     /// Finished candidates re-read and scored.
     pub rerank: usize,
-    /// Candidates that tile the phrase's real spelling ([`crate::tile`]), added to the rerank,
-    /// and the letter edits they may make.
+    /// Candidates that tile the phrase's real spelling ([`crate::tile`]), added to the rerank.
     pub spelled: usize,
+    /// The letter edits they may make; a long phrase gets more ([`SearchConfig::edits_for`]).
     pub spelled_edits: usize,
     /// Ranking cost per codepoint, so near-ties go to the shorter answer. Predictions are
     /// nowhere near precise to 0.005, and filler letters the scorer finds almost free (`e` in
@@ -68,6 +68,10 @@ pub struct SearchConfig {
     pub predict: Option<crate::Predict>,
 }
 
+/// See [`SearchConfig::edits_for`].
+const LETTERS_PER_EDIT: usize = 15;
+const MAX_EDITS: usize = 6;
+
 impl SearchConfig {
     /// What ranking charges for a candidate's length ([`SearchConfig::codepoint_cost`],
     /// [`SearchConfig::grapheme_cost`]).
@@ -84,6 +88,19 @@ impl SearchConfig {
     /// A length to compare candidates by: the budget's unit, then codepoints.
     fn size(&self, text: &str) -> (usize, usize) {
         (count::count(text, self.count), text.chars().count())
+    }
+
+    /// Letter edits the spelled candidates for `phrase` may make: [`Self::spelled_edits`], or one
+    /// per [`LETTERS_PER_EDIT`] letters if that is more. A small budget leaves a long phrase few
+    /// spellings, and few of those good.
+    fn edits_for(&self, phrase: &str) -> usize {
+        if self.spelled_edits == 0 {
+            return 0;
+        }
+        let letters = phrase.chars().filter(char::is_ascii_alphabetic).count();
+        (letters / LETTERS_PER_EDIT)
+            .min(MAX_EDITS)
+            .max(self.spelled_edits)
     }
 
     /// Whether `text` fits the budget and the codepoint cap.
@@ -604,7 +621,7 @@ impl<'a> Searcher<'a> {
             phrase,
             &crate::tile::Spelling {
                 lim,
-                max_edits: cfg.spelled_edits,
+                max_edits: cfg.edits_for(phrase),
                 limit: cfg.spelled,
                 spaces: cfg.spaces,
                 charges: crate::tile::Charges {
@@ -1036,6 +1053,24 @@ mod tests {
     use super::*;
     use crate::chunks::Script;
     use unicode_segmentation::UnicodeSegmentation;
+
+    #[test]
+    fn long_phrases_get_more_edits() {
+        let cfg = SearchConfig::default();
+        let edits = |letters: usize| cfg.edits_for(&"ab ".repeat(letters / 2));
+        assert_eq!([0, 10, 44].map(edits), [2; 3], "the default");
+        assert_eq!([46, 60, 90].map(edits), [3, 4, 6], "one per 15 letters");
+        assert_eq!(
+            edits(10_000),
+            6,
+            "no more than that: the search grows with them"
+        );
+        let exact = SearchConfig {
+            spelled_edits: 0,
+            ..cfg.clone()
+        };
+        assert_eq!(exact.edits_for(&"ab ".repeat(30)), 0, "0 means none");
+    }
 
     #[test]
     fn join_states_are_indexed_in_order() {

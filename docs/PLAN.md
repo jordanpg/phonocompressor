@@ -2310,6 +2310,37 @@ it. The target phrase is never split.
   answers and scores. Only one library phrase has 30 letters or more, and its cut falls after `*`,
   where the reader separates words anyway.
 
+### Respellings (#150, 2026-12-29)
+
+The tiler now walks each word as a small lattice of letters, so an edit can change how many there
+are: `f` → `ph`, `y` → `ee` and `ck` → `k` join the existing `cks`/`ks`/`cs` → `x` and the
+single-letter swaps (`y` → `i` was one). The letters of a rewrite can fall in different chunks (a
+jamo `p`, then a combining `h`). The edit limit is still 2 up to 44 letters, then one per 15, at
+most 6. No archaic jamo is left out: exp23 heard none misread.
+
+`phono eval`, mean predicted fidelity over the 298 (in brackets: ours ≥ community):
+
+| | before | after | higher | lower |
+|---|---|---|---|---|
+| codepoint mode | 0.9555 (287) | 0.9556 (287) | 7 | 0 |
+| grapheme mode, default scripts | 0.9791 (291) | 0.9791 (291) | 5 | 2 |
+| grapheme mode, jamo on | 0.9890 (293) | 0.9891 (293) | 2 | 0 |
+
+- The two lower are `u1d9839b1` (−0.010) and `uf22edbf7` (−0.006).
+- Of the long phrases only `long2` changes, 0.790 → 0.801, and it needs 3 edits for it. All seven
+  stay above the prototype's scores.
+- With jamo on a search still takes no longer than the default did before #122: 3.68 s against
+  4.26 s at 9 letters, 10.06 against 10.36 at 31, 14.12 against 18.68 at 61.
+
+Tried and not kept:
+- **Charging edits by how much they change the sound** (a lost letter more than a swapped vowel,
+  `y` → `i` nothing) found no better answers. What makes a respelling read well is how the reader
+  takes the whole string.
+- **Re-ranking more spellings.** With 4 edits, 2,500 spellings instead of 400 give `long1` 0.875
+  (from 0.855), `long2` 0.808 and `long5` 0.811 (from 0.808), and the other four at most 0.002 even
+  with 10,000. It takes 2–5 s longer, which makes `long2` and `long3` slower than the old default.
+  2,000 give `long1` nothing.
+
 ## Data and licenses
 
 | Source | Used for | License |

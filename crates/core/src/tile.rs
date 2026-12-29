@@ -41,8 +41,16 @@ enum Seg {
     Fixed(Vec<u32>),
 }
 
-/// Letter clusters that `x` spells, at the cost of one edit.
-const X_CLUSTERS: [&[u8]; 3] = [b"cks", b"ks", b"cs"];
+/// Letters that can be written another way, sounding the same, at the cost of one edit. (Single
+/// letters for each other: [`similar`].)
+const REWRITES: [(&[u8], &[u8]); 6] = [
+    (b"cks", b"x"),
+    (b"ks", b"x"),
+    (b"cs", b"x"),
+    (b"ck", b"k"),
+    (b"f", b"ph"),
+    (b"y", b"ee"),
+];
 
 /// What a tiling is charged, in the re-rank's own terms: its script risk and its length.
 #[derive(Clone, Copy)]
@@ -154,42 +162,35 @@ impl Graph {
         for (k, seg) in segs.iter().enumerate() {
             let base = arcs.len();
             // Positions `base..=end` are this word's; `end + 1` starts the next, or is the goal.
-            let end = base
-                + match seg {
-                    Seg::Letters(l, _) => l.len(),
-                    Seg::Fixed(_) => 1,
-                };
+            let end;
             match seg {
                 Seg::Fixed(options) => {
+                    end = base + 1;
                     arcs.push(options.iter().map(|&c| arc(end, 0, Some(c))).collect());
                 }
                 Seg::Letters(letters, whole) => {
-                    for off in 0..letters.len() {
+                    let word = Lattice::new(letters);
+                    end = base + word.end();
+                    for at in 0..word.end() {
                         let mut found = Vec::new();
-                        let from = (Trie::ROOT, 0, 0);
-                        walk(
-                            chunks,
-                            lim,
-                            &letters[off..],
-                            from,
-                            how.max_edits,
-                            &mut found,
-                        );
+                        let from = (Trie::ROOT, at, 0);
+                        walk(chunks, lim, &word, from, how.max_edits, &mut found);
                         found.sort_unstable();
                         found.dedup();
                         let mut out: Vec<Arc> = found
                             .into_iter()
-                            .map(|(len, edits, spaced, chunk)| {
-                                let to = if spaced { end + 1 } else { base + off + len };
-                                arc(to, edits, Some(chunk))
+                            .map(|(to, edits, spaced, chunk)| {
+                                arc(base + to + usize::from(spaced), edits, Some(chunk))
                             })
                             .collect();
-                        if off == 0 {
+                        if at == 0 {
                             out.extend(whole.iter().map(|&c| arc(end, 0, Some(c))));
                         }
                         // Drop this letter.
-                        if how.max_edits > 0 {
-                            out.push(arc(base + off + 1, 1, None));
+                        if how.max_edits > 0
+                            && let Ok(i) = word.letters.binary_search(&at)
+                        {
+                            out.push(arc(base + word.letters[i + 1], 1, None));
                         }
                         arcs.push(out);
                     }
@@ -310,53 +311,101 @@ impl Finish {
     }
 }
 
-/// Chunks matching the start of `letters`, found by walking the trie from `node` with `used`
-/// letters covered and `edits` ≤ `budget` edits so far: (letters covered, edits, whether it also
-/// ends with a word boundary and so closes the word, as `kaka ` for "kaka", chunk).
+/// The ways to spell a word, letter by letter. Nodes `0..=end` are in order, so every step goes
+/// forward: a node before each letter of the word, and one between the letters of a rewrite.
+struct Lattice {
+    steps: Vec<Vec<Step>>,
+    /// The node before each letter of the word, then the end.
+    letters: Vec<usize>,
+}
+
+struct Step {
+    to: usize,
+    letter: u8,
+    edits: usize,
+}
+
+impl Lattice {
+    fn new(word: &[u8]) -> Lattice {
+        let rewrites = |i: usize| {
+            REWRITES
+                .iter()
+                .filter(move |(from, _)| word[i..].starts_with(from))
+        };
+        let mut letters = vec![0];
+        for i in 0..word.len() {
+            let between: usize = rewrites(i).map(|(_, to)| to.len() - 1).sum();
+            letters.push(letters[i] + 1 + between);
+        }
+        let mut steps: Vec<Vec<Step>> = Vec::new();
+        steps.resize_with(letters[word.len()], Vec::new);
+        for (i, &want) in word.iter().enumerate() {
+            let (at, next) = (letters[i], letters[i + 1]);
+            let mut add = |from: usize, to, letter, edits| {
+                steps[from].push(Step { to, letter, edits });
+            };
+            add(at, next, want, 0);
+            for alt in (b'a'..=b'z').filter(|&alt| similar(want, alt)) {
+                add(at, next, alt, 1);
+            }
+            let mut between = at + 1;
+            for (from, to) in rewrites(i) {
+                let (last, first) = to.split_last().expect("a rewrite to something");
+                let mut node = at;
+                for &letter in first {
+                    add(node, between, letter, usize::from(node == at));
+                    node = between;
+                    between += 1;
+                }
+                add(
+                    node,
+                    letters[i + from.len()],
+                    *last,
+                    usize::from(node == at),
+                );
+            }
+        }
+        Lattice { steps, letters }
+    }
+
+    fn end(&self) -> usize {
+        self.steps.len()
+    }
+}
+
+/// Every chunk that spells a way on from node `at` of the word, within the edit budget, as (node
+/// it ends at, edits, whether it includes the space after the word, chunk).
 fn walk(
     chunks: &ChunkSet,
     lim: &Limits,
-    letters: &[u8],
-    (node, used, edits): (u32, usize, usize),
+    word: &Lattice,
+    (node, at, edits): (u32, usize, usize),
     budget: usize,
     found: &mut Vec<(usize, usize, bool, u32)>,
 ) {
     let trie = &chunks.trie;
-    let step = |node: u32, symbol: u8| {
+    if node != Trie::ROOT {
+        found.extend(trie.chunk_at(node).map(|c| (at, edits, false, c)));
         if lim.graphemes {
-            trie.step_any(node, symbol)
-        } else {
-            trie.step(node, symbol)
+            found.extend(trie.joins_at(node).iter().map(|&c| (at, edits, false, c)));
         }
-    };
-    if used > 0 {
-        found.extend(trie.chunk_at(node).map(|c| (used, edits, false, c)));
-        if lim.graphemes {
-            found.extend(trie.joins_at(node).iter().map(|&c| (used, edits, false, c)));
-        }
-        if used == letters.len()
+        if at == word.end()
             && let Some(chunk) = trie.step(node, BOUNDARY).and_then(|n| trie.chunk_at(n))
         {
-            found.push((used, edits, true, chunk));
+            found.push((at, edits, true, chunk));
         }
     }
-    let rest = &letters[used..];
-    let Some(&want) = rest.first() else { return };
-    if let Some(next) = step(node, want) {
-        walk(chunks, lim, letters, (next, used + 1, edits), budget, found);
-    }
-    if edits < budget {
-        for alt in (b'a'..=b'z').filter(|&alt| similar(want, alt)) {
-            if let Some(next) = step(node, alt) {
-                let at = (next, used + 1, edits + 1);
-                walk(chunks, lim, letters, at, budget, found);
-            }
-        }
-        if let Some(next) = step(node, b'x') {
-            for cluster in X_CLUSTERS.iter().filter(|c| rest.starts_with(c)) {
-                let at = (next, used + cluster.len(), edits + 1);
-                walk(chunks, lim, letters, at, budget, found);
-            }
+    for step in word.steps.get(at).into_iter().flatten() {
+        let next = if lim.graphemes {
+            trie.step_any(node, step.letter)
+        } else {
+            trie.step(node, step.letter)
+        };
+        if let Some(next) = next
+            && edits + step.edits <= budget
+        {
+            let from = (next, step.to, edits + step.edits);
+            walk(chunks, lim, word, from, budget, found);
         }
     }
 }
@@ -775,6 +824,12 @@ mod tests {
             ('ꀊ', "a"),
             ('Ꮎ', "na"),
             ('嬶', "Kaka "),
+            ('e', "e"),
+            ('p', "p"),
+            ('\u{364}', "e"),
+            ('\u{36A}', "h"),
+            ('ᇁ', "p"),
+            ('박', "bak"),
         ] {
             t.map.insert(c, l.into());
         }
@@ -803,9 +858,16 @@ mod tests {
                     for alt in (b'a'..=b'z').filter(|&alt| similar(want, alt)) {
                         put(&mut at[i + 1], format!("{s}{}", alt as char), e + 1);
                     }
-                    for c in ["cks", "ks", "cs"] {
-                        if word[i..].starts_with(c) {
-                            put(&mut at[i + c.len()], format!("{s}x"), e + 1);
+                    for (from, to) in [
+                        ("cks", "x"),
+                        ("ks", "x"),
+                        ("cs", "x"),
+                        ("ck", "k"),
+                        ("f", "ph"),
+                        ("y", "ee"),
+                    ] {
+                        if word[i..].starts_with(from) {
+                            put(&mut at[i + from.len()], format!("{s}{to}"), e + 1);
                         }
                     }
                 }
@@ -875,6 +937,8 @@ mod tests {
             ("bad nan", 1),
             ("backs an", 1),
             ("a ban", 1),
+            ("back", 1),
+            ("any fad", 2),
         ] {
             let words: Vec<&str> = phrase.split(' ').collect();
             for max in 1..=5 {
