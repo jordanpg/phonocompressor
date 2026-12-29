@@ -2029,6 +2029,80 @@ because someone liked how they sounded, probably on a 2.5 model, which favours
 v2.5. Its clips are also up to a month older. Our own answers on v2 (exp25) are
 the fairer test.
 
+**exp25 result (real TTS, 2026-12-29, 1036 credits; 4711/32924 used after):
+our answers clearly beat the community's on v2, and v2 reads the same answers
+slightly worse than v2.5 (#154).** Setup
+(`tools/experiments/exp25.toml`), for the same 74 keys: exp22's answers in
+codepoint mode, grapheme mode, and grapheme mode with jamo; the current engine's
+answers from the provisional v2 profile, where they differ (22 of 74); and 7
+number probes. Flash v2 and Turbo v2, seeds 1 and 2, same voice as exp1; 696
+clips. exp22's case files were lost with their worktree, so they were rebuilt
+from the cache's metadata and the engine of the time. Its supplement arm was left
+out: ElevenLabs drops those letters. A phrase whose answer is the same in two
+arms counts in both.
+
+| truth, 74 keys | Flash v2 | Turbo v2 | Flash v2.5 | Turbo v2.5 |
+|---|---|---|---|---|
+| community (exp24) | 0.778 | 0.778 | 0.808 | – |
+| exp22, codepoint mode | 0.774 | 0.773 | 0.796 | 0.794 |
+| exp22, grapheme mode | 0.844 | 0.847 | 0.856 | 0.864 |
+| exp22, grapheme mode + jamo | 0.844 | 0.846 | 0.861 | 0.868 |
+| current engine, v2 profile | **0.845** | **0.851** | – | – |
+
+- **Our answers beat the community's:** +0.067 on Flash v2 (90% interval by
+  phrase 0.040 to 0.095) and +0.073 on Turbo v2 (0.048 to 0.100). Clips heard
+  well (Whisper ≥ 0.8) go from 83 to 107 and from 81 to 113, of 148. On Flash
+  v2.5, exp22's grapheme-mode answers gain 0.048.
+- **v2 is not the better reader.** The same grapheme-mode answers are heard
+  0.013 (−0.026 to 0.000) and 0.017 (−0.031 to −0.003) worse than on v2.5, and
+  the codepoint ones about 0.02 worse. The spread between seeds is no smaller
+  either. With exp24, that makes v2's steadiness a matter of long messages only.
+- **`ѯ` does no harm and little good:** 20 of the 74 answers use it. The ones
+  that changed are heard level with exp22's (+0.004 and +0.012, both intervals
+  include 0), and only +0.015 was predicted: most of them replace a plain `ks`
+  that was already heard right.
+- **Jamo gains nothing at this length,** as on v2.5 (+0.002 and −0.005 over the
+  19 answers it changes).
+- **The predictor is as good on v2 as on v2.5.** On the 220 texts (440 clips)
+  that both Flash models have played, each with its own profile, pearson is 0.515
+  on v2 against 0.541, and 72% against 69% of clearly different pairs are ordered
+  right. Predictions run high by about 0.13 on our own picks, as in exp22.
+
+Numbers, from the normalized text (the same on both models and seeds):
+
+| written | read as |
+|---|---|
+| "back in 1900" | nineteen hundred |
+| "it is 1984 again" (exp24) | nineteen eighty four |
+| "it is 2005 again" | two thousand five |
+| "it is 2024 again" | twenty twenty four |
+| "i have 1500 cats" | fifteen hundred |
+| "it is 3000 again" | three thousand |
+
+- **A bare four-digit number is read in pairs,** year or not, except round
+  thousands and 2005. The reader expects "one thousand five hundred" and so on.
+  One example each, so where 2000–2099 switches to pairs is not known.
+- **`҂` ("\*1000\*") is a coin flip as a probe:** before, after a space from, or
+  between short words it is heard as "thousand" in 6 of 12 clips. In the one
+  library answer that uses it (`uf4b4957b`), it is heard in 4 of 4, but the answer
+  scores 0.12 below exp22's, which spells "thousand" out.
+
+Baseline for #155: `data/generated/clips-exp25-v2.tsv` has all 1230 v2 clips of
+exp23–exp25 that have a target.
+
+| profile | pearson | spearman | pairs ordered right |
+|---|---|---|---|
+| Flash v2.5's | 0.505 | 0.492 | 131 of 181 |
+| v2 | 0.515 | 0.513 | 136 of 181 |
+| v2, Flash v2 clips | 0.517 | 0.516 | 141 of 190 |
+| v2, Turbo v2 clips | 0.514 | 0.510 | 138 of 184 |
+
+Flash v2 and Turbo v2 correlate at 0.93 per answer with equal means, so one
+profile still fits both.
+
+Limits: the v2.5 clips are up to a month older, and 22 changed answers are few.
+How the current engine's own v2.5 answers are heard is for exp26.
+
 Known limitations / next steps (in priority order after exp2; status as of exp9):
 
 0. ~~**Make re-ranking robust to reading uncertainty.**~~ Done in v2–v4:

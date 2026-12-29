@@ -16,7 +16,7 @@ Credit estimates (upper bounds: 0.5 × codepoints per clip, rounded up; exp22 wa
 |---|---|---|
 | exp23 | `long1`–`long7` × 3 arms and 18 probes, 4 models, 3 seeds | 1,505 billed (dry run ≤ 3,729) |
 | exp24 | Community messages, 74 keys, and 7 probes, both v2 models, 2 seeds | 331 billed (dry run ≤ 941) |
-| exp25 | exp22's answers and the new tiler's, both v2 models, 2 seeds | ~3,200 plus the new answers (~1,400) |
+| exp25 | exp22's answers and the new tiler's, both v2 models, 2 seeds | 1,036 billed (dry run ≤ 2,796) |
 | exp26 | Finished engine: 74 keys and `long1`–`long7` on all 4 models, 2 seeds; Edward subset | ~4,500 |
 
 ## Issues
@@ -68,7 +68,9 @@ Credit estimates (upper bounds: 0.5 × codepoints per clip, rounded up; exp22 wa
 - [x] Task 3.2: exp24: the community's messages for the 74 keys on both v2 models. Dry run, approval, spend, transcribe, report, keep; write-up next to the cached v2.5 clips for the same texts. ([#153](https://github.com/jordanpg/phonocompressor/issues/153))
   - Deviation: 7 probes added for the characters 3.1 left untested, and for how a year is read.
   - Findings: community messages are heard at 0.778 on both v2 models, against 0.808 on Flash v2.5. `ѯ` is safe. For 3.4: `҂` glued to a word is heard right in 2 of 4 clips, and v2 reads "1984" as a year, which our reader doesn't. Results in PLAN.md, "exp24 result".
-- [ ] Task 3.3: exp25: rebuild exp22's answers from the cache's metadata, add the new tiler's answers from the provisional profile, and play both on the v2 models. Dry run, approval, spend, transcribe, report, keep; export one v2 clips file. ([#154](https://github.com/jordanpg/phonocompressor/issues/154))
+- [~] Task 3.3: exp25: rebuild exp22's answers from the cache's metadata, add the new tiler's answers from the provisional profile, and play both on the v2 models. Dry run, approval, spend, transcribe, report, keep; export one v2 clips file. ([#154](https://github.com/jordanpg/phonocompressor/issues/154))
+  - Deviations: exp22's supplement arm is left out (ElevenLabs drops those letters), and 7 number probes are added for 3.4.
+  - Findings: our answers are heard at 0.845 and 0.851 on v2, against the community's 0.778. The same answers are heard 0.013–0.017 worse than on v2.5. `ѯ` and jamo change nothing measurable. v2 reads bare four-digit numbers in pairs ("fifteen hundred", "twenty twenty four"), and `҂` is heard in 6 of 12 probes. Results in PLAN.md, "exp25 result".
 - [ ] Task 3.4: Finish the profile from the v2 clips: script risks, glued digits, symbol words, capitals and split costs; `phono fit`, used only if held-out ranking improves; the close-enough cut. Decide whether Flash v2 and Turbo v2 share a profile. v2.5's and Multilingual v2's `phono eval` unchanged. ([#155](https://github.com/jordanpg/phonocompressor/issues/155))
 
 ### Verification
