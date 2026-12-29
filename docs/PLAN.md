@@ -1892,6 +1892,85 @@ and grapheme mode (default scripts). The community mean moves 0.861 → 0.863
 0.066 → 0.692, within-phrase ranking 38.3% → 88.7% (the supplement was
 predicted as read). On `clips-all9.tsv` (580 clips): 84.1% → 84.6%.
 
+**exp23 result (real TTS, 2026-12-28, 1505 credits; 3344/32924 used after):
+long 6-grapheme spellings are heard well, v2 is steadier than v2.5 but reads
+our answers no better, and ElevenLabs splits any run of more than 31 letters
+(#149).** Setup (`tools/experiments/exp23.toml`): seven phrases of 26–60
+letters (`long1`–`long7`), each as the message a user made by hand, `phono
+compress`'s default answer, and the answer of an exact-search prototype
+(conjoining jamo, combining letters, small respellings; all in 6 graphemes),
+plus 18 probes. Flash v2, Turbo v2, Flash v2.5 and Turbo v2.5, seeds 1–3, same
+voice as exp1; 468 clips (461 new). Truth is `phono calibrate`'s: the mean of
+recognized-phone fidelity and Whisper similarity. No v2 profile exists yet, so
+every prediction here is Flash v2.5's.
+
+| seven long phrases | predicted | Flash v2 | Turbo v2 | Flash v2.5 | Turbo v2.5 |
+|---|---|---|---|---|---|
+| by hand | 0.619 | 0.766 | 0.769 | 0.699 | 0.749 |
+| default search | 0.612 | 0.605 | 0.608 | 0.615 | 0.607 |
+| exact prototype | 0.845 | **0.845** | **0.827** | **0.840** | **0.855** |
+
+- **The exact spellings work.** They are heard better than the hand-made
+  message in 24 of 28 phrase × model pairs (mean 0.842 against 0.746) and
+  heard well (Whisper ≥ 0.8) in 74 of 84 clips, against 40 for the hand-made
+  and 8 for today's default answers. Today's default search is the weak one:
+  below the hand-made message on six of the seven.
+- **Is v2 more reliable? Steadier, yes; more accurate, only on some hand-made
+  messages.** The spread between seeds (standard deviation of truth, mean over
+  the long texts) is about half on Flash: 0.029 against 0.066 (difference
+  −0.036, 90% interval by phrase −0.063 to −0.014), and a third lower on Turbo:
+  0.029 against 0.045 (−0.015, −0.026 to −0.007). The probes agree. 19 of the
+  126 long v2.5 clips run over 1.5 times their text's median length (drawn-out
+  or looping), and none of the 126 v2 clips do. The mean barely differs: +0.021
+  on Flash (−0.003 to 0.047) and −0.003 on Turbo (−0.026 to 0.020). The gain is
+  in the hand-made messages on Flash (+0.067); on the exact spellings it is
+  +0.006 and −0.028.
+- **The predictor holds at this length.** Over the 21 long answers (seeds
+  averaged) it correlates with truth at 0.66–0.79 by model, is off by 0.07–0.10
+  on average, slightly low (−0.03 to −0.05), and orders 60 of 64 clearly
+  different pairs of answers to the same phrase right.
+- **A run of more than 31 letters is split.** In the text ElevenLabs reports
+  after its normalization, any unbroken run gets a space after its 31st
+  character, on all four models. It happened to all nine long answers whose
+  runs exceed 31, and no run in the harness's 3946 cached clips is longer.
+  Punctuation counts. In four of the nine the split lands inside a word, and it is
+  heard: in the prototype's `long7` it cuts the last word in two, which is misheard
+  in 5 of 12 clips. In its `long2` the split falls between two words, where it is
+  a free boundary. The reader doesn't know this. With the split in the reading, the
+  error on those nine answers falls from 0.113 to 0.098.
+- **Archaic jamo: none is misread.** All seven normalize to the predicted
+  letters on all four models. Two carriers are heard badly (U+11E5 "geuph",
+  U+11E9 "tisle") because they are odd words: inside the long answers both are
+  nearly always heard as intended. So none is excluded.
+- **Flash v2 and Turbo v2 look like one profile.** They report the same
+  normalized text for all 39 texts, and their truth per text correlates at 0.985
+  (mean difference 0.024).
+
+What v2 is given differs from v2.5 in these, from the normalized text here and
+in exp0:
+
+| | v2 | v2.5 |
+|---|---|---|
+| Devanagari (`शिp`, `क`) | "ship", "k" | kept; `शिp` still heard "ship" |
+| Cyrillic (`жиp`, `Ж`) | "zhip", "Zh" | kept |
+| Greek (`καιt`) | "kait" | kept |
+| a digit before letters (`3the`) | "three the" (truth 0.96) | kept (0.54) |
+| `+` and `@` between words | "plus", "at" | kept; `@` heard "at", `+` not heard (0 of 6) |
+| `™` | "trademark" | "(tm)" |
+| digits inside a run | kept | kept |
+| combining Latin supplement | dropped | dropped |
+
+Kana, Yi, Hangul, Cherokee, Runic, `҈` and main-block combining letters come
+out the same on both.
+
+Draft v2 profile (task 3.1): Flash v2.5's, with Devanagari and Cyrillic
+transliterated, a glued leading digit always read, and the supplement dropped.
+Greek has no script of its own in the engine. One or two texts per script is
+enough to search them, not to set risks: those wait for exp24 and exp25.
+
+Limits: seven phrases, so the intervals are wide, and the prototype's list of
+respellings was written by hand for them.
+
 Known limitations / next steps (in priority order after exp2; status as of exp9):
 
 0. ~~**Make re-ranking robust to reading uncertainty.**~~ Done in v2–v4:
@@ -1930,7 +2009,8 @@ Known limitations / next steps (in priority order after exp2; status as of exp9)
    boundary, the reader was right about `& # = / ⅔`, and Flash v2.5 doesn't
    normalize by default. Small reader fixes it suggests, none searchable
    today: `½` → "half", `×` not "ex", `$`+digits → "dollars".
-7. **Supporting another model.** Multilingual v2 is done (exp11–exp14,
+7. **Supporting another model.** Flash v2 and Turbo v2 are in progress (track
+   `v2-models_20261228`; see "exp23 result"). Multilingual v2 is done (exp11–exp14,
    track `multilingual-v2_20261125`): its profile ships, level with Flash's
    answers on that model and ahead of the community's. Each further model
    needs:

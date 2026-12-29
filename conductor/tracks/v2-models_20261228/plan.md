@@ -29,7 +29,7 @@ Credit estimates (upper bounds: 0.5 × codepoints per clip, rounded up; exp22 wa
 ### Tasks
 
 - [x] Task 1.1: Keep experiment artifacts. Add a harness command and task (`//tools:keep <exp>`) that copies an experiment's gitignored files (case files, exported answers, clips files, report) from a worktree to the main checkout. It never overwrites a file that differs: it lists those and fails. Tests first (new file, identical file, differing file, run from the main checkout itself). Add the step to `workflow.md`'s Experiments section, for every experiment. ([#148](https://github.com/jordanpg/phonocompressor/issues/148))
-- [ ] Task 1.2: exp23. Fresh dry run, approval, spend, transcribe, report, keep. PLAN.md write-up: v2 against v2.5 by mean and spread across seeds; the three arms; predicted against heard at this length; a draft v2 script table; which archaic jamo are misread. **Stop point:** if long spellings are heard badly or the predictor is far off on them, ask before Phase 2. ([#149](https://github.com/jordanpg/phonocompressor/issues/149))
+- [~] Task 1.2: exp23. Fresh dry run, approval, spend, transcribe, report, keep. PLAN.md write-up: v2 against v2.5 by mean and spread across seeds; the three arms; predicted against heard at this length; a draft v2 script table; which archaic jamo are misread. **Stop point:** if long spellings are heard badly or the predictor is far off on them, ask before Phase 2. ([#149](https://github.com/jordanpg/phonocompressor/issues/149))
 
 ### Verification
 
