@@ -1,0 +1,56 @@
+name = "exp26-v25"
+description = """
+Live check of the finished engine (#156) on Flash v2.5 and Turbo v2.5, with answers from their
+profile. exp22's answers for the 74 are heard at 0.856 and 0.864 there. Cases:
+1. The top answer for the 74 library entries in exp22.keys and for exp23's seven long phrases, with
+   the default scripts and with conjoining jamo on: does jamo make long phrases sound better and
+   the 74 no worse (#157)? A text both searches give is played once.
+2. Pairs that differ only in opening with a Latin t or the jamo U+1110.
+3. Bare four-digit numbers, which v2 reads in pairs (exp24, exp25).
+The case files hold the library's phrases, so they are gitignored. Same voice and seeds as exp1.
+"""
+# Stand-in for "weeb" (Edward), kept so results compare with exp0–exp25.
+voice_id = "pNInz6obpgDQGcFmaJgB"
+models = ["eleven_flash_v2_5", "eleven_turbo_v2_5"]
+seeds = [1, 2]
+max_credits = 1800
+cases_from = [
+    "data/generated/exp26-v25-off.json",
+    "data/generated/exp26-v25-on.json",
+]
+
+[[cases]]
+id = "open_latin_1"
+text = "t\uD79B\uC787\uC5EA\uC78B\uC1A9"
+target = "this is epic swag"
+note = "Opens with Latin t; open_jamo_1 opens with U+1110, which joins the syllable (one grapheme less)."
+[[cases]]
+id = "open_jamo_1"
+text = "\u1110\uD79B\uC787\uC5EA\uC78B\uC1A9"
+target = "this is epic swag"
+[[cases]]
+id = "open_latin_2"
+text = "t\uB9AD\uD0A4"
+target = "tricky"
+[[cases]]
+id = "open_jamo_2"
+text = "\u1110\uB9AD\uD0A4"
+target = "tricky"
+[[cases]]
+id = "year"
+text = "it is 1984 again"
+[[cases]]
+id = "num_1900"
+text = "back in 1900"
+[[cases]]
+id = "num_2005"
+text = "it is 2005 again"
+[[cases]]
+id = "num_2024"
+text = "it is 2024 again"
+[[cases]]
+id = "num_1500"
+text = "i have 1500 cats"
+[[cases]]
+id = "num_3000"
+text = "it is 3000 again"

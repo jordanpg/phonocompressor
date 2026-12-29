@@ -1,0 +1,15 @@
+name = "exp26-edward-v25"
+description = """
+Do the findings carry over to the voice streams use (#156)? The community's messages and the
+finished engine's answers (jamo on) for 20 of the hand-picked library entries and exp23's seven long
+phrases, on eleven_flash_v2_5. For comparison only: it doesn"t feed the calibration.
+"""
+# "weeb" (Edward).
+voice_id = "zYcjlYFOd3taleS0gkk3"
+models = ["eleven_flash_v2_5"]
+seeds = [1, 2]
+max_credits = 700
+cases_from = [
+    "data/generated/exp26-edward-community.json",
+    "data/generated/exp26-edward-v25.json",
+]

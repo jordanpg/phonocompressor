@@ -2103,6 +2103,80 @@ profile still fits both.
 Limits: the v2.5 clips are up to a month older, and 22 changed answers are few.
 How the current engine's own v2.5 answers are heard is for exp26.
 
+**exp26 result (real TTS, 2026-12-29, 1778 credits; 6489/32924 used after): with
+jamo on, long phrases are heard 0.20–0.23 better and short ones the same, on all
+four models (#156).** The live check of the finished engine. Setup, two takes of
+each: the top answer with the default scripts and with jamo on, for the 74 keys
+of `exp22.keys` and exp23's `long1`–`long7`, from the v2 profile on Flash v2 and
+Turbo v2 (`exp26-v2.toml`) and from v2.5's on Flash v2.5 and Turbo v2.5
+(`exp26-v25.toml`), same voice as exp1; and the community's messages against our
+jamo answers in the Edward voice, for 20 of the hand-picked keys and the long
+phrases, on the two Flash models (`exp26-edward-v2.toml`,
+`exp26-edward-v25.toml`). 834 new clips. Truth is `phono calibrate`'s.
+
+| seven long phrases, 6 graphemes | Flash v2 | Turbo v2 | Flash v2.5 | Turbo v2.5 |
+|---|---|---|---|---|
+| by hand (exp23) | 0.768 | 0.766 | 0.702 | 0.746 |
+| ours, default scripts | 0.606 | 0.596 | 0.624 | 0.599 |
+| ours, jamo on | **0.813** | **0.825** | **0.827** | **0.815** |
+| jamo's gain (90% interval by phrase) | +0.208 (0.147 to 0.279) | +0.228 (0.145 to 0.317) | +0.203 (0.123 to 0.293) | +0.216 (0.122 to 0.307) |
+| clips heard well, off → on, of 14 | 1 → 10 | 1 → 12 | 2 → 11 | 2 → 10 |
+
+| 74 keys | Flash v2 | Turbo v2 | Flash v2.5 | Turbo v2.5 |
+|---|---|---|---|---|
+| community | 0.778 | 0.778 | 0.808 | – |
+| ours, default scripts | 0.845 | 0.851 | 0.854 | 0.862 |
+| ours, jamo on | 0.848 | 0.849 | 0.859 | 0.864 |
+| jamo's gain | +0.002 (−0.007 to 0.012) | −0.001 (−0.009 to 0.006) | +0.005 (−0.008 to 0.017) | +0.002 (−0.012 to 0.015) |
+
+- **Both conditions for turning jamo on by default (#157) are met,** on v2 and
+  v2.5: long phrases are heard better, the 74 no worse. Jamo changes 63 of the
+  74 answers.
+- **v2 meets its bar:** our answers beat the community's by 0.070 (0.043 to
+  0.097) and 0.071 (0.045 to 0.099) on the same keys, so no follow-up issue.
+- **Long phrases: ours against the hand-made ones,** +0.045 (−0.018 to 0.112) on
+  Flash v2, +0.058 on Turbo v2, +0.125 on Flash v2.5 and +0.068 on Turbo v2.5.
+  Without jamo ours are clearly worse than the hand-made ones. exp23's
+  prototype, whose respellings were picked by hand for these phrases, was heard
+  a little better than the engine (0.841 against 0.820 over the four models,
+  same seeds).
+- **The two generations are level** on our answers, long and short, and so is
+  the spread between seeds. v2's only advantage is still on hand-made long
+  messages.
+- **One answer gets worse because the search loses it.** `132` with jamo on is
+  `뇌맀` "noeriss" (predicted 0.976), heard as "Norris". The default search's `노
+  리z` (1.000) needs no jamo but is gone from the list. It is the only one of the
+  81 phrases predicted lower with jamo on. For #157.
+
+**Opening with a jamo instead of a Latin letter** (`ᄐ힛…` for `t힛…`) saves one
+grapheme, no codepoint, when a Hangul syllable follows. Two pairs, 16 clips a
+side, on the four models: the normalized text is the same, the opening sound is
+heard right in all of them, and 7 of 8 takes of each pair have the same
+recognized phones.
+
+**v2.5 reads four-digit numbers in pairs too:** all six of exp24–exp25's number
+texts are heard as on v2 ("nineteen eighty four", "fifteen hundred", "two
+thousand five", ...), 24 of 24 clips. Its normalized text keeps the digits, so
+this is from the recognized phones. Its profile still says "one thousand nine
+hundred eighty four": to change with #157.
+
+**The Edward voice** (what streams use):
+
+| truth | Flash v2: community → ours | gain | Flash v2.5: community → ours | gain |
+|---|---|---|---|---|
+| 20 keys, Edward | 0.724 → 0.819 | +0.095 (0.033 to 0.167) | 0.720 → 0.823 | +0.104 (0.043 to 0.171) |
+| 20 keys, stand-in voice | 0.768 → 0.873 | +0.105 | 0.809 → 0.887 | +0.078 |
+| long phrases, Edward | 0.730 → 0.775 | +0.045 (−0.027 to 0.119) | 0.665 → 0.735 | +0.070 (−0.002 to 0.141) |
+| long phrases, stand-in voice | 0.768 → 0.813 | +0.045 | 0.702 → 0.827 | +0.125 |
+
+- **The findings carry over:** our answers beat the community's by about as much.
+- Edward is harder to recognize overall, ours and theirs alike, by 0.04–0.09, so
+  predictions run higher against it. Long phrases on v2.5 vary most there
+  (standard deviation 0.076 between takes, against 0.046 on v2).
+
+Limits: seven long phrases, two takes each. The jamo-off answers weren't played
+in the Edward voice.
+
 Known limitations / next steps (in priority order after exp2; status as of exp9):
 
 0. ~~**Make re-ranking robust to reading uncertainty.**~~ Done in v2–v4:
