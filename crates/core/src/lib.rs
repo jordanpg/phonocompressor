@@ -220,14 +220,40 @@ impl Engine {
     }
 
     /// `text` transliterated as the model reads it: characters of a script it drops
-    /// ([`model::ScriptReading::Dropped`]) are left out.
+    /// ([`model::ScriptReading::Dropped`]) are left out, and runs longer than it allows are split
+    /// ([`ModelProfile::max_run`]).
     pub fn latin(&self, text: &str) -> String {
-        text.chars()
-            .filter(|&c| {
-                self.profile.script(Script::of(c)).reading != model::ScriptReading::Dropped
-            })
-            .map(|c| self.translit.get(c))
-            .collect()
+        use model::ScriptReading::{Dropped, Native};
+        let max = self.profile.max_run.unwrap_or(usize::MAX);
+        let mut out = String::new();
+        // Characters since the last space, and since the last punctuation mark if there is one,
+        // with where that ends.
+        let mut run = 0;
+        let mut mark: Option<(usize, usize)> = None;
+        for c in text.chars() {
+            let reading = self.profile.script(Script::of(c)).reading;
+            if reading == Dropped {
+                continue;
+            }
+            for (i, l) in self.translit.get(c).chars().enumerate() {
+                if l.is_whitespace() {
+                    (run, mark) = (0, None);
+                } else if i == 0 || reading != Native {
+                    if run == max {
+                        let (since, end) = mark.take().unwrap_or((0, out.len()));
+                        out.insert(end, ' ');
+                        run = since;
+                    }
+                    run += 1;
+                    mark = mark.map(|(since, end)| (since + 1, end));
+                }
+                out.push(l);
+                if l.is_ascii_punctuation() {
+                    mark = Some((0, out.len()));
+                }
+            }
+        }
+        out
     }
 
     /// Override a Phoible feature weight and recompute phone distances (calibration).
@@ -337,6 +363,7 @@ mod tests {
         weights: Weights::HAND,
         predict: Predict::HAND,
         close_enough: 0.9,
+        max_run: None,
     };
 
     fn engine() -> Engine {
@@ -347,6 +374,8 @@ mod tests {
             ('바', "ba"),
             ('ꀠ', "ba"),
             ('ሀ', "ha"),
+            ('!', "!"),
+            ('क', "ka"),
         ];
         let data = data::Data {
             version: data::FORMAT_VERSION,
@@ -363,6 +392,51 @@ mod tests {
         let mut c: Vec<char> = e.chunks.chunks.iter().map(|c| c.ch).collect();
         c.sort();
         c
+    }
+
+    #[test]
+    fn long_runs_are_split_as_the_model_does() {
+        let mut e = engine();
+        let a = |n: usize| "a".repeat(n);
+        assert_eq!(e.latin(&a(31)), a(31));
+        assert_eq!(e.latin(&a(32)), a(31) + " a");
+        assert_eq!(e.latin(&a(63)), format!("{} {} a", a(31), a(31)));
+        // Letters are counted after transliteration, so a character can be cut in two.
+        assert_eq!(
+            e.latin(&"바".repeat(16)),
+            "ba".repeat(15) + "b" + " a",
+            "`바` is two letters"
+        );
+        // A space starts a new run.
+        assert_eq!(e.latin(&(a(31) + " " + &a(31))), a(31) + " " + &a(31));
+        // Punctuation counts, and is where the cut goes if it comes early enough: after the last.
+        assert_eq!(e.latin(&(a(31) + "!")), a(31) + " !");
+        assert_eq!(e.latin(&(a(30) + "!" + &a(9))), a(30) + "! " + &a(9));
+        assert_eq!(
+            e.latin(&format!("a!{}!{}", a(4), a(28))),
+            format!("a!{}! {}", a(4), a(28))
+        );
+        assert_eq!(
+            e.latin(&format!("{}!{}", a(4), a(40))),
+            format!("{}! {} {}", a(4), a(31), a(9))
+        );
+        assert_eq!(
+            e.latin(&format!("{}!{}", a(4), a(26))).len(),
+            31,
+            "short enough"
+        );
+        // A character the model keeps in its own script counts once.
+        assert_eq!(
+            e.latin(&("क".to_string() + &a(30))),
+            "ka".to_string() + &a(30)
+        );
+        assert_eq!(
+            e.latin(&("क".to_string() + &a(31))),
+            format!("ka{} a", a(30))
+        );
+
+        e.configure(&LATIN_HANGUL, Scripts::Default).unwrap();
+        assert_eq!(e.latin(&a(40)), a(40), "no limit known for this model");
     }
 
     #[test]

@@ -1929,15 +1929,19 @@ every prediction here is Flash v2.5's.
   averaged) it correlates with truth at 0.66–0.79 by model, is off by 0.07–0.10
   on average, slightly low (−0.03 to −0.05), and orders 60 of 64 clearly
   different pairs of answers to the same phrase right.
-- **A run of more than 31 letters is split.** In the text ElevenLabs reports
-  after its normalization, any unbroken run gets a space after its 31st
-  character, on all four models. It happened to all nine long answers whose
-  runs exceed 31, and no run in the harness's 3946 cached clips is longer.
-  Punctuation counts. In four of the nine the split lands inside a word, and it is
-  heard: in the prototype's `long7` it cuts the last word in two, which is misheard
-  in 5 of 12 clips. In its `long2` the split falls between two words, where it is
-  a free boundary. The reader doesn't know this. With the split in the reading, the
-  error on those nine answers falls from 0.113 to 0.098.
+- **A run of more than 31 characters is split.** ElevenLabs' normalization, on
+  all four models, cuts a longer unbroken run with a space: after the last
+  punctuation mark among its first 31 characters, or else after the 31st, even
+  inside a word. (Corrected in #159: this first said always after the 31st.) It
+  counts letters and punctuation after transliteration, and a character kept in
+  its own script once. The rule gives the recorded split for all 14 texts whose
+  run is longer (48 text and model pairs), and no cached clip has a longer run
+  left. Shorter runs with punctuation in them stay whole. Only `.` and `*` were
+  seen to take the cut, and no text was long enough for a second one.
+  A cut inside a word is heard: in the prototype's `long7` it cuts the last word
+  in two, which is misheard in 5 of 12 clips. In its `long2` the split falls
+  between two words, where it is a free boundary. The reader models this since
+  #159: see "Splitting long runs".
 - **Archaic jamo: none is misread.** All seven normalize to the predicted
   letters on all four models. Two carriers are heard badly (U+11E5 "geuph",
   U+11E9 "tisle") because they are odd words: inside the long answers both are
@@ -2270,7 +2274,7 @@ each letter it never reached some spellings. It now finds the cheapest tiling of
   lower (`132`, 1.0 → 0.976), as before.
 - exp23's `long1`–`long7` (numbers typed as words, jamo on) all fit 6 graphemes, at 0.855, 0.782,
   0.905, 0.981, 0.819, 0.857 and 0.932. The prototype had 0.833, 0.715, 0.885, 0.962, 0.779,
-  0.844 and 0.899.
+  0.844 and 0.899. (All before long runs were split, below.)
 
 Generation and re-ranking were most of a search's time, so they were made faster with the same
 answers: a cheaper hash and smaller keys for the beam's states, spelling options found once per
@@ -2285,6 +2289,26 @@ run each, three side by side on one machine):
 | 26 | 9.41 | 6.23 | 8.68 |
 | 31 | 10.86 | 7.08 | 10.59 |
 | 31 | 9.09 | 6.25 | 8.73 |
+
+### Splitting long runs (#159, 2026-12-28)
+
+`ModelProfile::max_run` is the longest run the model's normalization leaves whole: 31 on Flash and
+Turbo v2.5. Multilingual v2 has no limit set: its longest recorded run is 30. `Engine::latin`
+makes the cut (the rule is in "exp23 result"), so predictions, `phono read` and the re-rank all see
+it. The target phrase is never split.
+
+- On exp23's clips (all four models, scored with Flash v2.5's profile), the reading changes for 6 of
+  the 21 long answers. Their mean error goes from 0.063 to 0.055, and from 0.083 to 0.081 over all
+  21. `long7`'s prototype was predicted 0.899, now 0.837; it was heard at 0.842.
+- The prototype's scores with the split, `long1` to `long7`: 0.811, 0.691, 0.885, 0.962, 0.771,
+  0.844, 0.837. The search's (numbers typed as words, jamo on): 0.855, 0.790, 0.905, 0.981, 0.808,
+  0.857, 0.918. In `long1` the cut falls between words, and `long7` drops a letter to stay whole.
+- The tiler doesn't track runs. Re-ranking 8,000 spellings instead of 400 moved no cut to a better
+  place, at 6 or 8 graphemes, so ranking them by where the cut falls would change nothing. (At 8,
+  `long5` gains 0.03 from the extra spellings, with the same cut.)
+- `phono eval` is unchanged in codepoint mode and in grapheme mode, with jamo off and on: the same 298
+  answers and scores. Only one library phrase has 30 letters or more, and its cut falls after `*`,
+  where the reader separates words anyway.
 
 ## Data and licenses
 

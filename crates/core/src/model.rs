@@ -58,6 +58,10 @@ pub struct ModelProfile {
     /// most guesses wrong, so a front end should say no result is good. Set from this model's
     /// clips with `phono calibrate`'s close-enough table, not by hand.
     pub close_enough: f32,
+    /// The longest run of characters without a space that the model's text normalization leaves
+    /// whole. It cuts a longer one with a space: after the last punctuation mark among this many
+    /// characters, or else after this many, even inside a word. `None` if not known.
+    pub max_run: Option<usize>,
 }
 
 impl ModelProfile {
@@ -135,6 +139,11 @@ pub static FLASH_V2_5: ModelProfile = ModelProfile {
     weights: FLASH_WEIGHTS,
     predict: FLASH_PREDICT,
     close_enough: FLASH_CLOSE_ENOUGH,
+    // Every text on record with a longer run (14, most from exp23, on Flash and Turbo, v2 and
+    // v2.5) was cut by this rule, counting letters and punctuation after transliteration; no
+    // clip has a longer run left. `.` and `*` are the only marks seen to take the cut, and no
+    // text was long enough for a second one: the rest is assumed.
+    max_run: Some(31),
 };
 
 /// Representative order shared by the calibrated profiles: when several codepoints
@@ -255,6 +264,8 @@ pub static MULTILINGUAL_V2: ModelProfile = ModelProfile {
     weights: FLASH_WEIGHTS,
     predict: FLASH_PREDICT,
     close_enough: MULTILINGUAL_V2_CLOSE_ENOUGH,
+    // Its longest run so far is 30 characters, one short of Flash's limit.
+    max_run: None,
 };
 
 // #10: `phono --model eleven_multilingual_v2 calibrate` on exp11–exp14 (406 clips, 173

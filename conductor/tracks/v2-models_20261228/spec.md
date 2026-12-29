@@ -30,7 +30,7 @@ Make the spelled tiler exact, so whole sentences fit in 6 graphemes using conjoi
 
 - [ ] **Exact tiler (closes #122).**
   - It finds the fewest-grapheme tiling for its allowed edits, with no cap on tilings.
-  - With jamo on, `long1`–`long7` each get an answer in 6 graphemes, predicted no lower than the prototype's (0.833, 0.715, 0.885, 0.962, 0.779, 0.844, 0.899).
+  - With jamo on, `long1`–`long7` each get an answer in 6 graphemes, predicted no lower than the prototype's (0.833, 0.715, 0.885, 0.962, 0.779, 0.844, 0.899; with long runs split as ElevenLabs does, #159: 0.811, 0.691, 0.885, 0.962, 0.771, 0.844, 0.837).
   - The jamo-on drops recorded in #122 are recovered.
   - Codepoint mode's `phono eval` output is unchanged.
   - Search time per phrase with jamo on is no worse than today's default search on the same phrases and machine.
