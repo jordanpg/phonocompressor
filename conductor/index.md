@@ -27,7 +27,7 @@ Each guide starts with a "phonocompressor overrides" section; the repo's tool co
 
 <!-- Auto-populated by /conductor:new-track -->
 
-- [~] [Calibrate Flash v2 and Turbo v2, with an exact tiler for long phrases](./tracks/v2-models_20261228/index.md) (`v2-models_20261228`, [#147](https://github.com/jordanpg/phonocompressor/issues/147)): hear long 6-grapheme messages on Flash/Turbo v2 and v2.5 (exp23), make the spelled tiler exact with jamo and combining letters ([#122](https://github.com/jordanpg/phonocompressor/issues/122)), calibrate a profile for the English-only v2 models (exp24–exp25), then a live check that sets the jamo default (exp26). 9/13 tasks.
+- [~] [Calibrate Flash v2 and Turbo v2, with an exact tiler for long phrases](./tracks/v2-models_20261228/index.md) (`v2-models_20261228`, [#147](https://github.com/jordanpg/phonocompressor/issues/147)): hear long 6-grapheme messages on Flash/Turbo v2 and v2.5 (exp23), make the spelled tiler exact with jamo and combining letters ([#122](https://github.com/jordanpg/phonocompressor/issues/122)), calibrate a profile for the English-only v2 models (exp24–exp25), then a live check that sets the jamo default (exp26). 10/13 tasks.
 
 - [x] [Count the budget in grapheme clusters](./tracks/grapheme-count_20261212/index.md) (`grapheme-count_20261212`, [#98](https://github.com/jordanpg/phonocompressor/issues/98)): count the budget in grapheme clusters as the chat's counter does, with combining Latin letters and Hangul jamo joining for free; grapheme mode becomes the default and codepoint mode stays for long-form TTS (500-codepoint cap in both). 10/10 tasks; complete (PR [#124](https://github.com/jordanpg/phonocompressor/pull/124)).
 

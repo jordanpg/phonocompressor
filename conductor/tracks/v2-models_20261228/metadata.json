@@ -4,7 +4,7 @@
   "type": "feature",
   "status": "in_progress",
   "created": "2026-12-29T02:56:33Z",
-  "updated": "2026-12-29T22:00:54Z",
+  "updated": "2026-12-29T23:17:58Z",
   "issue": 147,
   "task_issues": {
     "1.1": 148,
@@ -23,14 +23,14 @@
   },
   "phases": {
     "total": 4,
-    "completed": 2
+    "completed": 3
   },
   "tasks": {
     "total": 13,
-    "completed": 9
+    "completed": 10
   },
-  "current_phase": 3,
-  "current_task": "3.4",
+  "current_phase": 4,
+  "current_task": "4.1",
   "commits": [
     "4d5fa68: build(harness): add a keep task for experiment artifacts",
     "5599c9a: exp: exp23 long messages and probes on Flash/Turbo v2 and v2.5",
@@ -41,6 +41,7 @@
     "2b7da62: feat(search): spell numbers and symbols as words",
     "d09b3f4: feat(models): add a provisional Flash v2 and Turbo v2 profile",
     "edc39eb: exp: exp24 community messages and probes on Flash/Turbo v2",
-    "843e493: exp: exp25 our answers and number probes on Flash/Turbo v2"
+    "843e493: exp: exp25 our answers and number probes on Flash/Turbo v2",
+    "48bb485: feat(model): finish the Flash v2 and Turbo v2 profile"
   ]
 }
