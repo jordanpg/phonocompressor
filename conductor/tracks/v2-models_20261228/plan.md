@@ -1,0 +1,91 @@
+# Implementation Plan: Calibrate Flash v2 and Turbo v2, with an exact tiler for long phrases
+
+**Track ID:** v2-models_20261228
+**Spec:** [spec.md](./spec.md)
+**Issue:** [#147](https://github.com/jordanpg/phonocompressor/issues/147)
+**Created:** 2026-12-28
+**Status:** [ ] Not Started
+
+## Overview
+
+Listen first: exp23 says whether long jamo spellings work and whether v2 is more reliable. Then make the spelled tiler exact, calibrate v2 on the answers it gives, and check the finished engine on real audio before setting any default. Every run has its own dry run and approval, and every task stops for the user to verify it (`workflow.md`).
+
+Credit estimates (upper bounds: 0.5 × codepoints per clip, rounded up; exp22 was billed at 40% of its estimate). Each is replaced by its dry run:
+
+| Run | What | Credits |
+|---|---|---|
+| exp23 | `long1`–`long7` × 3 arms and 18 probes, 4 models, 3 seeds | ≤ 3,729 (dry run) |
+| exp24 | Community messages, 74 keys, both v2 models, 2 seeds | ~850 |
+| exp25 | exp22's answers and the new tiler's, both v2 models, 2 seeds | ~3,200 plus the new answers (~1,400) |
+| exp26 | Finished engine: 74 keys and `long1`–`long7` on all 4 models, 2 seeds; Edward subset | ~4,500 |
+
+## Issues
+
+- Track: [#147](https://github.com/jordanpg/phonocompressor/issues/147), a Feature issue. P1, XL.
+- Each task is a Task sub-issue of #147, titled `<phase>.<task> <description>`, all P1. Task 2.1 is the existing [#122](https://github.com/jordanpg/phonocompressor/issues/122), which keeps its title. Sizes are on the board.
+
+## Phase 1: Listen first
+
+### Tasks
+
+- [ ] Task 1.1: Keep experiment artifacts. Add a harness command and task (`//tools:keep <exp>`) that copies an experiment's gitignored files (case files, exported answers, clips files, report) from a worktree to the main checkout. It never overwrites a file that differs: it lists those and fails. Tests first (new file, identical file, differing file, run from the main checkout itself). Add the step to `workflow.md`'s Experiments section, for every experiment. ([#148](https://github.com/jordanpg/phonocompressor/issues/148))
+- [ ] Task 1.2: exp23. Fresh dry run, approval, spend, transcribe, report, keep. PLAN.md write-up: v2 against v2.5 by mean and spread across seeds; the three arms; predicted against heard at this length; a draft v2 script table; which archaic jamo are misread. **Stop point:** if long spellings are heard badly or the predictor is far off on them, ask before Phase 2. ([#149](https://github.com/jordanpg/phonocompressor/issues/149))
+
+### Verification
+
+- [ ] exp23's files are in the main checkout, and a second `keep` changes nothing
+- [ ] The write-up answers the reliability question and cites the phrases only as `long1`–`long7`
+
+## Phase 2: Exact tiler
+
+### Tasks
+
+- [ ] Task 2.1: Replace the capped depth-first tiler with an exact one ([#122](https://github.com/jordanpg/phonocompressor/issues/122)): the best partial tilings per (position, join state, graphemes, edits), returning several distinct spellings. Tests first: the fewest-grapheme result against brute force on short words, the existing tiler tests, a 60-letter phrase. `phono eval` in codepoint mode unchanged; grapheme mode recorded with default scripts and with jamo on; #122's drops recovered; search times before and after.
+- [ ] Task 2.2: Respellings for long phrases: `y` → `i`/`ee`, `f` → `ph`, `ck` → `k` as edits, and an edit limit that grows with the phrase's length. Leave out archaic jamo that exp23 heard misread. Tests first. `long1`–`long7` (numbers typed as words) meet the prototype's scores with jamo on; `phono eval` before and after. ([#150](https://github.com/jordanpg/phonocompressor/issues/150))
+- [ ] Task 2.3: Numbers as words: a number token can also be tiled as its spoken words. Tests first (`82`, `17`, a number that has its own chunk). `long1` meets its bar with digits typed; `phono eval` before and after. ([#151](https://github.com/jordanpg/phonocompressor/issues/151))
+
+### Verification
+
+- [ ] All seven phrases fit 6 graphemes at or above the prototype's scores
+- [ ] Search with jamo on is no slower than today's default on the same phrases and machine
+- [ ] Gates pass (`mise run ci`, `//crates/cli:e2e`, package parity); default scripts are still today's
+
+## Phase 3: v2 profile
+
+### Tasks
+
+- [ ] Task 3.1: A provisional v2 profile from exp23: the script table (Devanagari and Cyrillic searched if exp23 heard them as transliterated), Flash v2.5's reader constants and weights. Tests first (both ids resolve; the scripts' readings). `calibrate` baseline on exp23's v2 clips. ([#152](https://github.com/jordanpg/phonocompressor/issues/152))
+- [ ] Task 3.2: exp24: the community's messages for the 74 keys on both v2 models. Dry run, approval, spend, transcribe, report, keep; write-up next to the cached v2.5 clips for the same texts. ([#153](https://github.com/jordanpg/phonocompressor/issues/153))
+- [ ] Task 3.3: exp25: rebuild exp22's answers from the cache's metadata, add the new tiler's answers from the provisional profile, and play both on the v2 models. Dry run, approval, spend, transcribe, report, keep; export one v2 clips file. ([#154](https://github.com/jordanpg/phonocompressor/issues/154))
+- [ ] Task 3.4: Finish the profile from the v2 clips: script risks, glued digits, symbol words, capitals and split costs; `phono fit`, used only if held-out ranking improves; the close-enough cut. Decide whether Flash v2 and Turbo v2 share a profile. v2.5's and Multilingual v2's `phono eval` unchanged. ([#155](https://github.com/jordanpg/phonocompressor/issues/155))
+
+### Verification
+
+- [ ] `phono --model eleven_flash_v2 compress` and `--model eleven_turbo_v2 compress` work
+- [ ] Each profile constant has a comment naming the clips it came from
+- [ ] Gates pass
+
+## Phase 4: Live check, defaults and integration
+
+### Tasks
+
+- [ ] Task 4.1: exp26: the finished engine's answers for the 74 keys and `long1`–`long7`, with jamo on, on v2 and v2.5. A separate small run plays the long phrases and about 20 library answers in the Edward voice. Dry run, approval, spend, transcribe, report, keep; write-up against exp24's community numbers and exp22's v2.5 answers. A follow-up issue if v2 falls short. ([#156](https://github.com/jordanpg/phonocompressor/issues/156))
+- [ ] Task 4.2: Set the jamo default for v2.5 and v2 from exp26: on only if long phrases are heard better and the 74 keys no worse. `phono eval` and search times before and after; change file. ([#157](https://github.com/jordanpg/phonocompressor/issues/157))
+- [ ] Task 4.3: Integration and docs: a v2 case in the package's parity test, a model select in the web tool (it has none today), a change file, and PLAN.md, README, package README, product.md, tech-stack.md and the conductor index. ([#158](https://github.com/jordanpg/phonocompressor/issues/158))
+
+### Verification
+
+- [ ] Package parity and smoke tests pass; the web tool searches with each model in a browser
+- [ ] The docs name every calibrated model and the jamo default
+
+## Final Verification
+
+- [ ] All acceptance criteria met
+- [ ] Tests passing
+- [ ] Documentation updated
+- [ ] Every experiment's artifacts are in the main checkout
+- [ ] Ready for review
+
+---
+
+_Generated by Conductor. Tasks will be marked [~] in progress and [x] complete._

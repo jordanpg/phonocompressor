@@ -1,0 +1,31 @@
+{
+  "id": "v2-models_20261228",
+  "title": "Calibrate Flash v2 and Turbo v2, with an exact tiler for long phrases",
+  "type": "feature",
+  "status": "pending",
+  "created": "2026-12-29T02:56:33Z",
+  "updated": "2026-12-29T02:56:33Z",
+  "issue": 147,
+  "task_issues": {
+    "1.1": 148,
+    "1.2": 149,
+    "2.1": 122,
+    "2.2": 150,
+    "2.3": 151,
+    "3.1": 152,
+    "3.2": 153,
+    "3.3": 154,
+    "3.4": 155,
+    "4.1": 156,
+    "4.2": 157,
+    "4.3": 158
+  },
+  "phases": {
+    "total": 4,
+    "completed": 0
+  },
+  "tasks": {
+    "total": 12,
+    "completed": 0
+  }
+}

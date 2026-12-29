@@ -1,0 +1,128 @@
+name = "exp23"
+description = """
+Do the English-only v2 models (Flash v2, Turbo v2) read long 6-grapheme messages more reliably
+than v2.5, and do our own spellings hold up at that length?
+
+Background: exp0's 20 Flash v2 clips show it transliterates what v2.5 reads natively (`क` → "k",
+`Ж` → "Zh"), so the whole transliteration table may be usable there. Cases:
+1. Seven phrases of 26–60 letters, each as (a) the message a user made by hand, (b) `phono
+   compress`'s default top answer, (c) an exact tiling of the spelling with conjoining jamo and
+   combining letters (fewest graphemes, small respellings allowed). The texts are in
+   data/generated/exp23-{user,default,dp}.json (gitignored).
+2. Probes: scripts v2.5 reads natively, archaic jamo that (c) uses, combining letters, and
+   glued digits and symbols.
+Same voice as exp1. Three seeds, because the claim is about reliability.
+"""
+# Stand-in for "weeb" (Edward), kept so results compare with exp0–exp22.
+voice_id = "pNInz6obpgDQGcFmaJgB"
+models = ["eleven_flash_v2", "eleven_turbo_v2", "eleven_flash_v2_5", "eleven_turbo_v2_5"]
+seeds = [1, 2, 3]
+max_credits = 4000
+cases_from = [
+    "data/generated/exp23-user.json",
+    "data/generated/exp23-default.json",
+    "data/generated/exp23-dp.json",
+]
+
+# --- Scripts v2.5 reads natively ---
+
+[[cases]]
+id = "deva_ship"
+text = "\u0936\u093Fp"
+target = "ship"
+t = "ship"
+[[cases]]
+id = "cyr_zhip"
+text = "\u0436\u0438p"
+target = "zhip"
+t = "zhip"
+[[cases]]
+id = "greek_kai"
+text = "\u03BA\u03B1\u03B9t"
+target = "kait"
+t = "kait"
+[[cases]]
+id = "kana_free"
+text = "\u30D5\u30EA"
+target = "huri"
+t = "huri"
+
+# --- Archaic jamo (0x1113 "ng", 0x1152 "ck", 0x11C6 "nd", 0x11C9 "nt", 0x11D0 "ll", 0x11E5 "ph",
+# 0x11E9 "sl"), next to a syllable they join ---
+
+[[cases]]
+id = "jamo_1113"
+text = "\uC2DC\u1113o"
+target = "singo"
+t = "singo"
+[[cases]]
+id = "jamo_1152"
+text = "\uBC14\u1152"
+target = "back"
+t = "back"
+[[cases]]
+id = "jamo_11c6"
+text = "\uC0AC\u11C6"
+target = "sand"
+t = "sand"
+[[cases]]
+id = "jamo_11c9"
+text = "\uD398\u11C9"
+target = "pent"
+t = "pent"
+[[cases]]
+id = "jamo_11d0"
+text = "\uBCA0\u11D0"
+target = "bell"
+t = "bell"
+[[cases]]
+id = "jamo_11e5"
+text = "\uADF8\u11E5"
+target = "geuph"
+t = "geuph"
+[[cases]]
+id = "jamo_11e9"
+text = "\uD2F0\u11E9e"
+target = "tisle"
+t = "tisle"
+
+# --- Combining letters: main block on a letter and on a space, supplement (dropped on v2.5) ---
+
+[[cases]]
+id = "marks_stack"
+text = "c\u0363\u036C\u036C\u0366\u036D"
+target = "carrot"
+t = "carrot"
+[[cases]]
+id = "marks_space"
+text = "l\u0364\u036D \u0365\u036D \u036C\u0365\u0369\u0364"
+target = "let it ride"
+t = "let it ride"
+[[cases]]
+id = "marks_supplement"
+text = "c\u1DF0p"
+target = "cup"
+t = "cup"
+
+# --- Glued digits and symbols (the model-specific reader rules) ---
+
+[[cases]]
+id = "glue_digit"
+text = "3the"
+target = "three the"
+t = "3the"
+[[cases]]
+id = "glue_at"
+text = "look@me"
+target = "look at me"
+t = "look@me"
+[[cases]]
+id = "glue_plus"
+text = "you+me"
+target = "you plus me"
+t = "you+me"
+[[cases]]
+id = "hundred_k_word"
+text = "\u0488cats"
+target = "hundred thousand cats"
+t = "*100.000*cats"
