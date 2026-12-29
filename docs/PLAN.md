@@ -1976,6 +1976,59 @@ enough to search them, not to set risks: those wait for exp24 and exp25.
 Limits: seven phrases, so the intervals are wide, and the prototype's list of
 respellings was written by hand for them.
 
+**exp24 result (real TTS, 2026-12-29, 293 credits; 3637/32924 used after): v2
+hears the community's messages slightly worse than Flash v2.5, and reads `ѯ`
+as "ks" (#153).** Setup (`tools/experiments/exp24.toml`): the community's
+message for each of the 74 keys in `exp22.keys`, plus 7 probes, on Flash v2 and
+Turbo v2, seeds 1 and 2, same voice as exp1; 324 clips (323 new). Flash v2.5's
+clips of the same 74 texts, voice and seeds were in the cache from earlier runs.
+Truth is `phono calibrate`'s, as in exp23.
+
+| 74 community messages | Flash v2.5 | Flash v2 | Turbo v2 |
+|---|---|---|---|
+| truth | **0.808** | 0.778 | 0.778 |
+| recognized phones | 0.797 | 0.768 | 0.771 |
+| Whisper | 0.820 | 0.787 | 0.784 |
+| clips heard well (Whisper ≥ 0.8) | 95 of 148 | 83 of 148 | 81 of 148 |
+| spread between seeds (sd of truth) | 0.048 | 0.053 | 0.053 |
+
+- **0.778 is the number for our answers to beat on v2** (exp25, exp26).
+- **v2 is not better on these:** −0.031 on each model (90% interval by message
+  −0.051 to −0.012). 14 messages lose more than 0.1 and 6 gain that much, on
+  each model. The worst loss, −0.47 on `msg26`, is its last syllable, misread in
+  all four clips. That and the other large losses give both generations the same
+  normalized text, so the difference is in how the model says it.
+- **Nor is it steadier:** the spread is level with v2.5's (+0.005, −0.009 to
+  0.018 on Flash). exp23's steadier v2 was on phrases of 26–60 letters, so it
+  seems to be a property of long messages.
+- **Flash v2 and Turbo v2 again look like one profile:** the same normalized
+  text for all 81 texts, equal means, and truth per message correlates at 0.95.
+- **The reader's transliteration holds:** apart from outer spaces, the
+  normalized text is what the v2 profile predicts for all 74 messages.
+- `phono calibrate` with the v2 profile on these clips: pearson 0.546, predicted
+  0.817 against truth 0.787. With exp23's v2 clips (554): pearson 0.555.
+
+| probe | given to the model | heard as intended |
+|---|---|---|
+| `ѯ` after a letter, a syllable, a combining letter | "clocks", "roks", "baks" | 12 of 12 |
+| `ञ` in "canyon" | "canyon" | 4 of 4 |
+| `ट` in "kitten" | "kitten" | 4 of 4 |
+| `҂` before "cats" | "\*1000\*cats" | 2 of 4 ("what housing cats") |
+| "it is 1984 again" | "nineteen eighty four" | read as a year, 4 of 4 |
+
+- **`ѯ`, `ञ` and `ट` are safe to search.** The syllable probe's target first
+  said "locks"; `로` reads "ro", so it was corrected to "rocks" after listening.
+- **`҂` glued to a word is unreliable** (seed 2 was right on both models, seed 1
+  wrong on both). One of the 298 v2 answers uses it. For #155.
+- **A year is read as a year**, but our reader says "one thousand nine hundred
+  eighty four". No v2.5 clip has a standalone four-digit number, so whether
+  v2.5 does the same is unknown. For #155.
+
+Limits: this doesn't show that v2.5 is the better model. The messages were kept
+because someone liked how they sounded, probably on a 2.5 model, which favours
+v2.5. Its clips are also up to a month older. Our own answers on v2 (exp25) are
+the fairer test.
+
 Known limitations / next steps (in priority order after exp2; status as of exp9):
 
 0. ~~**Make re-ranking robust to reading uncertainty.**~~ Done in v2–v4:
@@ -2398,10 +2451,10 @@ pairs that differ clearly):
 community's), against 0.9806 on v2.5. 45 answers differ, 28 score higher and none lower. v2.5's own
 answers are unchanged.
 
-**Nearly all of that rests on one character that no clip has tested.** 44 answers use a newly
+**Nearly all of that rests on one character that no clip had tested then.** 44 answers use a newly
 searchable character: `ѯ` "ks" in 43, `ञ` in 2, `҂` "*1000*" and `ट` in 1 each. exp0 and exp23 only
-heard `Ж`, `ж`, `и`, `क`, `श` and `ि`. If v2 reads `ѯ` some other way, those answers are wrong, so it
-needs a probe before the profile is final.
+heard `Ж`, `ж`, `и`, `क`, `श` and `ि`. Since then exp24 heard `ѯ` as "ks" in 12 of 12 clips, and `ञ`
+and `ट` as intended; `҂` glued to a word only in 2 of 4 (see "exp24 result").
 
 ## Data and licenses
 

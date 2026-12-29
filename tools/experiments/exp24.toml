@@ -1,0 +1,58 @@
+name = "exp24"
+description = """
+How do the English-only v2 models (Flash v2, Turbo v2) read the community's messages (#153)? The
+baseline that our own answers have to meet there (exp25, exp26), and clips to calibrate the v2
+profile on (#155). Cases:
+1. The community's message for each of the 74 library entries in exp22.keys (from
+   sample/library.json, gitignored). Flash v2.5 clips of the same 74 texts, voice and seeds are
+   in the cache, for comparison.
+2. Probes. The provisional v2 profile searches Devanagari and Cyrillic, and its library answers
+   use four characters no clip has: U+046F "ks" (43 of 298 answers), after a plain letter, a
+   syllable and a combining letter, as they do; U+091E "ny", U+091F "tt" and U+0482 "1000".
+   Then a year, which the reader takes as "one thousand nine hundred eighty four".
+Same voice and seeds as exp1.
+"""
+# Stand-in for "weeb" (Edward), kept so results compare with exp0–exp23.
+voice_id = "pNInz6obpgDQGcFmaJgB"
+models = ["eleven_flash_v2", "eleven_turbo_v2"]
+seeds = [1, 2]
+max_credits = 1000
+cases_from = "sample/library.json"
+cases_keys = "tools/experiments/exp22.keys"
+
+[[cases]]
+id = "ks_letter"
+text = "cloc\u046F"
+target = "clocks"
+t = "clocks"
+[[cases]]
+id = "ks_syllable"
+text = "\uB85C\u046F"
+target = "rocks"
+t = "roks"
+note = "The target said locks until the clips were heard; U+B85C reads ro."
+[[cases]]
+id = "ks_mark"
+text = "b\u0363\u046F"
+target = "backs"
+t = "baks"
+[[cases]]
+id = "deva_ny"
+text = "ca\u091Eon"
+target = "canyon"
+t = "canyon"
+[[cases]]
+id = "deva_tt"
+text = "ki\u091Fen"
+target = "kitten"
+t = "kitten"
+[[cases]]
+id = "thousand"
+text = "\u0482cats"
+target = "one thousand cats"
+t = "*1000*cats"
+[[cases]]
+id = "year"
+text = "it is 1984 again"
+t = "it is 1984 again"
+note = "No target: this asks which way the year is read."
