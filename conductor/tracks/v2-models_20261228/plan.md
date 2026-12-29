@@ -14,7 +14,7 @@ Credit estimates (upper bounds: 0.5 × codepoints per clip, rounded up; exp22 wa
 
 | Run | What | Credits |
 |---|---|---|
-| exp23 | `long1`–`long7` × 3 arms and 18 probes, 4 models, 3 seeds | ≤ 3,729 (dry run) |
+| exp23 | `long1`–`long7` × 3 arms and 18 probes, 4 models, 3 seeds | 1,505 billed (dry run ≤ 3,729) |
 | exp24 | Community messages, 74 keys, both v2 models, 2 seeds | ~850 |
 | exp25 | exp22's answers and the new tiler's, both v2 models, 2 seeds | ~3,200 plus the new answers (~1,400) |
 | exp26 | Finished engine: 74 keys and `long1`–`long7` on all 4 models, 2 seeds; Edward subset | ~4,500 |
@@ -29,12 +29,12 @@ Credit estimates (upper bounds: 0.5 × codepoints per clip, rounded up; exp22 wa
 ### Tasks
 
 - [x] Task 1.1: Keep experiment artifacts. Add a harness command and task (`//tools:keep <exp>`) that copies an experiment's gitignored files (case files, exported answers, clips files, report) from a worktree to the main checkout. It never overwrites a file that differs: it lists those and fails. Tests first (new file, identical file, differing file, run from the main checkout itself). Add the step to `workflow.md`'s Experiments section, for every experiment. ([#148](https://github.com/jordanpg/phonocompressor/issues/148))
-- [~] Task 1.2: exp23. Fresh dry run, approval, spend, transcribe, report, keep. PLAN.md write-up: v2 against v2.5 by mean and spread across seeds; the three arms; predicted against heard at this length; a draft v2 script table; which archaic jamo are misread. **Stop point:** if long spellings are heard badly or the predictor is far off on them, ask before Phase 2. ([#149](https://github.com/jordanpg/phonocompressor/issues/149))
+- [x] Task 1.2: exp23. Fresh dry run, approval, spend, transcribe, report, keep. PLAN.md write-up: v2 against v2.5 by mean and spread across seeds; the three arms; predicted against heard at this length; a draft v2 script table; which archaic jamo are misread. **Stop point:** if long spellings are heard badly or the predictor is far off on them, ask before Phase 2. ([#149](https://github.com/jordanpg/phonocompressor/issues/149))
 
 ### Verification
 
-- [ ] exp23's files are in the main checkout, and a second `keep` changes nothing
-- [ ] The write-up answers the reliability question and cites the phrases only as `long1`–`long7`
+- [x] exp23's files are in the main checkout, and a second `keep` changes nothing
+- [x] The write-up answers the reliability question and cites the phrases only as `long1`–`long7`
 
 ## Phase 2: Exact tiler
 
@@ -43,6 +43,7 @@ Credit estimates (upper bounds: 0.5 × codepoints per clip, rounded up; exp22 wa
 - [ ] Task 2.1: Replace the capped depth-first tiler with an exact one ([#122](https://github.com/jordanpg/phonocompressor/issues/122)): the best partial tilings per (position, join state, graphemes, edits), returning several distinct spellings. Tests first: the fewest-grapheme result against brute force on short words, the existing tiler tests, a 60-letter phrase. `phono eval` in codepoint mode unchanged; grapheme mode recorded with default scripts and with jamo on; #122's drops recovered; search times before and after.
 - [ ] Task 2.2: Respellings for long phrases: `y` → `i`/`ee`, `f` → `ph`, `ck` → `k` as edits, and an edit limit that grows with the phrase's length. Leave out archaic jamo that exp23 heard misread. Tests first. `long1`–`long7` (numbers typed as words) meet the prototype's scores with jamo on; `phono eval` before and after. ([#150](https://github.com/jordanpg/phonocompressor/issues/150))
 - [ ] Task 2.3: Numbers as words: a number token can also be tiled as its spoken words. Tests first (`82`, `17`, a number that has its own chunk). `long1` meets its bar with digits typed; `phono eval` before and after. ([#151](https://github.com/jordanpg/phonocompressor/issues/151))
+- [ ] Task 2.4 (added 2026-12-28 from exp23; done right after 2.1): Model the space ElevenLabs puts after the 31st character of an unbroken run. The reader splits the text the same way, and the tiler and search avoid cutting a word and use the split as a free boundary. Tests first. `phono eval` before and after, `calibrate` on exp23's clips; the prototype's scores that 2.2 and 2.3 are measured against are recomputed with the split. ([#159](https://github.com/jordanpg/phonocompressor/issues/159))
 
 ### Verification
 

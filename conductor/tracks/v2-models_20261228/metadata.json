@@ -4,7 +4,7 @@
   "type": "feature",
   "status": "in_progress",
   "created": "2026-12-29T02:56:33Z",
-  "updated": "2026-12-29T03:01:54Z",
+  "updated": "2026-12-29T03:10:24Z",
   "issue": 147,
   "task_issues": {
     "1.1": 148,
@@ -12,6 +12,7 @@
     "2.1": 122,
     "2.2": 150,
     "2.3": 151,
+    "2.4": 159,
     "3.1": 152,
     "3.2": 153,
     "3.3": 154,
@@ -22,15 +23,16 @@
   },
   "phases": {
     "total": 4,
-    "completed": 0
-  },
-  "tasks": {
-    "total": 12,
     "completed": 1
   },
-  "current_phase": 1,
-  "current_task": "1.2",
+  "tasks": {
+    "total": 13,
+    "completed": 2
+  },
+  "current_phase": 2,
+  "current_task": "2.1",
   "commits": [
-    "4d5fa68: build(harness): add a keep task for experiment artifacts"
+    "4d5fa68: build(harness): add a keep task for experiment artifacts",
+    "5599c9a: exp: exp23 long messages and probes on Flash/Turbo v2 and v2.5"
   ]
 }
