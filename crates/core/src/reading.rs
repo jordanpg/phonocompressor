@@ -87,6 +87,19 @@ fn split_caps(run: &[char]) -> Vec<(usize, usize, bool)> {
     out
 }
 
+/// The end of the number starting at `chars[start]`: digits, with `.` or `,` between them.
+pub(crate) fn number_end(chars: &[char], start: usize) -> usize {
+    let mut i = start;
+    while i < chars.len()
+        && (chars[i].is_ascii_digit()
+            || (matches!(chars[i], '.' | ',')
+                && chars.get(i + 1).is_some_and(|d| d.is_ascii_digit())))
+    {
+        i += 1;
+    }
+    i
+}
+
 fn tokenize(latin: &str, params: &ReaderParams) -> Vec<Token> {
     // Curly apostrophes read like straight ones (`you’re`).
     let chars: Vec<char> = latin
@@ -123,13 +136,7 @@ fn tokenize(latin: &str, params: &ReaderParams) -> Vec<Token> {
             }
         } else if c.is_ascii_digit() {
             let start = i;
-            while i < chars.len()
-                && (chars[i].is_ascii_digit()
-                    || (matches!(chars[i], '.' | ',')
-                        && chars.get(i + 1).is_some_and(|d| d.is_ascii_digit())))
-            {
-                i += 1;
-            }
+            i = number_end(&chars, start);
             let plural = chars.get(i) == Some(&'s')
                 && !chars.get(i + 1).is_some_and(|c| c.is_ascii_alphabetic());
             let glued = chars.get(i).is_some_and(|c| c.is_ascii_alphabetic()) && !plural;
@@ -218,7 +225,7 @@ pub fn number_words(n: u64) -> Vec<&'static str> {
 
 /// Words for a digit run. Separators followed by exactly three digits group thousands
 /// (`100.000`, `100,000`); any other separator is read as "point" with digits spelled out.
-fn number_token_words(tok: &str) -> Vec<&'static str> {
+pub(crate) fn number_token_words(tok: &str) -> Vec<&'static str> {
     let groups: Vec<&str> = tok.split(['.', ',']).collect();
     let grouped = groups.len() > 1 && groups[1..].iter().all(|g| g.len() == 3);
     if grouped || groups.len() == 1 {

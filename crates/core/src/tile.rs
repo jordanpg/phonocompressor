@@ -15,9 +15,10 @@
 //! `max_edits` letter edits are
 //! allowed: dropping a target letter (silent or doubled letters: `doug` → `dug`), swapping it
 //! for a similar letter (vowels for vowels, c/k/q, s/z, f/v, g/j), or spelling `ks`/`cks`/`cs`
-//! as `x` (`chucks` → `chux`). Number tokens are matched by number chunks with the same digits
-//! (`100,000` → `҈` "*100.000*"), and the words `at`, `and`, `plus`, `percent` may be spelled
-//! by their symbol. The reranker decides which tilings actually sound right.
+//! as `x` (`chucks` → `chux`). A number is spelled as its words (`82` → "eighty two"), or matched
+//! by a number chunk with the same digits (`100,000` → `҈` "*100.000*"). A symbol the model says
+//! is spelled as its word, and the words `at`, `and`, `plus`, `percent` may be spelled by their
+//! symbol. The reranker decides which tilings actually sound right.
 //!
 //! The tiler is exact: it returns the cheapest distinct spellings, each as its cheapest tiling,
 //! fewest edits first, where the cost is what the re-rank charges a string for its scripts and
@@ -29,15 +30,31 @@
 
 use crate::chunks::{BOUNDARY, ChunkKind, ChunkSet, Trie};
 use crate::model::ModelProfile;
+use crate::reading::{number_end, number_token_words};
 use crate::search::{Join, Limits};
 use std::cmp::Reverse;
 use std::collections::{BinaryHeap, HashMap, HashSet};
 
-/// One piece of the phrase to cover.
+/// One piece of the phrase, as the model would say it.
+enum Piece {
+    /// Lowercase letters of a word, or the word a symbol is read as.
+    Word(Vec<u8>),
+    /// A number: its digits, and the words it is read as.
+    Number(String, Vec<&'static str>),
+    /// Something else, which only a chunk with the same text can spell.
+    Other(String),
+}
+
+/// One word, or part of the phrase, to cover.
 enum Seg {
-    /// Lowercase letters of a word, and chunks that may stand for the whole word (`@` for "at").
-    Letters(Vec<u8>, Vec<u32>),
-    /// A number or symbol token: the chunks whose digits/symbols match it.
+    /// Lowercase letters of a word, and chunks that may stand for this word and the ones after
+    /// it, for `span` words in all (`@` for "at", `҈` for "one hundred thousand").
+    Letters {
+        letters: Vec<u8>,
+        whole: Vec<u32>,
+        span: usize,
+    },
+    /// Text that only these chunks spell.
     Fixed(Vec<u32>),
 }
 
@@ -158,23 +175,36 @@ impl Graph {
             .step(Trie::ROOT, BOUNDARY)
             .and_then(|n| trie.chunk_at(n))
             .filter(|_| how.spaces);
+        let words: Vec<Option<Lattice>> = segs
+            .iter()
+            .map(|seg| match seg {
+                Seg::Letters { letters, .. } => Some(Lattice::new(letters)),
+                Seg::Fixed(_) => None,
+            })
+            .collect();
+        // Positions up to `ends[k]` are word `k`'s; the one after starts the next, or is the goal.
+        let mut next = 0;
+        let ends: Vec<usize> = words
+            .iter()
+            .map(|word| {
+                let end = next + word.as_ref().map_or(1, Lattice::end);
+                next = end + 1;
+                end
+            })
+            .collect();
         let mut arcs: Vec<Vec<Arc>> = Vec::new();
         for (k, seg) in segs.iter().enumerate() {
-            let base = arcs.len();
-            // Positions `base..=end` are this word's; `end + 1` starts the next, or is the goal.
-            let end;
-            match seg {
-                Seg::Fixed(options) => {
-                    end = base + 1;
+            let (base, end) = (arcs.len(), ends[k]);
+            match (seg, &words[k]) {
+                (Seg::Fixed(options), _) => {
                     arcs.push(options.iter().map(|&c| arc(end, 0, Some(c))).collect());
                 }
-                Seg::Letters(letters, whole) => {
-                    let word = Lattice::new(letters);
-                    end = base + word.end();
+                (Seg::Letters { whole, span, .. }, word) => {
+                    let word = word.as_ref().expect("a word has a lattice");
                     for at in 0..word.end() {
                         let mut found = Vec::new();
                         let from = (Trie::ROOT, at, 0);
-                        walk(chunks, lim, &word, from, how.max_edits, &mut found);
+                        walk(chunks, lim, word, from, how.max_edits, &mut found);
                         found.sort_unstable();
                         found.dedup();
                         let mut out: Vec<Arc> = found
@@ -184,6 +214,7 @@ impl Graph {
                             })
                             .collect();
                         if at == 0 {
+                            let end = ends[k + span - 1];
                             out.extend(whole.iter().map(|&c| arc(end, 0, Some(c))));
                         }
                         // Drop this letter.
@@ -410,7 +441,64 @@ fn walk(
     }
 }
 
-/// The phrase's pieces, or `None` if it has a number or symbol we have no chunk for.
+/// The phrase's pieces: its words, with numbers and symbols where the model reads them. Other
+/// punctuation has nothing to say, and doesn't end a word (`don't`, `well-known`).
+fn pieces(profile: &ModelProfile, phrase: &str) -> Vec<Piece> {
+    let mut out = Vec::new();
+    for token in phrase.split_whitespace() {
+        let chars: Vec<char> = token.chars().collect();
+        let before = out.len();
+        let mut word: Vec<u8> = Vec::new();
+        let mut i = 0;
+        while i < chars.len() {
+            let c = chars[i];
+            i += 1;
+            let piece = if c.is_ascii_alphabetic() {
+                word.push(c.to_ascii_lowercase() as u8);
+                continue;
+            } else if c.is_ascii_digit() {
+                let start = i - 1;
+                i = number_end(&chars, start);
+                let number: String = chars[start..i].iter().collect();
+                let words = number_token_words(&number);
+                if words.is_empty() {
+                    // Too long to read.
+                    Piece::Other(alnum(&number))
+                } else {
+                    Piece::Number(alnum(&number), words)
+                }
+            } else if let Some(symbol) = profile.reader.symbol_word(c) {
+                Piece::Word(symbol.into())
+            } else {
+                continue;
+            };
+            if !word.is_empty() {
+                out.push(Piece::Word(std::mem::take(&mut word)));
+            }
+            out.push(piece);
+        }
+        if !word.is_empty() {
+            out.push(Piece::Word(word));
+        } else if out.len() == before && !alnum(token).is_empty() {
+            out.push(Piece::Other(alnum(token)));
+        }
+    }
+    out
+}
+
+/// How many letters it takes to spell `phrase`, numbers and symbols as words.
+pub(crate) fn letters(phrase: &str, profile: &ModelProfile) -> usize {
+    pieces(profile, phrase)
+        .iter()
+        .map(|piece| match piece {
+            Piece::Word(word) => word.len(),
+            Piece::Number(_, words) => words.iter().map(|w| w.len()).sum(),
+            Piece::Other(_) => 0,
+        })
+        .sum()
+}
+
+/// What to cover, or `None` if the phrase has something we can't spell.
 fn segments(chunks: &ChunkSet, profile: &ModelProfile, phrase: &str) -> Option<Vec<Seg>> {
     let mut fixed: HashMap<String, Vec<u32>> = HashMap::new();
     let mut symbols: HashMap<&str, Vec<u32>> = HashMap::new();
@@ -426,24 +514,33 @@ fn segments(chunks: &ChunkSet, profile: &ModelProfile, phrase: &str) -> Option<V
         }
     }
     let mut segs = Vec::new();
-    for token in phrase.split_whitespace() {
-        let letters: Vec<u8> = token
-            .bytes()
-            .filter(u8::is_ascii_alphabetic)
-            .map(|b| b.to_ascii_lowercase())
-            .collect();
-        if !letters.is_empty() {
-            let whole = std::str::from_utf8(&letters)
-                .ok()
-                .and_then(|w| symbols.get(w))
-                .cloned()
-                .unwrap_or_default();
-            segs.push(Seg::Letters(letters, whole));
-        } else if alnum(token).is_empty() {
-            // Punctuation (`-`, `!`): nothing to say. (v4 matched it with every symbol chunk,
-            // so "joe mama - ha ha" came out with an `@` that the TTS read as "at".)
-        } else {
-            segs.push(Seg::Fixed(fixed.get(&alnum(token))?.clone()));
+    for piece in pieces(profile, phrase) {
+        match piece {
+            Piece::Word(letters) => {
+                let whole = std::str::from_utf8(&letters)
+                    .ok()
+                    .and_then(|w| symbols.get(w))
+                    .cloned()
+                    .unwrap_or_default();
+                segs.push(Seg::Letters {
+                    letters,
+                    whole,
+                    span: 1,
+                });
+            }
+            Piece::Number(digits, words) => {
+                // A chunk for the number stands for all its words, from the first.
+                let mut whole = fixed.get(&digits).cloned().unwrap_or_default();
+                let mut span = words.len();
+                for word in words {
+                    segs.push(Seg::Letters {
+                        letters: word.into(),
+                        whole: std::mem::take(&mut whole),
+                        span: std::mem::replace(&mut span, 1),
+                    });
+                }
+            }
+            Piece::Other(text) => segs.push(Seg::Fixed(fixed.get(&text)?.clone())),
         }
     }
     Some(segs)
@@ -567,7 +664,7 @@ mod tests {
     use super::*;
     use crate::chunks::{Script, Translit};
     use crate::count::{self, CountMode};
-    use crate::model::FLASH_V2_5;
+    use crate::model::{FLASH_V2_5, MULTILINGUAL_V2};
 
     /// The re-rank's charges on Flash ([`crate::search::SearchConfig`]).
     fn charges(graphemes: bool) -> Charges {
@@ -797,6 +894,76 @@ mod tests {
     fn numbers_use_number_chunks() {
         let out = tiles(&set(), "100,000 bad", 6, 0, 100, true);
         assert!(out.iter().any(|(t, _)| t.starts_with('҈')), "{out:?}");
+    }
+
+    /// The spellings of `phrase` in plain letters: a–z, a space, `extra` chunks, no edits.
+    fn spelled_out(phrase: &str, extra: &[(char, &str)], profile: &ModelProfile) -> Vec<String> {
+        let mut t = Translit::default();
+        for c in ('a'..='z').chain([' ']) {
+            t.map.insert(c, c.into());
+        }
+        for &(c, l) in extra {
+            t.map.insert(c, l.into());
+        }
+        let set = ChunkSet::new(&t, profile, |_| true);
+        let how = in_graphemes(&set, 60, 0);
+        let mut out: Vec<String> = tile(&set, profile, phrase, &how)
+            .into_iter()
+            .map(|(t, _)| t)
+            .collect();
+        out.sort();
+        out
+    }
+
+    #[test]
+    fn numbers_are_spelled_as_words() {
+        let out = |p| spelled_out(p, &[], &FLASH_V2_5);
+        assert_eq!(out("82"), ["eighty two", "eightytwo"]);
+        assert_eq!(out("17"), ["seventeen"]);
+        assert_eq!(out("17"), out("seventeen"));
+        assert_eq!(out("in 82 countries"), out("in eighty two countries"));
+        assert_eq!(out("3.5"), out("three point five"));
+        // Inside a word too: the reader says these digits.
+        assert_eq!(out("gr8"), ["gr eight", "greight"]);
+        assert_eq!(out("mp3s"), out("mp three s"));
+    }
+
+    #[test]
+    fn a_number_with_its_own_chunk_is_also_spelled() {
+        let extra = [('҈', "*100.000*"), ('㏩', "10")];
+        let out = |p| spelled_out(p, &extra, &FLASH_V2_5);
+        assert_eq!(out("10"), ["ten", "㏩"]);
+        // The chunk stands for all of the number's words, and what follows goes on after them.
+        let all = out("100,000 bad");
+        for want in ["҈bad", "҈ bad", "one hundred thousand bad"] {
+            assert!(all.iter().any(|t| t == want), "{want}: {all:?}");
+        }
+        assert!(!all.iter().any(|t| t.contains("҈hundred")), "{all:?}");
+    }
+
+    #[test]
+    fn symbols_are_spelled_as_the_words_the_model_says() {
+        let extra = [('%', "%")];
+        let out = spelled_out("100%", &extra, &FLASH_V2_5);
+        for want in ["one hundred percent", "one hundred%"] {
+            assert!(out.iter().any(|t| t == want), "{want}: {out:?}");
+        }
+        assert!(!out.iter().any(|t| t == "one hundred"), "{out:?}");
+        assert_eq!(
+            spelled_out("5 @ 6", &[], &FLASH_V2_5),
+            spelled_out("five at six", &[], &FLASH_V2_5)
+        );
+        // Multilingual v2 doesn't read `@`.
+        assert_eq!(
+            spelled_out("5 @ 6", &[], &MULTILINGUAL_V2),
+            spelled_out("five six", &[], &MULTILINGUAL_V2)
+        );
+    }
+
+    #[test]
+    fn a_long_number_counts_as_its_letters() {
+        assert_eq!(letters("bad 82 !", &FLASH_V2_5), 3 + 9);
+        assert_eq!(letters("it's 100%", &FLASH_V2_5), 3 + 10 + 7);
     }
 
     /// Letters, marks, syllables, conjoining jamo, a space and a chunk with its own boundary.

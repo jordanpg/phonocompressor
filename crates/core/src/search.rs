@@ -90,14 +90,13 @@ impl SearchConfig {
         (count::count(text, self.count), text.chars().count())
     }
 
-    /// Letter edits the spelled candidates for `phrase` may make: [`Self::spelled_edits`], or one
+    /// Letter edits the spelled candidates for a phrase may make: [`Self::spelled_edits`], or one
     /// per [`LETTERS_PER_EDIT`] letters if that is more. A small budget leaves a long phrase few
     /// spellings, and few of those good.
-    fn edits_for(&self, phrase: &str) -> usize {
+    fn edits_for(&self, letters: usize) -> usize {
         if self.spelled_edits == 0 {
             return 0;
         }
-        let letters = phrase.chars().filter(char::is_ascii_alphabetic).count();
         (letters / LETTERS_PER_EDIT)
             .min(MAX_EDITS)
             .max(self.spelled_edits)
@@ -621,7 +620,7 @@ impl<'a> Searcher<'a> {
             phrase,
             &crate::tile::Spelling {
                 lim,
-                max_edits: cfg.edits_for(phrase),
+                max_edits: cfg.edits_for(crate::tile::letters(phrase, self.engine.profile)),
                 limit: cfg.spelled,
                 spaces: cfg.spaces,
                 charges: crate::tile::Charges {
@@ -1057,7 +1056,7 @@ mod tests {
     #[test]
     fn long_phrases_get_more_edits() {
         let cfg = SearchConfig::default();
-        let edits = |letters: usize| cfg.edits_for(&"ab ".repeat(letters / 2));
+        let edits = |letters| cfg.edits_for(letters);
         assert_eq!([0, 10, 44].map(edits), [2; 3], "the default");
         assert_eq!([46, 60, 90].map(edits), [3, 4, 6], "one per 15 letters");
         assert_eq!(
@@ -1069,7 +1068,7 @@ mod tests {
             spelled_edits: 0,
             ..cfg.clone()
         };
-        assert_eq!(exact.edits_for(&"ab ".repeat(30)), 0, "0 means none");
+        assert_eq!(exact.edits_for(60), 0, "0 means none");
     }
 
     #[test]

@@ -2341,6 +2341,33 @@ Tried and not kept:
   with 10,000. It takes 2–5 s longer, which makes `long2` and `long3` slower than the old default.
   2,000 give `long1` nothing.
 
+### Numbers as words (#151, 2026-12-29)
+
+A number used to be spelled only by a chunk with the same digits (`҈` for `100,000`); without one
+the phrase got no spelled candidates at all, and digits inside a word (`mp3`) were skipped. The
+tiler now splits a token where the reader does, and spells a number as the words the reader says
+(`82` → "eighty two"). A chunk for the whole number is still tried, in place of all its words. A
+symbol the model reads aloud is spelled too (`100%` → "one hundred percent"; `@` on Flash, not on
+Multilingual v2), and these letters count towards the edit limit.
+
+`phono eval`, mean predicted fidelity over the 298 (in brackets: ours ≥ community):
+
+| | before | after | higher | lower |
+|---|---|---|---|---|
+| codepoint mode | 0.9556 (287) | 0.9556 (287) | 0 | 0 |
+| grapheme mode, default scripts | 0.9791 (291) | 0.9806 (294) | 3 | 0 |
+| grapheme mode, jamo on | 0.9891 (293) | 0.9912 (296) | 3 | 0 |
+
+- Only entries with digits can change. There are 29, and their mean goes from 0.9651 to 0.9803 with
+  the default scripts and from 0.9728 to 0.9940 with jamo on.
+- `long1` with its digits typed goes from 0.586 to 0.855, the same as with the number typed as
+  words (its bar is 0.833, or 0.811 with long runs split). The other six are unchanged.
+- At 6 graphemes with the default scripts: `17 cats` 0.846 → 0.994, `mp3 player` 0.830 → 0.949,
+  `top 10 anime betrayals` 0.717 → 0.956, `i am 100% real` 0.812 → 0.911.
+- A year is still long: `1984` is read "one thousand nine hundred eighty four", as the reader has
+  it, so `it is 1984 again` stays at 0.560 in 6 graphemes and needs 8 for 0.847 (jamo on). Whether
+  ElevenLabs says "nineteen eighty four" hasn't been checked.
+
 ## Data and licenses
 
 | Source | Used for | License |
