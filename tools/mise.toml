@@ -48,6 +48,11 @@ description = "Write a markdown report for an experiment to tools/results/"
 extends = "harness"
 vars = { cmd = "report" }
 
+[tasks.keep]
+description = "Copy an experiment's gitignored files from this worktree to the main checkout"
+extends = "harness"
+vars = { cmd = "keep" }
+
 # Library URL comes from fnox; the output and the URL stay out of git (the repo is public).
 [tasks.fetch-library]
 description = "Fetch the community message library into sample/library.json (gitignored)"

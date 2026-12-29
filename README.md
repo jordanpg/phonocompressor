@@ -190,6 +190,7 @@ mise run //tools:synth exp9            # dry run: estimated cost of uncached cli
 mise run //tools:synth exp9 --spend    # actually synthesize
 mise run //tools:transcribe exp9       # local Whisper + wav2vec2 (no credits)
 mise run //tools:report exp9           # → tools/results/exp9.md
+mise run //tools:keep exp9             # copy its gitignored files to the main checkout
 mise run //tools:export                # clips → data/generated/clips.tsv for calibrate/fit
 ```
 
