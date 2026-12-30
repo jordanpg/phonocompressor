@@ -7,18 +7,13 @@ file from change files and conventional commits when a release is prepared (docs
 
 ### Features
 
-- respell f as ph, y as ee and ck as k
-- spell numbers and symbols as words
-- finish the Flash v2 and Turbo v2 profile
-- search conjoining jamo by default on Flash and Turbo
-
 #### Flash v2 and Turbo v2
 
 `model` now takes `eleven_flash_v2` and `eleven_turbo_v2`, ElevenLabs' English-only models. Where they differ from Flash v2.5, the search follows them: they read Devanagari and Cyrillic by transliteration and say every digit glued to letters. They don't say `@` between other scripts, so the search spells "at" instead.
 
 #### Long messages fit by default
 
-`hangul-jamo` is now among the default scripts on Flash and Turbo, v2 and v2.5, because long messages in 6 graphemes are heard far better with it. Shorter ones sound the same, but most answers change. A search takes somewhat longer. To keep the old set, name the scripts without it in `allowedScripts`.
+`hangul-jamo` is now among the default scripts on Flash and Turbo, v2 and v2.5, because long messages in 6 graphemes are heard far better with it. Shorter ones sound the same, but most answers change. A search takes longer than without it, though still less time than in 0.1.2. To keep the old set, name the scripts without it in `allowedScripts`.
 
 #### Numbers are spelled out
 
@@ -30,21 +25,17 @@ The search can now write `f` as `ph`, `y` as `ee` and `ck` as `k` where that fit
 
 ### Fixes
 
-- find the best spellings of long messages
-- split long runs as ElevenLabs does
-- keep answers that differ in a capital the model says
-
 #### A shorter answer no longer hides a better one
 
 Some characters are read as a capital letter, and one at the end of a word is said as the letter's name. The search took such an answer for the same as the plain one and kept only the shorter, so the better answer could be missing.
 
 #### Better answers for long messages, and a faster search
 
-Counting graphemes, the search now finds the cheapest way to write each spelling of your text, where it used to try a limited number. Long messages gain the most, above all with `hangul-jamo` among the scripts: phrases of about 60 letters now fit 6 graphemes. Some answers change in codepoint mode too. A search also takes less time and less memory.
+Counting graphemes, the search now finds the cheapest way to write each spelling of your text, where it used to try a limited number. Long messages gain the most, above all with `hangul-jamo`, now a default script: phrases of about 60 letters now fit 6 graphemes. Some answers change in codepoint mode too. A search also takes less time and less memory than in 0.1.2.
 
 #### Long messages are read as ElevenLabs splits them
 
-Flash v2.5 and Turbo v2.5 cut any run of more than 31 characters without a space, after transliteration: at a punctuation mark if there is one, otherwise even inside a word. The predicted reading now shows that cut, and answers are ranked with it.
+Flash and Turbo, v2 and v2.5, cut any run of more than 31 characters without a space, after transliteration: at a punctuation mark if there is one, otherwise even inside a word. The predicted reading now shows that cut, and answers are ranked with it.
 
 #### Symbols in the phrase are never dropped
 
