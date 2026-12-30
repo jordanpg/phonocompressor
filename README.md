@@ -39,7 +39,7 @@ The full design, experiment write-ups and decision history are in [`docs/PLAN.md
 
 ## Status
 
-The native CLI works end to end (about 4–12 s for a short phrase in release). The browser binding (`crates/wasm`) works too: it returns the same guesses as the CLI and runs in Chrome and Firefox, about 0.5 s to start and 5–13 s for a first search (see PLAN.md, Phase 3). The npm package `phonocompressor` (`packages/phonocompressor`) wraps it in a Web Worker client for any web page, published on npm. The web front end (`web/`, Svelte + Vite) is scaffolded on that package: it does what the binding's test page does, plus a choice of model, with the engine in a Web Worker. Its real UI is not built yet; `.github/workflows/pages.yml` deploys it to GitHub Pages on a manual run.
+The native CLI works end to end (roughly 2–8 s for a short phrase in release). The browser binding (`crates/wasm`) works too: it returns the same guesses as the CLI and runs in Chrome and Firefox, about 0.5 s to start and roughly 3–10 s for a first search (see PLAN.md, Phase 3). The npm package `phonocompressor` (`packages/phonocompressor`) wraps it in a Web Worker client for any web page, published on npm. The web front end (`web/`, Svelte + Vite) is scaffolded on that package: it does what the binding's test page does, plus a choice of model, with the engine in a Web Worker. Its real UI is not built yet; `.github/workflows/pages.yml` deploys it to GitHub Pages on a manual run.
 
 **Scope today:** the engine targets five ElevenLabs models with three profiles, each calibrated against its own recorded output:
 

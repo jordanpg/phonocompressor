@@ -2723,8 +2723,19 @@ Two fixes came with it:
 | good morning everyone | 9.0–9.6 s | 9.6–9.7 s | 7.0–7.6 s |
 | zorblax is here | 8.1 s | 8.2 s | 5.8–6.0 s |
 
-These are 2–5 times the times in Phase 3, which were measured before the search counted graphemes and
-used combining letters and jamo. A repeat used to save about half the time and now saves less.
+The machine was loaded (Windows at 59% CPU, which WSL's own load average doesn't show), so these are
+too high and don't compare with Phase 3's. Under the same load, natively, one search at a time (the
+last commit before #98 built from source; best of 2, of 3 for the last row; seconds):
+
+| phrase | before grapheme counting | before this track | now | now, counting codepoints |
+|---|---|---|---|---|
+| bad dream | 2.53 | 5.24 | 4.08 | 1.57 |
+| good morning everyone | 3.47 | 11.14 | 6.50 | 3.20 |
+| hundred thousand apartments | 4.18 | 11.36 | 10.46 | 3.04 (one run) |
+
+So the load made searches 1.1–1.7 times slower than Phase 3's native times, and the engine itself is
+1.6–2.5 times slower than before grapheme counting, but faster than before this track. Scaled to
+Phase 3's machine that is about 2–8 s natively.
 
 ## Data and licenses
 

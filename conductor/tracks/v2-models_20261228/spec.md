@@ -28,18 +28,18 @@ Make the spelled tiler exact, so whole sentences fit in 6 graphemes using conjoi
 
 ## Acceptance Criteria
 
-- [ ] **Exact tiler (closes #122).**
+- [x] **Exact tiler (closes #122).**
   - It finds the fewest-grapheme tiling for its allowed edits, with no cap on tilings.
   - With jamo on, `long1`–`long7` each get an answer in 6 graphemes, predicted no lower than the prototype's (0.833, 0.715, 0.885, 0.962, 0.779, 0.844, 0.899; with long runs split as ElevenLabs does, #159: 0.811, 0.691, 0.885, 0.962, 0.771, 0.844, 0.837).
   - The jamo-on drops recorded in #122 are recovered.
   - Codepoint mode's `phono eval` output is unchanged.
   - Search time per phrase with jamo on is no worse than today's default search on the same phrases and machine.
-- [ ] **Numbers as words.** The tiler also tries a number token's spoken words ("82" → "eighty two"), and `long1` meets its bar with the digits typed as digits.
-- [ ] **Listening test (exp23).** Hand-made, current and prototype answers for the seven phrases, plus the probes, on all four Flash/Turbo models at 3 seeds. The write-up says whether v2 is more reliable, by mean score and by spread across seeds, and how predicted and heard scores compare at this length.
-- [ ] **Jamo default on v2.5.** Decided from clips: on by default only if long phrases are heard better and the 74 keys of `exp22.keys` no worse.
-- [ ] **v2 profile.** `--model eleven_flash_v2` and `eleven_turbo_v2` work in the CLI and the npm package. Script table, reader rules and weights are each checked against v2 clips. The two models share a profile only if their clips agree.
-- [ ] **Live check (exp26).** The finished engine's answers on v2 are heard at least as well as the community's messages on the same library keys. If they fall short, the profile still ships and a follow-up issue says where. A small separate run in the Edward voice reports whether the findings carry over to the voice streams use; it doesn't feed the calibration.
-- [ ] **Artifacts kept.** Every experiment's gitignored artifacts are in the main checkout before its task is marked done, and `workflow.md` makes this a step for all experiments.
+- [x] **Numbers as words.** The tiler also tries a number token's spoken words ("82" → "eighty two"), and `long1` meets its bar with the digits typed as digits.
+- [x] **Listening test (exp23).** Hand-made, current and prototype answers for the seven phrases, plus the probes, on all four Flash/Turbo models at 3 seeds. The write-up says whether v2 is more reliable, by mean score and by spread across seeds, and how predicted and heard scores compare at this length.
+- [x] **Jamo default on v2.5.** Decided from clips: on by default only if long phrases are heard better and the 74 keys of `exp22.keys` no worse.
+- [x] **v2 profile.** `--model eleven_flash_v2` and `eleven_turbo_v2` work in the CLI and the npm package. Script table, reader rules and weights are each checked against v2 clips. The two models share a profile only if their clips agree.
+- [x] **Live check (exp26).** The finished engine's answers on v2 are heard at least as well as the community's messages on the same library keys. If they fall short, the profile still ships and a follow-up issue says where. A small separate run in the Edward voice reports whether the findings carry over to the voice streams use; it doesn't feed the calibration.
+- [x] **Artifacts kept.** Every experiment's gitignored artifacts are in the main checkout before its task is marked done, and `workflow.md` makes this a step for all experiments.
 
 ## Dependencies
 

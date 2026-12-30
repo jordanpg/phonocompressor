@@ -1,7 +1,7 @@
 # Track: Calibrate Flash v2 and Turbo v2, with an exact tiler for long phrases
 
 **ID:** v2-models_20261228
-**Status:** In Progress
+**Status:** Complete
 **Issue:** [#147](https://github.com/jordanpg/phonocompressor/issues/147)
 
 ## Documents
@@ -11,8 +11,8 @@
 
 ## Progress
 
-- Phases: 3/4 complete
-- Tasks: 12/13 complete
+- Phases: 4/4 complete
+- Tasks: 13/13 complete
 
 ## Quick Links
 

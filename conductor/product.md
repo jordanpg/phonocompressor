@@ -37,7 +37,7 @@ Live-chat TTS messages (e.g. Twitch) have a tiny character budget, and no tool f
 
 ## Current status (2026-12-29)
 
-- Phase 0 (harness, reading-model experiment) and Phase 1 (native CLI search) are done. The CLI runs end to end in about 4–12 s per short phrase (release build; 1.5–3 s before it counted graphemes and searched jamo).
+- Phase 0 (harness, reading-model experiment) and Phase 1 (native CLI search) are done. The CLI runs end to end in roughly 2–8 s per short phrase (release build; 1.5–3 s before it counted graphemes).
 - Phase 2 is partly done: an order-5 Kneser-Ney G2P handles unknown words. Reading model N (native readings for v3/v4) is not started.
 - Phase 3 (WASM): the binding is done (`wasm-binding_20261125`, #14): typed `compress()`, CLI parity, a Worker test page, measured in Chrome and Firefox. The Svelte front end is scaffolded (`web-scaffold_20261129`, #88): `web/` does what the test page does, with the engine in a Web Worker; the notices for its bundled JavaScript (#96) and a manual GitHub Pages deploy are done. The engine is the `phonocompressor` npm package (`engine-package_20261213`, #112), which `web/` uses through an aube workspace; 0.1.0 is on npm (#125, 2026-12-16). Its versions and changelog are managed with knope, and Knope Bot's release PR cuts the next releases (`knope-releases_20261216`, #128). The real UI is not started.
 - Three profiles cover five models: `eleven_flash_v2_5` (the default) with `eleven_turbo_v2_5`, `eleven_flash_v2` with `eleven_turbo_v2` (since `v2-models_20261228`, #147), and `eleven_multilingual_v2` (since `multilingual-v2_20261125`, #6). The CLI, the binding and the web tool's model select offer these; other models are rejected.

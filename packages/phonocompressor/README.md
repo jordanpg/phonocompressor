@@ -59,7 +59,7 @@ Each `Guess` has:
 | `closeEnough`             | `score` reaches the model's cut, measured on recorded clips (0.90 on Flash and Turbo). If no guess is close enough, tell the user that no result scores well |
 | `graphemes`, `codepoints` | Its length in each unit                                                                                                                                      |
 
-`ready` resolves to a `Startup` with the engine's version, start-up timings (fetch, compile, decode) and download sizes. A first search takes about 5–13 seconds for a phrase of 8–24 letters, and longer for a sentence. Searching the same phrase again is faster, since the engine caches its pronunciation guesses.
+`ready` resolves to a `Startup` with the engine's version, start-up timings (fetch, compile, decode) and download sizes. A first search takes roughly 3–10 seconds for a phrase of 8–24 letters, and longer for a sentence or on a busy machine. Searching the same phrase again is faster, since the engine caches its pronunciation guesses.
 
 ## Host the data file
 

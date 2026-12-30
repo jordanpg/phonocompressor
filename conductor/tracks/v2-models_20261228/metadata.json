@@ -2,9 +2,9 @@
   "id": "v2-models_20261228",
   "title": "Calibrate Flash v2 and Turbo v2, with an exact tiler for long phrases",
   "type": "feature",
-  "status": "in_progress",
+  "status": "complete",
   "created": "2026-12-29T02:56:33Z",
-  "updated": "2026-12-30T04:29:34Z",
+  "updated": "2026-12-30T04:58:53Z",
   "issue": 147,
   "task_issues": {
     "1.1": 148,
@@ -23,11 +23,11 @@
   },
   "phases": {
     "total": 4,
-    "completed": 3
+    "completed": 4
   },
   "tasks": {
     "total": 13,
-    "completed": 12
+    "completed": 13
   },
   "current_phase": 4,
   "current_task": "4.3",
@@ -45,6 +45,7 @@
     "48bb485: feat(model): finish the Flash v2 and Turbo v2 profile",
     "25d073e: exp: exp26 live check with jamo on, v2 and v2.5, and Edward",
     "359488c: fix(search): keep answers that differ in a capital the model says",
-    "aa5a519: feat(model): search conjoining jamo by default on Flash and Turbo"
+    "aa5a519: feat(model): search conjoining jamo by default on Flash and Turbo",
+    "cb424b8: feat(web): choose the model a search is for"
   ]
 }
