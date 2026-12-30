@@ -89,7 +89,9 @@ Credit estimates (upper bounds: 0.5 × codepoints per clip, rounded up; exp22 wa
   - Deviations: four experiment files, because each generation gets its own profile's answers and an experiment has one voice. The default-script answers are played too, which 4.2 needs, and the community's in the Edward voice.
   - Findings: jamo on is heard 0.20–0.23 better on the long phrases and level on the 74 keys, on all four models. Our answers beat the community's on v2 by 0.07, so no follow-up issue. The findings carry over to the Edward voice. Results in PLAN.md, "exp26 result".
   - For 4.2: v2.5 reads four-digit numbers in pairs too (24 of 24 clips), and with jamo on the search loses the best answer to `132`, which needs no jamo.
-- [ ] Task 4.2: Set the jamo default for v2.5 and v2 from exp26: on only if long phrases are heard better and the 74 keys no worse. `phono eval` and search times before and after; change file. ([#157](https://github.com/jordanpg/phonocompressor/issues/157))
+- [~] Task 4.2: Set the jamo default for v2.5 and v2 from exp26: on only if long phrases are heard better and the 74 keys no worse. `phono eval` and search times before and after; change file. ([#157](https://github.com/jordanpg/phonocompressor/issues/157))
+  - Done: on by default on Flash and Turbo, v2 and v2.5; off on Multilingual v2. Library means 0.9806 → 0.9913 (v2.5) and 0.9823 → 0.9909 (v2), no answer predicted lower. Searches take 1.15–1.4× as long as with jamo off, and less time than before the track.
+  - Also fixed: a shorter answer that differs only in a capital the model says no longer replaces the better one (`132`), and v2.5 reads four-digit numbers in pairs. Results in PLAN.md, "Jamo on by default".
 - [ ] Task 4.3: Integration and docs: a v2 case in the package's parity test, a model select in the web tool (it has none today), a change file, and PLAN.md, README, package README, product.md, tech-stack.md and the conductor index. ([#158](https://github.com/jordanpg/phonocompressor/issues/158))
 
 ### Verification

@@ -182,8 +182,10 @@ const FLASH_READER: ReaderParams = ReaderParams {
     // exp2–exp5 heard the digit in 5 of 10 clips with a number glued to letters (`3the`,
     // `2eut`). Plural `2s` was read both times.
     glued_number_drop: 1.0,
-    // Not measured: no clip has a four-digit number on its own.
-    four_digit_pairs: false,
+    // exp24–exp26: "1984", "1900", "2024" and "i have 1500 cats" are read in pairs ("nineteen
+    // eighty four", "fifteen hundred"), "2005" and "3000" in full: one text each, 4 of 4 clips on
+    // Flash and Turbo v2 and 4 of 4 on v2.5.
+    four_digit_pairs: true,
     // exp9: `&` → "and". `@` between words → "at" in 11 of 14 harness clips (clips-all9);
     // at the end of a text it was silent.
     symbol_words: crate::chunks::SYMBOL_WORDS,
@@ -249,10 +251,6 @@ pub static FLASH_V2: ModelProfile = ModelProfile {
         // normalization writes it out) and a digit inside a run, `8i2`, ×6. Flash v2.5 drops
         // about half.
         glued_number_drop: 0.0,
-        // exp24, exp25: "1984" is "nineteen eighty four", "1900" "nineteen hundred", "2024"
-        // "twenty twenty four" and "i have 1500 cats" "fifteen hundred", but "2005" and "3000" are
-        // read in full: one text each, 4 of 4 clips.
-        four_digit_pairs: true,
         // `@` inside a run of other scripts, which is how the search uses it, was never "at": 0
         // of 20 clips in 5 texts (`chuxdung@joMama` "Dunga Joe Mama"; v2.5 says "dung at Joe
         // Mama"). Only between plain letters does the normalization write it out (`look@me` "look
@@ -290,6 +288,8 @@ pub static MULTILINGUAL_V2: ModelProfile = ModelProfile {
         // exp11–exp13: a digit glued to letters was read in 11 of 12 clips (`3the` "three the"
         // ×2, `3ᕞ ጔ` "three the gwee"), the 12th unclear. Flash dropped it in about half.
         glued_number_drop: 0.1,
+        // Not measured: no clip has a four-digit number on its own.
+        four_digit_pairs: false,
         // `@` was never read "at": 0 of 14 clips across 7 texts, against most mid-phrase clips
         // on Flash (11 of 14 between words: `chuxdung@joMama` "dung at Joe Mama" there,
         // "Dunga Joe Mama" here).
@@ -351,8 +351,10 @@ fn multilingual_v2_scripts(s: Script) -> ScriptProfile {
             risk: 0.02,
             ..flash_v2_5_scripts(s)
         },
+        // Off by default: heard on this model only in exp11–exp13's messages.
         Ethiopic | HangulJamo => ScriptProfile {
             risk: 0.0,
+            default_on: false,
             ..flash_v2_5_scripts(s)
         },
         CombiningLatin | CombiningLatinSupplement => ScriptProfile {
@@ -398,8 +400,8 @@ fn flash_v2_scripts(s: Script) -> ScriptProfile {
 ///   on exp1–exp16's 1764 clips puts Katakana and Hiragana at 0 per codepoint (0.03 before) and
 ///   syllabics at 0.01 (0.05). Set from each cross-validation fold's training clips, these three
 ///   raise held-out within-phrase ranking from 76.4% to 77.2% with the weights below.
-/// - Ethiopic, Canadian syllabics and conjoining Hangul jamo were misread often (mean outcome
-///   0.59, 0.69 and 0.64 across clips vs 0.76–0.80 for Hangul, Latin, Yi), and Runic came out
+/// - Ethiopic and Canadian syllabics were misread often (mean outcome 0.59 and 0.69 across clips
+///   vs 0.76–0.80 for Hangul, Latin, Yi), and Runic came out
 ///   silent or as "Yeah." (exp0 `ᚠ`), so they are off by default.
 /// - Devanagari (exp0: `क` → "ka") and Cyrillic are read natively, except the Cyrillic number
 ///   signs (`҈` → "*100.000*").
@@ -411,9 +413,9 @@ fn flash_v2_scripts(s: Script) -> ScriptProfile {
 ///   drops every letter of the supplement (U+1DD3–1DF4, 0 of 136 clips said), so it is
 ///   [`ScriptReading::Dropped`].
 /// - Conjoining jamo (exp22): a decomposed syllable gives the same audio as the precomposed
-///   one, and the fit puts their risk at −0.020 (−0.036 to −0.004), so 0. They stay off by
-///   default: with them on, grapheme-mode answers were heard no better (+0.005). That was with
-///   a spelled tiler that lost some spellings, since fixed (#122); not heard again yet.
+///   one, and the fit puts their risk at −0.020 (−0.036 to −0.004), so 0. On by default since
+///   exp26 (#157): with them on, long phrases in 6 graphemes are heard 0.20–0.23 better on all
+///   four Flash and Turbo models, and the 74 library phrases the same (−0.001 to +0.005).
 fn flash_v2_5_scripts(s: Script) -> ScriptProfile {
     use Script::*;
     use ScriptReading::*;
@@ -431,8 +433,7 @@ fn flash_v2_5_scripts(s: Script) -> ScriptProfile {
         Devanagari | Cyrillic => (Native, 0.1),
         Other => (Unmeasured, 0.1),
     };
-    let default_on =
-        reading == Transliterated && !matches!(s, Ethiopic | Ucas | HangulJamo | Runic);
+    let default_on = reading == Transliterated && !matches!(s, Ethiopic | Ucas | Runic);
     ScriptProfile {
         reading,
         risk,
@@ -517,9 +518,9 @@ mod tests {
         // exp23: a digit before letters was read in 12 of 12 clips.
         let p = for_model("eleven_flash_v2").unwrap();
         assert_eq!(p.reader.glued_number_drop, 0.0);
-        // exp24, exp25: "1984" is "nineteen eighty four". Not measured on the others.
+        // exp24–exp26: "1984" is "nineteen eighty four". Not measured on Multilingual v2.
         assert!(p.reader.four_digit_pairs);
-        assert!(!FLASH_V2_5.reader.four_digit_pairs);
+        assert!(FLASH_V2_5.reader.four_digit_pairs);
         assert!(!MULTILINGUAL_V2.reader.four_digit_pairs);
         // exp24, exp25: `@` inside a run is never "at" (0 of 20 clips), unlike on v2.5.
         assert_eq!(p.reader.symbol_word('@'), None);
@@ -610,5 +611,8 @@ mod tests {
             !p.script(Script::Ucas).default_on,
             "syllabics stay off by default"
         );
+        // exp26: on, long phrases are heard far better and short ones the same, on v2 too.
+        assert!(p.script(Script::HangulJamo).default_on);
+        assert!(FLASH_V2.script(Script::HangulJamo).default_on);
     }
 }

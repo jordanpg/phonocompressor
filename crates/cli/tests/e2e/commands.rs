@@ -74,7 +74,8 @@ fn four_digit_numbers_read_as_the_model_does() {
         run.line("reads: ").expect("a reads line").to_string()
     };
     assert!(reads("eleven_flash_v2").contains("nineteen["));
-    assert!(reads("eleven_flash_v2_5").contains("thousand["));
+    assert!(reads("eleven_flash_v2_5").contains("nineteen["));
+    assert!(reads("eleven_multilingual_v2").contains("thousand["));
 }
 
 #[test]

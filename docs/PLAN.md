@@ -2425,8 +2425,8 @@ How the search uses it:
   graphemes, then fewer codepoints. Codepoint mode keeps 0.005 per codepoint.
 - **Scripts** (exp22, see "exp22 result"): the main combining Latin block is on by default on
   Flash/Turbo v2.5 (risk 0.01). The supplement (U+1DD3–1DF4) is never said, so the search never
-  uses it. Conjoining jamo have no risk but stay off by default. Multilingual v2 hasn't been
-  measured on either.
+  uses it. Conjoining jamo have no risk, and are on by default on Flash and Turbo, v2 and v2.5,
+  since exp26 (#157). Multilingual v2 hasn't been measured on either.
 
 **Results.** `phono eval` on the library, predicted fidelity (default scripts, Flash v2.5):
 
@@ -2567,8 +2567,8 @@ Multilingual v2), and these letters count towards the edit limit.
 - At 6 graphemes with the default scripts: `17 cats` 0.846 → 0.994, `mp3 player` 0.830 → 0.949,
   `top 10 anime betrayals` 0.717 → 0.956, `i am 100% real` 0.812 → 0.911.
 - A year is still long: `1984` is read "one thousand nine hundred eighty four", as the reader has
-  it, so `it is 1984 again` stays at 0.560 in 6 graphemes and needs 8 for 0.847 (jamo on). Whether
-  ElevenLabs says "nineteen eighty four" hasn't been checked.
+  it, so `it is 1984 again` stays at 0.560 in 6 graphemes and needs 8 for 0.847 (jamo on). (Flash
+  and Turbo say "nineteen eighty four", exp24–exp26, and the reader now does too: see below.)
 
 ### Provisional v2 profile (#152, 2026-12-29)
 
@@ -2616,9 +2616,9 @@ Two things about how v2 reads changed; everything else measured stays as it was.
 - **Four-digit numbers are read in pairs** (`ReaderParams::four_digit_pairs`): "nineteen eighty
   four", "fifteen hundred", "twenty twenty four", but "two thousand five" and "three thousand". The
   phrase's numbers follow the same rule, so they are also spelled that way: `back in 1984` finds
-  0.865 in 6 graphemes. `1905` "nineteen oh five" and `1066` "ten sixty six" are assumed. v2.5 and
-  Multilingual v2 keep "one thousand nine hundred eighty four" until they are measured, which is
-  probably wrong for them too (a probe for exp26).
+  0.865 in 6 graphemes. `1905` "nineteen oh five" and `1066` "ten sixty six" are assumed. v2.5
+  does the same (exp26, #157). Multilingual v2 keeps "one thousand nine hundred eighty four" until
+  it is measured, which is probably wrong for it too.
 - **`@` is not "at" inside a run:** 0 of 20 v2 clips (5 texts), where v2.5 says it nearly every time.
   `chuxdung@joMama` comes out as "Dunga Joe Mama". Between plain letters (`look@me`) ElevenLabs'
   normalization writes "at" for v2, but the search puts it between other scripts, so v2's reader
@@ -2662,6 +2662,50 @@ the same 298 answers as before.
 
 `calibrate --fit-risks` also learned which exp23 and exp25 cases are our answers: it had counted them
 as community messages and probes.
+
+### Jamo on by default (#157, 2026-12-29)
+
+`hangul-jamo` is a default script on Flash and Turbo, v2 and v2.5, because exp26 met both of its
+conditions: long phrases are heard 0.20–0.23 better and the 74 keys the same. It stays off on
+Multilingual v2, where grapheme answers with it haven't been heard. `--scripts` (or
+`allowedScripts`) without it gives the old set.
+
+`phono eval` over the 298, before → after:
+
+| | mean | at or above the community's | answers changed | predicted lower |
+|---|---|---|---|---|
+| Flash v2.5 | 0.9806 → 0.9913 | 294 → 296 | 237 | 0 |
+| Flash v2 | 0.9823 → 0.9909 | 294 → 296 | 237 | 0 |
+| Flash v2.5, counting codepoints | 0.9556 → 0.9598 | 287 → 288 | 84 | 0 |
+| Multilingual v2 | 0.9451 | 287 | 0 | 0 |
+
+exp26 heard no gain on short phrases, so the higher means there are not a gain to expect.
+Codepoint mode gets the jamo that stand for several letters. Those answers weren't played.
+
+Seconds per search, Flash v2.5 (three side by side on one machine; best of two up to 31 letters,
+one run for the longer ones):
+
+| letters | before the track | jamo off | jamo on (now the default) |
+|---|---|---|---|
+| 8 | 6.00 | 3.54 | 4.71 |
+| 14 | 10.30 | 6.22 | 7.15 |
+| 23 | 10.80 | 7.42 | 9.17 |
+| 31 | 13.59 | 8.27 | 11.28 |
+| 40 | 22.22 | 10.48 | 14.48 |
+| 61 | 17.21 | 10.97 | 14.82 |
+
+Two fixes came with it:
+
+- **Answers that differ only in case are no longer all the same answer.** The search kept the
+  shortest of those, but a capital that ends a word is read as its letter's name: `노 리ᇫ` "no riZ"
+  (3 graphemes, 0.793) replaced `노 리z` "no riz" (4, 1.000), so `132` lost its best answer. Now
+  they count as the same only if the reader says them alike (`reading::reading_key`). With the old
+  scripts this changes 2 of the 298. Three answers (`ub59cc996`, `ub2f0ea65`, `u0e0888f4`) now write
+  a word's "a" as `吖` "A " at the end of the one before, which was "a" in all 8 clips on record that
+  do it (4 texts, Flash v2.5). The jamo read as a capital `Z`, `N` or `U` are mostly unheard:
+  only `ᅙ` "Q" and `ᆢ` "UU" have been in a clip.
+- **v2.5 reads four-digit numbers in pairs,** as v2 does. The reader's words for exp26's six number
+  phrases are now what all 24 clips said.
 
 ## Data and licenses
 

@@ -140,8 +140,8 @@ struct Cli {
     model: String,
     /// Also search scripts the model's profile leaves off by default.
     ///
-    /// On Flash v2.5 these are Ethiopic, Canadian syllabics, conjoining Hangul jamo and Runic,
-    /// which it reads unreliably.
+    /// On Flash and Turbo, v2 and v2.5, these are Ethiopic, Canadian syllabics and Runic, which
+    /// they read unreliably.
     #[arg(long, global = true, help_heading = "Global options")]
     all_scripts: bool,
     /// Search only these scripts (comma-separated, e.g. `latin,hangul,yi`).

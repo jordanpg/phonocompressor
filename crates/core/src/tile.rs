@@ -1001,8 +1001,9 @@ mod tests {
         let out = |p, m| spelled_out(p, &[], m);
         let v2 = crate::model::for_model("eleven_flash_v2").unwrap();
         assert_eq!(out("in 1984", v2), out("in nineteen eighty four", v2));
+        assert_eq!(letters("1984", &FLASH_V2_5), "nineteeneightyfour".len());
         assert_eq!(
-            letters("1984", &FLASH_V2_5),
+            letters("1984", &MULTILINGUAL_V2),
             "onethousandninehundredeightyfour".len()
         );
     }
