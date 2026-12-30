@@ -25,9 +25,10 @@ fn check(
     assert!(guesses.len() <= top, "{} results, top {top}", guesses.len());
     let mut readings = HashSet::new();
     for g in guesses {
-        // Strings that transliterate alike read alike; the search keeps only the first.
+        // Strings that transliterate alike read alike, unless a capital is said as a letter; the
+        // search keeps only the first.
         assert!(
-            readings.insert(g.latin.to_lowercase()),
+            readings.insert((g.latin.to_lowercase(), g.phones.clone())),
             "{g:?}: a second string reading {:?}",
             g.latin
         );
@@ -104,6 +105,26 @@ fn multilingual_defaults() {
     for phrase in ["you and me at home", "good morning everyone"] {
         check_defaults(phrase, "eleven_multilingual_v2");
     }
+}
+
+#[test]
+#[ignore = "needs phono.bin: mise run //crates/cli:e2e"]
+fn flash_v2_defaults() {
+    for model in ["eleven_flash_v2", "eleven_turbo_v2"] {
+        check_defaults("bad dream", model);
+    }
+    check_defaults("shipping is free", "eleven_flash_v2");
+}
+
+#[test]
+#[ignore = "needs phono.bin: mise run //crates/cli:e2e"]
+fn a_symbol_the_model_skips_is_still_in_the_phrase() {
+    // Flash v2 doesn't say `@` inside a run, so the search spells "at".
+    for g in check_defaults("me @ you", "eleven_flash_v2") {
+        assert!(!g.latin.contains('@'), "{g:?}");
+    }
+    let best = |phrase| check_defaults(phrase, "eleven_flash_v2").remove(0).text;
+    assert_eq!(best("me @ you"), best("me at you"));
 }
 
 #[test]
@@ -239,6 +260,19 @@ fn familiar_phrases_get_a_close_enough_answer() {
             guesses[0]
         );
     }
+}
+
+/// `노 리ᇫ` "no riZ" is a grapheme shorter than `노 리z` but says the letter's name: it must not
+/// stand in for it (exp26).
+#[test]
+#[ignore = "needs phono.bin: mise run //crates/cli:e2e"]
+fn a_capital_that_is_heard_is_another_answer() {
+    let top = &compress("no rizz", &[])[0];
+    assert_eq!(
+        (top.text.as_str(), top.latin.as_str()),
+        ("노 리z", "no riz")
+    );
+    assert!(top.score > 0.99, "{top:?}");
 }
 
 #[test]

@@ -1,6 +1,7 @@
 <script lang="ts">
   import type { CountUnit, Guess } from "phonocompressor";
   import { secs } from "./format";
+  import { modelName } from "./models";
 
   interface Props {
     /** Best first, as the engine returned them. */
@@ -9,9 +10,11 @@
     ms: number;
     /** The unit the search counted its budget in. */
     count: CountUnit;
+    /** The id of the model the search was for. */
+    model: string;
   }
 
-  let { guesses, ms, count }: Props = $props();
+  let { guesses, ms, count, model }: Props = $props();
 
   /**
    * The binding's codepoint cap (`maxCodepoints`, which the form leaves at its default). Counting
@@ -31,7 +34,7 @@
     const none = guesses.some((g) => g.closeEnough)
       ? ""
       : " No string within the budget scores well. Try a higher budget or a shorter phrase.";
-    return `${guesses.length} guesses in ${secs(ms)}.${none}`;
+    return `${guesses.length} guesses for ${modelName(model)} in ${secs(ms)}.${none}`;
   });
 </script>
 

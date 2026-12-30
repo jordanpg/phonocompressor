@@ -257,6 +257,7 @@ mise run //tools:credits
 mise run //tools:synth <exp>                 # dry run: estimated cost
 mise run //tools:transcribe <exp>
 mise run //tools:report <exp>
+mise run //tools:keep <exp>                  # copy its gitignored files to the main checkout
 
 # Harness (spends credits: ask first)
 mise run //tools:synth <exp> --spend
@@ -269,8 +270,9 @@ An experiment is its own task (or track), with an `expN: …` issue. It is done 
 1. `tools/experiments/expN.toml` exists with a `max_credits` cap.
 2. The dry run's estimate has been shown to the user and they approved spending.
 3. Clips are synthesized, transcribed and reported (`tools/results/expN.md`).
-4. PLAN.md has a dated write-up: setup, credits spent, results table, and what it decided.
-5. The issue is closed with the headline numbers and a pointer to the PLAN.md section. Keep the audio and sample messages out of the issue.
+4. Its gitignored files are in the main checkout: `mise run //tools:keep expN`. Case files, exported answers, clips files and reports are written per worktree and are lost when it is deleted; they hold sample text, so they are never committed. The task finds the files `expN.toml` names, those under `data/generated/` with `expN` in their name, and the report. Name any others after the experiment, e.g. `mise run //tools:keep exp13 data/generated/clips-mv2.tsv`. It never overwrites a file that differs: it lists those and fails, for you to compare. Run it again if a file changes later.
+5. PLAN.md has a dated write-up: setup, credits spent, results table, and what it decided.
+6. The issue is closed with the headline numbers and a pointer to the PLAN.md section. Keep the audio and sample messages out of the issue.
 
 ## Workflow diagram
 

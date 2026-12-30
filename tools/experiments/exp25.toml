@@ -1,0 +1,61 @@
+name = "exp25"
+description = """
+How do the English-only v2 models (Flash v2, Turbo v2) read our own answers (#154)? The community's
+messages for the same 74 keys are heard at 0.778 on both (exp24). Clips to calibrate the v2 profile
+on (#155): several different answers per phrase, most with v2.5 clips to compare with. Cases:
+1. exp22's answers for the 74 library entries in exp22.keys: codepoint mode, grapheme mode, and
+   grapheme mode with hangul-jamo. The files were rebuilt from the cache's metadata, and from the
+   engine of the time where a text had no label; every text has exp22's v2.5 clips. Its
+   combining-latin-supplement arm is left out: ElevenLabs drops those letters (exp22, exp23).
+2. The current engine's answers from the provisional v2 profile (grapheme mode, default scripts).
+   Only those that differ from exp22's are new texts.
+3. Number probes: exp24 heard "1984" as a year, which the reader doesn't expect, and U+0482 "1000"
+   glued to a word right in 2 of 4 clips.
+A text that repeats an earlier arm's or exp24's (the community's message) isn't played again. The
+case files hold the library's phrases, so they are gitignored. Same voice and seeds as exp1.
+"""
+# Stand-in for "weeb" (Edward), kept so results compare with exp0–exp24.
+voice_id = "pNInz6obpgDQGcFmaJgB"
+models = ["eleven_flash_v2", "eleven_turbo_v2"]
+seeds = [1, 2]
+max_credits = 3000
+cases_from = [
+    "data/generated/exp25-exp22-codepoints.json",
+    "data/generated/exp25-exp22-graphemes.json",
+    "data/generated/exp25-exp22-jamo.json",
+    "data/generated/exp25-new.json",
+]
+cases_exclude = "sample/library.json"
+cases_keys = "tools/experiments/exp22.keys"
+
+[[cases]]
+id = "thousand_space"
+text = "\u0482 cats"
+target = "one thousand cats"
+t = "*1000* cats"
+[[cases]]
+id = "thousand_mid"
+text = "my\u0482cats"
+target = "my one thousand cats"
+t = "my*1000*cats"
+[[cases]]
+id = "num_1900"
+text = "back in 1900"
+t = "back in 1900"
+note = "No target on the num_ probes: they ask how the number is read."
+[[cases]]
+id = "num_2005"
+text = "it is 2005 again"
+t = "it is 2005 again"
+[[cases]]
+id = "num_2024"
+text = "it is 2024 again"
+t = "it is 2024 again"
+[[cases]]
+id = "num_1500"
+text = "i have 1500 cats"
+t = "i have 1500 cats"
+[[cases]]
+id = "num_3000"
+text = "it is 3000 again"
+t = "it is 3000 again"

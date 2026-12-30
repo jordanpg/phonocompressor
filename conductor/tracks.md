@@ -11,6 +11,7 @@
 | [x] | [grapheme-count_20261212](./tracks/grapheme-count_20261212/index.md) | [Count the budget in grapheme clusters](https://github.com/jordanpg/phonocompressor/issues/98) | 2026-12-12 | 2026-12-13 |
 | [x] | [engine-package_20261213](./tracks/_archive/engine-package_20261213/index.md) | [Extract the engine into the phonocompressor npm package](https://github.com/jordanpg/phonocompressor/issues/112) | 2026-12-13 | 2026-12-16 |
 | [x] | [knope-releases_20261216](./tracks/_archive/knope-releases_20261216/index.md) | [Manage the engine package's versions and changelog with knope](https://github.com/jordanpg/phonocompressor/issues/128) | 2026-12-16 | 2026-12-17 |
+| [x] | [v2-models_20261228](./tracks/v2-models_20261228/index.md) | [Calibrate Flash v2 and Turbo v2, with an exact tiler for long phrases](https://github.com/jordanpg/phonocompressor/issues/147) | 2026-12-28 | 2026-12-29 |
 
 <!-- Tracks registered by /conductor:new-track -->
 

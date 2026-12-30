@@ -11,7 +11,7 @@ This applies to the README, `docs/PLAN.md`, CLI output and the web tool alike. T
 | Context | Tone | Example |
 |---|---|---|
 | Results | State what was measured | "Whisper similarity 0.900 vs. community 0.847 (exp7, 34 phrases, 2 seeds)." |
-| Limits | Say it once, plainly | "Only `eleven_flash_v2_5` is calibrated. Other models are rejected." |
+| Limits | Say it once, plainly | "Only ElevenLabs' Flash, Turbo and Multilingual v2 models are calibrated. Other models are rejected." |
 | CLI errors | What failed, then how to fix it | ``data/generated/phono.bin: No such file or directory (os error 2) (run `mise run data`)`` |
 | Web tool, no good result | Honest, with a next step | "No string under 6 codepoints scores well. Try a higher budget or a shorter phrase." |
 | Uncertainty | Name it, don't hide it | "TTS output varies between runs, so these are the top 5 guesses." |
@@ -70,7 +70,7 @@ Only permissively licensed code and data ships (in the WASM bundle, on GitHub Pa
 
 ### 5. Support diverse models and providers
 
-Only ElevenLabs Flash v2.5 is calibrated today, but nothing in the design should assume it is the only target.
+Only five ElevenLabs models are calibrated today, but nothing in the design should assume it is the only target.
 
 - **Do:** Keep everything model-specific (script readings and risks, character preferences, reader constants, fitted weights) in a `ModelProfile`, not in module constants.
 - **Do:** Keep target phones, phone distance and search model-independent.

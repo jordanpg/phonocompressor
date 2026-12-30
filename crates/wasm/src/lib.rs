@@ -25,7 +25,8 @@ use wasm_bindgen::prelude::*;
 #[derive(Tsify, Deserialize, Default, Debug)]
 #[serde(rename_all = "camelCase")]
 pub struct CompressOptions {
-    /// ElevenLabs model id. Default: `eleven_flash_v2_5`.
+    /// ElevenLabs model id: `eleven_flash_v2_5` (the default), `eleven_turbo_v2_5`,
+    /// `eleven_flash_v2`, `eleven_turbo_v2` or `eleven_multilingual_v2`.
     #[tsify(optional)]
     pub model: Option<String>,
     /// The budget in `count`'s unit, spaces included: a whole number. Default: 6.
@@ -84,7 +85,7 @@ pub struct Guess {
     /// Predicted fidelity to the phrase, 0–1. Results are ranked by it.
     pub score: f32,
     /// `score` reaches the model's close-enough cut, measured on its harness clips (0.90 on
-    /// Flash v2.5). When no guess is close enough, tell the user no result scores well.
+    /// Flash and Turbo). When no guess is close enough, tell the user no result scores well.
     pub close_enough: bool,
     /// Its length in graphemes, as the chat counts it.
     pub graphemes: usize,

@@ -9,13 +9,13 @@ Turn an English phrase into a **very short string of Unicode characters** that s
 
 Either way, a result never has more than 500 codepoints (`--max-codepoints`).
 
-For example, "hundred thousand apartments" can be written as `҈㌀s` (3 characters in either unit): `҈` reads as "*100.000*", `㌀` reads as "apartment", and `s` pluralizes it. Counting graphemes, combining Latin letters ride on the character before them for free: "where is the skip button" in 6 graphemes is `wͪͤͬͤ잇ͭͪͣs킾붙톤` (13 codepoints; `wͪͤͬͤ` reads "where"), against `趰잇咜싶붙탄` in 6 codepoints.
+For example, "hundred thousand apartments" can be written as `҈㌀s` (3 characters in either unit): `҈` reads as "*100.000*", `㌀` reads as "apartment", and `s` pluralizes it. Counting graphemes, combining Latin letters ride on the character before them for free: "where is the skip button" can be written in 6 graphemes as `wͪͤͬͤ잇ͭͪͣs킾붙톤` (13 codepoints; `wͪͤͬͤ` reads "where"), against `趰잇咜싶붙탄` in 6 codepoints.
 
 This project searches for short strings of exotic characters whose TTS reading lands on the intended sound. (It was built for short messages read aloud by a TTS in a live chat, hence the small default budget.)
 
 ## How it works
 
-ElevenLabs' Flash v2.5 and Turbo v2.5, and for most scripts Multilingual v2, don't read unfamiliar scripts in their native language. They **transliterate** each character into Latin letters (a table equivalent to Python's [`unidecode`](https://pypi.org/project/Unidecode/); we build ours from Rust's [`deunicode`](https://crates.io/crates/deunicode)), then read the result as English spelling. `딧잇` becomes "dis·is" and is read as "this is"; `㌀` becomes "apartment". The engine exploits that:
+ElevenLabs' Flash and Turbo models (v2 and v2.5), and for most scripts Multilingual v2, don't read unfamiliar scripts in their native language. They **transliterate** each character into Latin letters (a table equivalent to Python's [`unidecode`](https://pypi.org/project/Unidecode/); we build ours from Rust's [`deunicode`](https://crates.io/crates/deunicode)), then read the result as English spelling. `딧잇` becomes "dis·is" and is read as "this is"; `㌀` becomes "apartment". The engine exploits that:
 
 ```
 English phrase
@@ -31,7 +31,7 @@ top-N strings with scores
 - **Phone distance** uses [Phoible](https://phoible.org/) feature vectors, with a weighted edit distance that cares about stress and position.
 - **Reader** models how the TTS turns a Latin string into sounds: dictionary lookup, word splitting of run-together pseudo-words, initialisms, number words.
 - **Scorer** weights are fitted offline against real ElevenLabs clips (`phono fit`), including per-script risk and a spelling-closeness term so results stay recognizable as words.
-- **Model profiles** (`crates/core/src/model.rs`) hold everything that depends on the TTS model. Two are calibrated: `eleven_flash_v2_5` (the default, which also covers `eleven_turbo_v2_5`) and `eleven_multilingual_v2`. Other models are rejected until they get a profile.
+- **Model profiles** (`crates/core/src/model.rs`) hold everything that depends on the TTS model. Three are calibrated, for five models: `eleven_flash_v2_5` (the default) and `eleven_turbo_v2_5`, `eleven_flash_v2` and `eleven_turbo_v2`, and `eleven_multilingual_v2`. Other models are rejected until they get a profile.
 
 Output is non-deterministic on the TTS side, so the engine returns the top N guesses rather than one answer.
 
@@ -39,16 +39,17 @@ The full design, experiment write-ups and decision history are in [`docs/PLAN.md
 
 ## Status
 
-The native CLI works end to end (about 1.5–3 s per phrase in release). The browser binding (`crates/wasm`) works too: it returns the same guesses as the CLI and runs in Chrome and Firefox, about 0.4 s to start and 2–6 s for a first search (see PLAN.md, Phase 3). The npm package `phonocompressor` (`packages/phonocompressor`) wraps it in a Web Worker client for any web page, published on npm. The web front end (`web/`, Svelte + Vite) is scaffolded on that package: it does what the binding's test page does, with the engine in a Web Worker. Its real UI is not built yet; `.github/workflows/pages.yml` deploys it to GitHub Pages on a manual run.
+The native CLI works end to end (roughly 2–8 s for a short phrase in release). The browser binding (`crates/wasm`) works too: it returns the same guesses as the CLI and runs in Chrome and Firefox, about 0.5 s to start and roughly 3–10 s for a first search (see PLAN.md, Phase 3). The npm package `phonocompressor` (`packages/phonocompressor`) wraps it in a Web Worker client for any web page, published on npm. The web front end (`web/`, Svelte + Vite) is scaffolded on that package: it does what the binding's test page does, plus a choice of model, with the engine in a Web Worker. Its real UI is not built yet; `.github/workflows/pages.yml` deploys it to GitHub Pages on a manual run.
 
-**Scope today:** the engine targets two ElevenLabs models, each calibrated against its own recorded output:
+**Scope today:** the engine targets five ElevenLabs models with three profiles, each calibrated against its own recorded output:
 
 - `eleven_flash_v2_5` (the default, and `eleven_turbo_v2_5`, which behaves the same);
+- `eleven_flash_v2` and `eleven_turbo_v2`, the English-only models. They read Cyrillic and Devanagari by transliteration, so the search uses those too; they say every digit glued to letters; and they don't read `@` as "at" between other scripts. Our answers are heard about as well as on v2.5;
 - `eleven_multilingual_v2` (`--model eleven_multilingual_v2`). It reads kana, Cyrillic and Devanagari natively, so the search doesn't use them; it doesn't read `@` as "at"; and it reads digits glued to letters. It is noisier than Flash: on the same texts it is heard about 0.07 less accurately, whoever wrote them.
 
 The CLI rejects models without a calibrated profile. Model-specific settings are kept in a `ModelProfile`, so more ElevenLabs models can be added by probing and calibrating them. Other TTS providers might be supported someday, but nothing in the repo does that yet, and it would need its own measurement work, not just a new profile.
 
-Against a set of hand-made reference messages (34 samples, Whisper transcripts of real ElevenLabs output), the current engine matches or beats them on sound and word intelligibility on both models; see PLAN.md for the numbers and for known failure modes (voicing swaps, ambiguous spellings, rare scripts).
+Against a set of hand-made reference messages (34 samples, Whisper transcripts of real ElevenLabs output), the engine matches or beats them on sound and word intelligibility on Flash v2.5 and Multilingual v2, and on 74 library messages (including those 34) it beats them on Flash and Turbo v2 too. Whole sentences of up to about 60 letters fit 6 graphemes, thanks to conjoining Hangul jamo, which the search uses by default on Flash and Turbo; see PLAN.md for the numbers and for known failure modes (voicing swaps, ambiguous spellings, rare scripts).
 
 ## Layout
 
@@ -108,7 +109,7 @@ mise run phono fit                  # fit scorer weights with cross-validation
 
 `eval` reads `sample/library.json`, the community message library (gitignored; `mise run //tools:fetch-library` writes it, with the library URL from fnox). It also summarizes the 34 hand-picked messages that exp1–exp10 used (`tools/library-keys.tsv`). `--subset <keys>` scores only some entries, and `eval sample/messages.json` still reads the old file. `calibrate` and `fit` need clips exported by the harness.
 
-Each model profile has a close-enough cut on predicted fidelity, set from its clips: 0.90 on Flash v2.5, 0.88 on Multilingual v2. On exp1–exp16, Whisper heard 88% of Flash answers predicted at 0.90 or more well (similarity ≥ 0.8), and 38% of those below. `compress` says so when no guess reaches the cut, and `--json` marks each guess with `closeEnough`. `calibrate` prints the table the cut comes from (`--heard-well` sets the Whisper level).
+Each model profile has a close-enough cut on predicted fidelity, set from its clips: 0.90 on Flash and Turbo, 0.88 on Multilingual v2. On exp1–exp16, Whisper heard 88% of Flash answers predicted at 0.90 or more well (similarity ≥ 0.8), and 38% of those below; on Flash and Turbo v2 it was 70% and 38%. `compress` says so when no guess reaches the cut, and `--json` marks each guess with `closeEnough`. `calibrate` prints the table the cut comes from (`--heard-well` sets the Whisper level).
 
 ### WASM binding
 
@@ -123,7 +124,7 @@ engine.compress("bad dream", { budget: 6, topN: 10 });
 // → [{ text, latin, phones, score, closeEnough, graphemes, codepoints }, …]
 ```
 
-Options: `model` (default `eleven_flash_v2_5`), `budget` (default 6), `count` (the budget's unit, `"graphemes"` or `"codepoints"`, default `"graphemes"`), `maxCodepoints` (a cap in either unit, default 500), `topN` (default 10) and `allowedScripts` (names such as `latin`, `hangul`, `yi`; default: the model's default scripts). The numbers take what `phono compress`'s flags take: any whole number, 0 or more. Invalid input throws an `Error` that says what to change. When no guess has `closeEnough`, no string within the budget scores well, and the page should say so. The TypeScript types are generated into `phono_wasm.d.ts`.
+Options: `model` (any calibrated model's id, default `eleven_flash_v2_5`), `budget` (default 6), `count` (the budget's unit, `"graphemes"` or `"codepoints"`, default `"graphemes"`), `maxCodepoints` (a cap in either unit, default 500), `topN` (default 10) and `allowedScripts` (names such as `latin`, `hangul`, `yi`; default: the model's default scripts). The numbers take what `phono compress`'s flags take: any whole number, 0 or more. Invalid input throws an `Error` that says what to change. When no guess has `closeEnough`, no string within the budget scores well, and the page should say so. The TypeScript types are generated into `phono_wasm.d.ts`.
 
 ```sh
 mise run //crates/wasm:build     # target/wasm-pkg: .wasm, JS glue, .d.ts, third-party notices
@@ -172,9 +173,9 @@ The build (`web/dist`) works from any path, such as `/phonocompressor/` on GitHu
 
 The harness synthesizes candidates through ElevenLabs and transcribes them locally. It is built to fit the **free tier** (10,000 credits/month); synthesized clips are cached, so nothing is paid for twice.
 
-Cost per clip is `ceil(codepoints × model multiplier)`, so it follows the codepoint budget directly. Flash v2.5 bills at 0.5× on the API, and each request rounds up to a whole credit:
+Cost per clip is `ceil(codepoints × model multiplier)`, so it follows the codepoint budget directly. Flash and Turbo bill at 0.5× on the API, and each request rounds up to a whole credit:
 
-| Codepoints in the clip | Credits (Flash v2.5) |
+| Codepoints in the clip | Credits (Flash, Turbo) |
 |---|---|
 | 1–2 | 1 |
 | 3–4 | 2 |
@@ -190,6 +191,7 @@ mise run //tools:synth exp9            # dry run: estimated cost of uncached cli
 mise run //tools:synth exp9 --spend    # actually synthesize
 mise run //tools:transcribe exp9       # local Whisper + wav2vec2 (no credits)
 mise run //tools:report exp9           # → tools/results/exp9.md
+mise run //tools:keep exp9             # copy its gitignored files to the main checkout
 mise run //tools:export                # clips → data/generated/clips.tsv for calibrate/fit
 ```
 

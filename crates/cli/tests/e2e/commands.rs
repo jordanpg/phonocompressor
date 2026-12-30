@@ -68,6 +68,18 @@ fn combining_letters_read_as_the_model_does() {
 
 #[test]
 #[ignore = "needs phono.bin: mise run //crates/cli:e2e"]
+fn four_digit_numbers_read_as_the_model_does() {
+    let reads = |model: &str| {
+        let run = phono(&["--model", model, "read", "1984"]).ok();
+        run.line("reads: ").expect("a reads line").to_string()
+    };
+    assert!(reads("eleven_flash_v2").contains("nineteen["));
+    assert!(reads("eleven_flash_v2_5").contains("nineteen["));
+    assert!(reads("eleven_multilingual_v2").contains("thousand["));
+}
+
+#[test]
+#[ignore = "needs phono.bin: mise run //crates/cli:e2e"]
 fn plain_english_scores_perfectly_against_itself() {
     let run = phono(&["score", "bad dream", "bad dream"]).ok();
     run.has_line("latin:    \"bad dream\"")
@@ -129,6 +141,16 @@ fn bad_options_found_after_loading_are_errors() {
             "scripts it can use: latin, hangul",
         ],
     );
+    // Flash v2 transliterates it, so it can be searched there.
+    phono(&[
+        "--model",
+        "eleven_flash_v2",
+        "--scripts",
+        "devanagari",
+        "phones",
+        "x",
+    ])
+    .ok();
     phono(&["--g2p-nbest", "0", "phones", "x"]).fails(1, &["--g2p-nbest must be at least 1"]);
     phono(&["--g2p-temperature", "0", "phones", "x"])
         .fails(1, &["--g2p-temperature must be above 0"]);

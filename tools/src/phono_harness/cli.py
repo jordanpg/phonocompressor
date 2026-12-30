@@ -6,6 +6,7 @@ mise run //tools:synth exp0              estimate cost of uncached clips     (dr
 mise run //tools:synth exp0 --spend      ...and actually synthesize them     (API, costs credits)
 mise run //tools:transcribe exp0         local ASR on cached clips           (GPU, free)
 mise run //tools:report exp0             markdown report to tools/results/
+mise run //tools:keep exp0               copy its gitignored files to the main checkout
 mise run //tools:fetch-library           community library to sample/library.json (gitignored)
 """
 
@@ -15,7 +16,7 @@ import argparse
 import math
 import sys
 
-from . import cache, library
+from . import artifacts, cache, library
 from .experiments import REPO_ROOT, load
 
 
@@ -62,7 +63,13 @@ def cmd_voices(_args) -> None:
         desc = ", ".join(
             f"{k}={labels[k]}" for k in ("language", "accent", "gender", "age") if labels.get(k)
         )
-        print(f"{v['voice_id']}  {v.get('category', '?'):12} {v.get('name', '')[:28]:28} {desc}")
+        # A Voice Library voice can have its own rate, which `synth`'s estimate doesn't know.
+        sharing = v.get("sharing") or {}
+        rates = [f"{k}={sharing[k]}" for k in ("rate", "fiat_rate") if sharing.get(k) is not None]
+        print(
+            f"{v['voice_id']}  {v.get('category', '?'):12} {v.get('name', '')[:28]:28} "
+            + ", ".join(filter(None, [desc, *rates]))
+        )
 
 
 def cmd_synth(args) -> None:
@@ -308,6 +315,35 @@ def cmd_export_clips(args) -> None:
     print(f"wrote {rows} clips to {out}")
 
 
+def cmd_keep(args) -> None:
+    """Copy an experiment's gitignored files to the main checkout (see artifacts.py)."""
+    result = artifacts.keep(args.experiment, args.files)
+    if result is None:
+        print(f"{REPO_ROOT} is the main checkout: nothing to copy")
+        return
+    print(f"{args.experiment}: {REPO_ROOT} -> {result.main}")
+    for label, paths in [
+        ("copied", result.copied),
+        ("already there", result.same),
+        ("DIFFERS, not copied", result.differ),
+        ("MISSING", result.missing),
+    ]:
+        for p in paths:
+            print(f"  {label}: {p}")
+    if not any([result.copied, result.same, result.differ, result.missing]):
+        print("  no gitignored files found")
+    problems = []
+    if result.differ:
+        problems.append(
+            f"{len(result.differ)} file(s) differ from the main checkout's; "
+            "compare them, then rename one or delete the one you don't want"
+        )
+    if result.missing:
+        problems.append(f"{len(result.missing)} file(s) are in neither checkout")
+    if problems:
+        raise SystemExit("; ".join(problems))
+
+
 def cmd_translit_table(args) -> None:
     """Dump unidecode's output for every BMP codepoint as TSV: hex codepoint, JSON-quoted output.
 
@@ -395,6 +431,14 @@ def main(argv: list[str] | None = None) -> None:
     r = sub.add_parser("report")
     r.add_argument("experiment")
     r.set_defaults(func=cmd_report)
+    k = sub.add_parser("keep")
+    k.add_argument("experiment")
+    k.add_argument(
+        "files",
+        nargs="*",
+        help="more files to keep, relative to the repo root (e.g. a joint clips file)",
+    )
+    k.set_defaults(func=cmd_keep)
     args = p.parse_args(argv)
     args.func(args)
 

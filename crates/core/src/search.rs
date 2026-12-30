@@ -19,8 +19,9 @@
 use crate::Engine;
 use crate::chunks::{BOUNDARY, Chunk, ChunkKind, ChunkSet, Hangul, Script, Trie};
 use crate::count::{self, CountMode};
+use crate::fasthash::FastMap;
 use crate::phone::{PHONE_CODES, Phone};
-use crate::reading::Word;
+use crate::reading::{Word, reading_key};
 use crate::score::{Scorer, TargetPhone};
 use std::collections::HashMap;
 
@@ -46,9 +47,9 @@ pub struct SearchConfig {
     pub spellings_per_phone: usize,
     /// Finished candidates re-read and scored.
     pub rerank: usize,
-    /// Candidates that tile the phrase's real spelling ([`crate::tile`]), added to the rerank,
-    /// and the letter edits they may make.
+    /// Candidates that tile the phrase's real spelling ([`crate::tile`]), added to the rerank.
     pub spelled: usize,
+    /// The letter edits they may make; a long phrase gets more ([`SearchConfig::edits_for`]).
     pub spelled_edits: usize,
     /// Ranking cost per codepoint, so near-ties go to the shorter answer. Predictions are
     /// nowhere near precise to 0.005, and filler letters the scorer finds almost free (`e` in
@@ -67,6 +68,10 @@ pub struct SearchConfig {
     pub predict: Option<crate::Predict>,
 }
 
+/// See [`SearchConfig::edits_for`].
+const LETTERS_PER_EDIT: usize = 15;
+const MAX_EDITS: usize = 6;
+
 impl SearchConfig {
     /// What ranking charges for a candidate's length ([`SearchConfig::codepoint_cost`],
     /// [`SearchConfig::grapheme_cost`]).
@@ -83,6 +88,18 @@ impl SearchConfig {
     /// A length to compare candidates by: the budget's unit, then codepoints.
     fn size(&self, text: &str) -> (usize, usize) {
         (count::count(text, self.count), text.chars().count())
+    }
+
+    /// Letter edits the spelled candidates for a phrase may make: [`Self::spelled_edits`], or one
+    /// per [`LETTERS_PER_EDIT`] letters if that is more. A small budget leaves a long phrase few
+    /// spellings, and few of those good.
+    fn edits_for(&self, letters: usize) -> usize {
+        if self.spelled_edits == 0 {
+            return 0;
+        }
+        (letters / LETTERS_PER_EDIT)
+            .min(MAX_EDITS)
+            .max(self.spelled_edits)
     }
 
     /// Whether `text` fits the budget and the codepoint cap.
@@ -151,6 +168,26 @@ pub(crate) enum Join {
 }
 
 impl Join {
+    /// Every state, in [`Join::index`] order.
+    pub(crate) const ALL: [Join; 7] = [
+        Join::Start,
+        Join::Base,
+        Join::Hangul(Hangul::L),
+        Join::Hangul(Hangul::V),
+        Join::Hangul(Hangul::T),
+        Join::Hangul(Hangul::LV),
+        Join::Hangul(Hangul::LVT),
+    ];
+
+    /// This state's place in [`Join::ALL`].
+    pub(crate) fn index(self) -> usize {
+        match self {
+            Join::Start => 0,
+            Join::Base => 1,
+            Join::Hangul(t) => 2 + t as usize,
+        }
+    }
+
     /// Whether a joining version may follow.
     pub(crate) fn joinable(self) -> bool {
         self != Join::Start
@@ -322,6 +359,11 @@ impl Paths {
         (self.steps.len() - 1) as u32
     }
 
+    /// Forget the steps from `len` on: those of entries that weren't kept.
+    fn truncate(&mut self, len: usize) {
+        self.steps.truncate(len);
+    }
+
     /// Last two letters of the closed chunks on this path: the orthographic context English
     /// reading depends on (`to|c…` vs `toe|c…`), which the trie node alone doesn't capture.
     fn context(&self, chunks: &ChunkSet, mut at: u32) -> u16 {
@@ -352,16 +394,24 @@ impl Paths {
     }
 }
 
-/// Entries at one target position, at most `per_state` per (node, k, join, flags, context).
+/// Entries at one target position, at most `per_state` per state ([`Layer::key`]).
 struct Layer {
-    states: HashMap<(u32, u16, Join, u8, u16), Vec<Entry>>,
+    states: FastMap<(u64, u8), Vec<Entry>>,
 }
 
 impl Layer {
     fn new() -> Self {
         Layer {
-            states: HashMap::new(),
+            states: FastMap::default(),
         }
+    }
+
+    /// (node, k, context) and (join, flags), packed: hashing them is much of the search.
+    fn key(e: &Entry, context: u16) -> (u64, u8) {
+        (
+            u64::from(e.node) << 32 | u64::from(e.k) << 16 | u64::from(context),
+            (e.join.index() as u8) << 2 | e.flags,
+        )
     }
 
     /// Insert if it ranks among the best for its state. Returns whether it was kept.
@@ -372,10 +422,7 @@ impl Layer {
             cfg.per_state
         };
         let ctx = paths.context(chunks, e.path);
-        let v = self
-            .states
-            .entry((e.node, e.k, e.join, e.flags, ctx))
-            .or_default();
+        let v = self.states.entry(Layer::key(&e, ctx)).or_default();
         if v.len() >= cap {
             let worst = v
                 .iter()
@@ -573,14 +620,17 @@ impl<'a> Searcher<'a> {
             phrase,
             &crate::tile::Spelling {
                 lim,
-                max_edits: cfg.spelled_edits,
+                max_edits: cfg.edits_for(crate::tile::letters(phrase, self.engine.profile)),
                 limit: cfg.spelled,
                 spaces: cfg.spaces,
-            },
-            &|chunks: &mut Vec<u32>| {
-                if lim.graphemes {
-                    self.spend_spare_graphemes(chunks, cfg);
-                }
+                charges: crate::tile::Charges {
+                    risk_scale: cfg
+                        .predict
+                        .unwrap_or(self.engine.profile.predict)
+                        .risk_scale,
+                    unit: cfg.length_cost(1, 0),
+                    codepoint: cfg.length_cost(0, 1),
+                },
             },
         );
         // Phonetic candidates first, then spelled ones not already among them.
@@ -602,11 +652,12 @@ impl<'a> Searcher<'a> {
         cfg: &SearchConfig,
     ) -> (Option<usize>, usize) {
         let target = self.engine.target_of(phrase);
-        let want = self.engine.translit.latin(text).to_lowercase();
-        let generated = self.generate_traced(&target.phones, cfg, Some(&want));
+        let latin = self.engine.translit.latin(text);
+        let want = reading_key(&latin);
+        let generated = self.generate_traced(&target.phones, cfg, Some(&latin.to_lowercase()));
         let rank = generated
             .iter()
-            .position(|(t, _)| self.engine.translit.latin(t).to_lowercase() == want);
+            .position(|(t, _)| reading_key(&self.engine.translit.latin(t)) == want);
         (rank, generated.len())
     }
 
@@ -647,7 +698,7 @@ impl<'a> Searcher<'a> {
         let mut by_latin: HashMap<String, usize> = HashMap::new();
         let mut out: Vec<(String, f32)> = Vec::new();
         for (text, cost) in all {
-            let key = self.engine.translit.latin(&text).to_lowercase();
+            let key = reading_key(&self.engine.translit.latin(&text));
             match by_latin.get(&key) {
                 Some(&i) if cfg.size(&out[i].0) > cfg.size(&text) => out[i].0 = text,
                 Some(_) => {}
@@ -693,6 +744,7 @@ impl<'a> Searcher<'a> {
         );
         let mut goals: Vec<Entry> = Vec::new();
         let mut walked = Vec::new();
+        let mut next = Vec::new();
         let phonetic_matches = self.phonetic_matches(target);
 
         for i in 0..=n {
@@ -712,7 +764,7 @@ impl<'a> Searcher<'a> {
                 );
             }
             while let Some(e) = work.pop() {
-                let mut next = Vec::new();
+                next.clear();
                 if e.node != Trie::ROOT {
                     for (chunk, closed) in self.close(&lim, &e) {
                         let ends_space = self.engine.chunks.get(chunk).latin.ends_with(' ');
@@ -766,7 +818,7 @@ impl<'a> Searcher<'a> {
                         }
                     }
                 }
-                for ne in next {
+                for &ne in &next {
                     if !lim.fits(&ne) {
                         continue;
                     }
@@ -806,6 +858,21 @@ impl<'a> Searcher<'a> {
                 break;
             }
 
+            // Spellings of the next one or two phones (or a near neighbour of a single phone):
+            // (phones covered, letters, cost).
+            let mut options: Vec<(usize, &[u8], f32)> = Vec::new();
+            for len in 1..=g2p.max_phones_per_unit().min(n - i) {
+                let phones: Vec<Phone> = target[i..i + len].iter().map(|t| t.phone).collect();
+                let near = &self.near[target[i].phone.code() as usize];
+                let near = near.iter().filter(|_| len == 1).map(|&(q, c)| (vec![q], c));
+                for (ph, extra) in std::iter::once((phones, 0.0)).chain(near) {
+                    let spellings = g2p.spellings(&ph).iter().take(cfg.spellings_per_phone);
+                    options.extend(
+                        spellings.map(|s| (len, s.letters.as_bytes(), extra + s.cost * SPELL_W)),
+                    );
+                }
+            }
+
             // Advancing moves.
             let t = target[i];
             for e in entries {
@@ -817,29 +884,21 @@ impl<'a> Searcher<'a> {
                     ..e
                 };
                 layers[i + 1].offer(del, cfg, &paths, chunks);
-                // Spell the next one or two phones (or a near neighbour of a single phone).
-                for len in 1..=g2p.max_phones_per_unit().min(n - i) {
-                    let phones: Vec<Phone> = target[i..i + len].iter().map(|t| t.phone).collect();
-                    let mut options: Vec<(Vec<Phone>, f32)> = vec![(phones.clone(), 0.0)];
-                    if len == 1 {
-                        options.extend(
-                            self.near[t.phone.code() as usize]
-                                .iter()
-                                .map(|&(q, c)| (vec![q], c)),
-                        );
+                for &(len, letters, cost) in &options {
+                    walked.clear();
+                    let from = Entry {
+                        cost: e.cost + cost,
+                        ..e
+                    };
+                    let steps = paths.steps.len();
+                    self.walk(&mut paths, &lim, from, letters, &mut walked);
+                    let mut kept = false;
+                    for w in &walked {
+                        kept |= layers[i + len].offer(Entry { flags, ..*w }, cfg, &paths, chunks);
                     }
-                    for (ph, extra) in options {
-                        for s in g2p.spellings(&ph).iter().take(cfg.spellings_per_phone) {
-                            walked.clear();
-                            let from = Entry {
-                                cost: e.cost + extra + s.cost * SPELL_W,
-                                ..e
-                            };
-                            self.walk(&mut paths, &lim, from, s.letters.as_bytes(), &mut walked);
-                            for w in &walked {
-                                layers[i + len].offer(Entry { flags, ..*w }, cfg, &paths, chunks);
-                            }
-                        }
+                    // Most are not kept, and their steps were most of the search's memory.
+                    if !kept {
+                        paths.truncate(steps);
                     }
                 }
                 // Whole phonetic chunks: start versions, so one unit each.
@@ -882,7 +941,7 @@ impl<'a> Searcher<'a> {
             if text.is_empty() {
                 continue;
             }
-            let key = self.engine.translit.latin(&text).to_lowercase();
+            let key = reading_key(&self.engine.translit.latin(&text));
             match by_latin.get(&key) {
                 Some(&i) if cfg.size(&out[i].0) > cfg.size(&text) => out[i].0 = text,
                 Some(_) => {}
@@ -895,9 +954,10 @@ impl<'a> Searcher<'a> {
         out
     }
 
-    /// Counting graphemes, generation and the spelled tiler join wherever they can. Where graphemes are left over,
-    /// swap joining versions back to start versions (`ͭ` → `t`, the same reading) from the
-    /// left, when the script risk saved is worth more than the grapheme it costs.
+    /// Counting graphemes, generation joins wherever it can. Where graphemes are left over, swap
+    /// joining versions back to start versions (`ͭ` → `t`, the same reading) from the left, when
+    /// the script risk saved is worth more than the grapheme it costs. (The spelled tiler weighs
+    /// the two itself.)
     fn spend_spare_graphemes(&self, chunks: &mut [u32], cfg: &SearchConfig) {
         let set = &self.engine.chunks;
         let risk_scale = cfg
@@ -980,9 +1040,9 @@ impl<'a> Searcher<'a> {
                 .then(a.gen_cost.total_cmp(&b.gen_cost))
                 .then_with(|| a.text.cmp(&b.text))
         });
-        // Strings with the same transliteration read identically; keep the shortest.
+        // Strings that differ only in case that isn't heard read identically; keep the shortest.
         let mut readings = std::collections::HashSet::new();
-        out.retain(|c| readings.insert(c.latin.to_lowercase()));
+        out.retain(|c| readings.insert(reading_key(&c.latin)));
         out.truncate(cfg.top_n);
         out
     }
@@ -994,6 +1054,31 @@ mod tests {
     use crate::chunks::Script;
     use unicode_segmentation::UnicodeSegmentation;
 
+    #[test]
+    fn long_phrases_get_more_edits() {
+        let cfg = SearchConfig::default();
+        let edits = |letters| cfg.edits_for(letters);
+        assert_eq!([0, 10, 44].map(edits), [2; 3], "the default");
+        assert_eq!([46, 60, 90].map(edits), [3, 4, 6], "one per 15 letters");
+        assert_eq!(
+            edits(10_000),
+            6,
+            "no more than that: the search grows with them"
+        );
+        let exact = SearchConfig {
+            spelled_edits: 0,
+            ..cfg.clone()
+        };
+        assert_eq!(exact.edits_for(60), 0, "0 means none");
+    }
+
+    #[test]
+    fn join_states_are_indexed_in_order() {
+        for (i, j) in Join::ALL.into_iter().enumerate() {
+            assert_eq!(j.index(), i, "{j:?}");
+        }
+    }
+
     /// The search's running grapheme count ([`Join::after`]) agrees with UAX #29 on random
     /// chunk sequences: plain letters, a space, CJK, Hangul, Yi and combining letters from
     /// both blocks, which may come first, follow a space or each other.
@@ -1002,6 +1087,7 @@ mod tests {
         let chunk = |ch: char| Chunk {
             ch,
             latin: String::new(),
+            cased: String::new(),
             script: Script::of(ch),
             kind: ChunkKind::Spelling,
             joins: Script::of(ch).has_joining_versions(),

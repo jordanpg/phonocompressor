@@ -211,7 +211,8 @@ Two models have profiles: `eleven_flash_v2_5` (the default, also covering
 `eleven_turbo_v2_5`) and, since exp11–exp14, `eleven_multilingual_v2`. Its
 profile differs in the script table (kana native; risks for `҈`, syllabics,
 Ethiopic, conjoining jamo), the symbol words (`@` silent) and
-`glued_number_drop`; the rest is Flash's. A new model needs an exp0-style
+`glued_number_drop`; the rest is Flash's. `eleven_flash_v2` and
+`eleven_turbo_v2` share a provisional one (see "Provisional v2 profile"). A new model needs an exp0-style
 probe, a community-message run and a replay of earlier answers to get one.
 Models that read scripts natively (v3, v4) also need reading model N.
 
@@ -1884,13 +1885,297 @@ Decisions (`model::flash_v2_5_scripts`, shared by Turbo v2.5):
   never uses it, `--scripts` refuses it, and the reader leaves it out
   (`Engine::latin`).
 - `hangul-jamo` risk 0.03 → 0, still off by default (no measured gain; with
-  jamo on the spelled tiler loses some spellings, #122).
+  jamo on the spelled tiler lost some spellings, fixed since in #122).
 
 Measured on the change: `phono eval` gives the same answers in codepoint mode
 and grapheme mode (default scripts). The community mean moves 0.861 → 0.863
 (the 34: 0.848 → 0.850): three community texts contain jamo. `phono calibrate` on exp22's clips: pearson
 0.066 → 0.692, within-phrase ranking 38.3% → 88.7% (the supplement was
 predicted as read). On `clips-all9.tsv` (580 clips): 84.1% → 84.6%.
+
+**exp23 result (real TTS, 2026-12-28, 1505 credits; 3344/32924 used after):
+long 6-grapheme spellings are heard well, v2 is steadier than v2.5 but reads
+our answers no better, and ElevenLabs splits any run of more than 31 letters
+(#149).** Setup (`tools/experiments/exp23.toml`): seven phrases of 26–60
+letters (`long1`–`long7`), each as the message a user made by hand, `phono
+compress`'s default answer, and the answer of an exact-search prototype
+(conjoining jamo, combining letters, small respellings; all in 6 graphemes),
+plus 18 probes. Flash v2, Turbo v2, Flash v2.5 and Turbo v2.5, seeds 1–3, same
+voice as exp1; 468 clips (461 new). Truth is `phono calibrate`'s: the mean of
+recognized-phone fidelity and Whisper similarity. No v2 profile exists yet, so
+every prediction here is Flash v2.5's.
+
+| seven long phrases | predicted | Flash v2 | Turbo v2 | Flash v2.5 | Turbo v2.5 |
+|---|---|---|---|---|---|
+| by hand | 0.619 | 0.766 | 0.769 | 0.699 | 0.749 |
+| default search | 0.612 | 0.605 | 0.608 | 0.615 | 0.607 |
+| exact prototype | 0.845 | **0.845** | **0.827** | **0.840** | **0.855** |
+
+- **The exact spellings work.** They are heard better than the hand-made
+  message in 24 of 28 phrase × model pairs (mean 0.842 against 0.746) and
+  heard well (Whisper ≥ 0.8) in 74 of 84 clips, against 40 for the hand-made
+  and 8 for today's default answers. Today's default search is the weak one:
+  below the hand-made message on six of the seven.
+- **Is v2 more reliable? Steadier, yes; more accurate, only on some hand-made
+  messages.** The spread between seeds (standard deviation of truth, mean over
+  the long texts) is about half on Flash: 0.029 against 0.066 (difference
+  −0.036, 90% interval by phrase −0.063 to −0.014), and a third lower on Turbo:
+  0.029 against 0.045 (−0.015, −0.026 to −0.007). The probes agree. 19 of the
+  126 long v2.5 clips run over 1.5 times their text's median length (drawn-out
+  or looping), and none of the 126 v2 clips do. The mean barely differs: +0.021
+  on Flash (−0.003 to 0.047) and −0.003 on Turbo (−0.026 to 0.020). The gain is
+  in the hand-made messages on Flash (+0.067); on the exact spellings it is
+  +0.006 and −0.028.
+- **The predictor holds at this length.** Over the 21 long answers (seeds
+  averaged) it correlates with truth at 0.66–0.79 by model, is off by 0.07–0.10
+  on average, slightly low (−0.03 to −0.05), and orders 60 of 64 clearly
+  different pairs of answers to the same phrase right.
+- **A run of more than 31 characters is split.** ElevenLabs' normalization, on
+  all four models, cuts a longer unbroken run with a space: after the last
+  punctuation mark among its first 31 characters, or else after the 31st, even
+  inside a word. (Corrected in #159: this first said always after the 31st.) It
+  counts letters and punctuation after transliteration, and a character kept in
+  its own script once. The rule gives the recorded split for all 14 texts whose
+  run is longer (48 text and model pairs), and no cached clip has a longer run
+  left. Shorter runs with punctuation in them stay whole. Only `.` and `*` were
+  seen to take the cut, and no text was long enough for a second one.
+  A cut inside a word is heard: in the prototype's `long7` it cuts the last word
+  in two, which is misheard in 5 of 12 clips. In its `long2` the split falls
+  between two words, where it is a free boundary. The reader models this since
+  #159: see "Splitting long runs".
+- **Archaic jamo: none is misread.** All seven normalize to the predicted
+  letters on all four models. Two carriers are heard badly (U+11E5 "geuph",
+  U+11E9 "tisle") because they are odd words: inside the long answers both are
+  nearly always heard as intended. So none is excluded.
+- **Flash v2 and Turbo v2 look like one profile.** They report the same
+  normalized text for all 39 texts, and their truth per text correlates at 0.985
+  (mean difference 0.024).
+
+What v2 is given differs from v2.5 in these, from the normalized text here and
+in exp0:
+
+| | v2 | v2.5 |
+|---|---|---|
+| Devanagari (`शिp`, `क`) | "ship", "k" | kept; `शिp` still heard "ship" |
+| Cyrillic (`жиp`, `Ж`) | "zhip", "Zh" | kept |
+| Greek (`καιt`) | "kait" | kept |
+| a digit before letters (`3the`) | "three the" (truth 0.96) | kept (0.54) |
+| `+` and `@` between words | "plus", "at" | kept; `@` heard "at", `+` not heard (0 of 6) |
+| `™` | "trademark" | "(tm)" |
+| digits inside a run | kept | kept |
+| combining Latin supplement | dropped | dropped |
+
+Kana, Yi, Hangul, Cherokee, Runic, `҈` and main-block combining letters come
+out the same on both.
+
+Draft v2 profile (task 3.1): Flash v2.5's, with Devanagari and Cyrillic
+transliterated, a glued leading digit always read, and the supplement dropped.
+Greek has no script of its own in the engine. One or two texts per script is
+enough to search them, not to set risks: those wait for exp24 and exp25.
+
+Limits: seven phrases, so the intervals are wide, and the prototype's list of
+respellings was written by hand for them.
+
+**exp24 result (real TTS, 2026-12-29, 331 credits; 3675/32924 used after): v2
+hears the community's messages slightly worse than Flash v2.5, and reads `ѯ`
+as "ks" (#153).** Setup (`tools/experiments/exp24.toml`): the community's
+message for each of the 74 keys in `exp22.keys`, plus 7 probes, on Flash v2 and
+Turbo v2, seeds 1 and 2, same voice as exp1; 324 clips (323 new). Flash v2.5's
+clips of the same 74 texts, voice and seeds were in the cache from earlier runs.
+Truth is `phono calibrate`'s, as in exp23.
+
+| 74 community messages | Flash v2.5 | Flash v2 | Turbo v2 |
+|---|---|---|---|
+| truth | **0.808** | 0.778 | 0.778 |
+| recognized phones | 0.797 | 0.768 | 0.771 |
+| Whisper | 0.820 | 0.787 | 0.784 |
+| clips heard well (Whisper ≥ 0.8) | 95 of 148 | 83 of 148 | 81 of 148 |
+| spread between seeds (sd of truth) | 0.048 | 0.053 | 0.053 |
+
+- **0.778 is the number for our answers to beat on v2** (exp25, exp26).
+- **v2 is not better on these:** −0.031 on each model (90% interval by message
+  −0.051 to −0.012). 14 messages lose more than 0.1 and 6 gain that much, on
+  each model. The worst loss, −0.47 on `msg26`, is its last syllable, misread in
+  all four clips. That and the other large losses give both generations the same
+  normalized text, so the difference is in how the model says it.
+- **Nor is it steadier:** the spread is level with v2.5's (+0.005, −0.009 to
+  0.018 on Flash). exp23's steadier v2 was on phrases of 26–60 letters, so it
+  seems to be a property of long messages.
+- **Flash v2 and Turbo v2 again look like one profile:** the same normalized
+  text for all 81 texts, equal means, and truth per message correlates at 0.95.
+- **The reader's transliteration holds:** apart from outer spaces, the
+  normalized text is what the v2 profile predicts for all 74 messages.
+- `phono calibrate` with the v2 profile on these clips: pearson 0.546, predicted
+  0.817 against truth 0.787. With exp23's v2 clips (554): pearson 0.555.
+
+| probe | given to the model | heard as intended |
+|---|---|---|
+| `ѯ` after a letter, a syllable, a combining letter | "clocks", "roks", "baks" | 12 of 12 |
+| `ञ` in "canyon" | "canyon" | 4 of 4 |
+| `ट` in "kitten" | "kitten" | 4 of 4 |
+| `҂` before "cats" | "\*1000\*cats" | 2 of 4 ("what housing cats") |
+| "it is 1984 again" | "nineteen eighty four" | read as a year, 4 of 4 |
+
+- **`ѯ`, `ञ` and `ट` are safe to search.** The syllable probe's target first
+  said "locks"; `로` reads "ro", so it was corrected to "rocks" after listening.
+- **`҂` glued to a word is unreliable** (seed 2 was right on both models, seed 1
+  wrong on both). One of the 298 v2 answers uses it. For #155.
+- **A year is read as a year**, but our reader says "one thousand nine hundred
+  eighty four". No v2.5 clip has a standalone four-digit number, so whether
+  v2.5 does the same is unknown. For #155.
+
+Limits: this doesn't show that v2.5 is the better model. The messages were kept
+because someone liked how they sounded, probably on a 2.5 model, which favours
+v2.5. Its clips are also up to a month older. Our own answers on v2 (exp25) are
+the fairer test.
+
+**exp25 result (real TTS, 2026-12-29, 1036 credits; 4711/32924 used after):
+our answers clearly beat the community's on v2, and v2 reads the same answers
+slightly worse than v2.5 (#154).** Setup
+(`tools/experiments/exp25.toml`), for the same 74 keys: exp22's answers in
+codepoint mode, grapheme mode, and grapheme mode with jamo; the current engine's
+answers from the provisional v2 profile, where they differ (22 of 74); and 7
+number probes. Flash v2 and Turbo v2, seeds 1 and 2, same voice as exp1; 696
+clips. exp22's case files were lost with their worktree, so they were rebuilt
+from the cache's metadata and the engine of the time. Its supplement arm was left
+out: ElevenLabs drops those letters. A phrase whose answer is the same in two
+arms counts in both.
+
+| truth, 74 keys | Flash v2 | Turbo v2 | Flash v2.5 | Turbo v2.5 |
+|---|---|---|---|---|
+| community (exp24) | 0.778 | 0.778 | 0.808 | – |
+| exp22, codepoint mode | 0.774 | 0.773 | 0.796 | 0.794 |
+| exp22, grapheme mode | 0.844 | 0.847 | 0.856 | 0.864 |
+| exp22, grapheme mode + jamo | 0.844 | 0.846 | 0.861 | 0.868 |
+| current engine, v2 profile | **0.845** | **0.851** | – | – |
+
+- **Our answers beat the community's:** +0.067 on Flash v2 (90% interval by
+  phrase 0.040 to 0.095) and +0.073 on Turbo v2 (0.048 to 0.100). Clips heard
+  well (Whisper ≥ 0.8) go from 83 to 107 and from 81 to 113, of 148. On Flash
+  v2.5, exp22's grapheme-mode answers gain 0.048.
+- **v2 is not the better reader.** The same grapheme-mode answers are heard
+  0.013 (−0.026 to 0.000) and 0.017 (−0.031 to −0.003) worse than on v2.5, and
+  the codepoint ones about 0.02 worse. The spread between seeds is no smaller
+  either. With exp24, that makes v2's steadiness a matter of long messages only.
+- **`ѯ` does no harm and little good:** 20 of the 74 answers use it. The ones
+  that changed are heard level with exp22's (+0.004 and +0.012, both intervals
+  include 0), and only +0.015 was predicted: most of them replace a plain `ks`
+  that was already heard right.
+- **Jamo gains nothing at this length,** as on v2.5 (+0.002 and −0.005 over the
+  19 answers it changes).
+- **The predictor is as good on v2 as on v2.5.** On the 220 texts (440 clips)
+  that both Flash models have played, each with its own profile, pearson is 0.515
+  on v2 against 0.541, and 72% against 69% of clearly different pairs are ordered
+  right. Predictions run high by about 0.13 on our own picks, as in exp22.
+
+Numbers, from the normalized text (the same on both models and seeds):
+
+| written | read as |
+|---|---|
+| "back in 1900" | nineteen hundred |
+| "it is 1984 again" (exp24) | nineteen eighty four |
+| "it is 2005 again" | two thousand five |
+| "it is 2024 again" | twenty twenty four |
+| "i have 1500 cats" | fifteen hundred |
+| "it is 3000 again" | three thousand |
+
+- **A bare four-digit number is read in pairs,** year or not, except round
+  thousands and 2005. The reader expects "one thousand five hundred" and so on.
+  One example each, so where 2000–2099 switches to pairs is not known.
+- **`҂` ("\*1000\*") is a coin flip as a probe:** before, after a space from, or
+  between short words it is heard as "thousand" in 6 of 12 clips. In the one
+  library answer that uses it (`uf4b4957b`), it is heard in 4 of 4, but the answer
+  scores 0.12 below exp22's, which spells "thousand" out.
+
+Baseline for #155: `data/generated/clips-exp25-v2.tsv` has all 1230 v2 clips of
+exp23–exp25 that have a target.
+
+| profile | pearson | spearman | pairs ordered right |
+|---|---|---|---|
+| Flash v2.5's | 0.505 | 0.492 | 131 of 181 |
+| v2 | 0.515 | 0.513 | 136 of 181 |
+| v2, Flash v2 clips | 0.517 | 0.516 | 141 of 190 |
+| v2, Turbo v2 clips | 0.514 | 0.510 | 138 of 184 |
+
+Flash v2 and Turbo v2 correlate at 0.93 per answer with equal means, so one
+profile still fits both.
+
+Limits: the v2.5 clips are up to a month older, and 22 changed answers are few.
+How the current engine's own v2.5 answers are heard is for exp26.
+
+**exp26 result (real TTS, 2026-12-29, 1778 credits; 6489/32924 used after): with
+jamo on, long phrases are heard 0.20–0.23 better and short ones the same, on all
+four models (#156).** The live check of the finished engine. Setup, two takes of
+each: the top answer with the default scripts and with jamo on, for the 74 keys
+of `exp22.keys` and exp23's `long1`–`long7`, from the v2 profile on Flash v2 and
+Turbo v2 (`exp26-v2.toml`) and from v2.5's on Flash v2.5 and Turbo v2.5
+(`exp26-v25.toml`), same voice as exp1; and the community's messages against our
+jamo answers in the Edward voice, for 20 of the hand-picked keys and the long
+phrases, on the two Flash models (`exp26-edward-v2.toml`,
+`exp26-edward-v25.toml`). 834 new clips. Truth is `phono calibrate`'s.
+
+| seven long phrases, 6 graphemes | Flash v2 | Turbo v2 | Flash v2.5 | Turbo v2.5 |
+|---|---|---|---|---|
+| by hand (exp23) | 0.768 | 0.766 | 0.702 | 0.746 |
+| ours, default scripts | 0.606 | 0.596 | 0.624 | 0.599 |
+| ours, jamo on | **0.813** | **0.825** | **0.827** | **0.815** |
+| jamo's gain (90% interval by phrase) | +0.208 (0.147 to 0.279) | +0.228 (0.145 to 0.317) | +0.203 (0.123 to 0.293) | +0.216 (0.122 to 0.307) |
+| clips heard well, off → on, of 14 | 1 → 10 | 1 → 12 | 2 → 11 | 2 → 10 |
+
+| 74 keys | Flash v2 | Turbo v2 | Flash v2.5 | Turbo v2.5 |
+|---|---|---|---|---|
+| community | 0.778 | 0.778 | 0.808 | – |
+| ours, default scripts | 0.845 | 0.851 | 0.854 | 0.862 |
+| ours, jamo on | 0.848 | 0.849 | 0.859 | 0.864 |
+| jamo's gain | +0.002 (−0.007 to 0.012) | −0.001 (−0.009 to 0.006) | +0.005 (−0.008 to 0.017) | +0.002 (−0.012 to 0.015) |
+
+- **Both conditions for turning jamo on by default (#157) are met,** on v2 and
+  v2.5: long phrases are heard better, the 74 no worse. Jamo changes 63 of the
+  74 answers.
+- **v2 meets its bar:** our answers beat the community's by 0.070 (0.043 to
+  0.097) and 0.071 (0.045 to 0.099) on the same keys, so no follow-up issue.
+- **Long phrases: ours against the hand-made ones,** +0.045 (−0.018 to 0.112) on
+  Flash v2, +0.058 on Turbo v2, +0.125 on Flash v2.5 and +0.068 on Turbo v2.5.
+  Without jamo ours are clearly worse than the hand-made ones. exp23's
+  prototype, whose respellings were picked by hand for these phrases, was heard
+  a little better than the engine (0.841 against 0.820 over the four models,
+  same seeds).
+- **The two generations are level** on our answers, long and short, and so is
+  the spread between seeds. v2's only advantage is still on hand-made long
+  messages.
+- **One answer gets worse because the search loses it.** `132` with jamo on is
+  `뇌맀` "noeriss" (predicted 0.976), heard as "Norris". The default search's `노
+  리z` (1.000) needs no jamo but is gone from the list. It is the only one of the
+  81 phrases predicted lower with jamo on. For #157.
+
+**Opening with a jamo instead of a Latin letter** (`ᄐ힛…` for `t힛…`) saves one
+grapheme, no codepoint, when a Hangul syllable follows. Two pairs, 16 clips a
+side, on the four models: the normalized text is the same, the opening sound is
+heard right in all of them, and 7 of 8 takes of each pair have the same
+recognized phones.
+
+**v2.5 reads four-digit numbers in pairs too:** all six of exp24–exp25's number
+texts are heard as on v2 ("nineteen eighty four", "fifteen hundred", "two
+thousand five", ...), 24 of 24 clips. Its normalized text keeps the digits, so
+this is from the recognized phones. Its profile still says "one thousand nine
+hundred eighty four": to change with #157.
+
+**The Edward voice** (what streams use):
+
+| truth | Flash v2: community → ours | gain | Flash v2.5: community → ours | gain |
+|---|---|---|---|---|
+| 20 keys, Edward | 0.724 → 0.819 | +0.095 (0.033 to 0.167) | 0.720 → 0.823 | +0.104 (0.043 to 0.171) |
+| 20 keys, stand-in voice | 0.768 → 0.873 | +0.105 | 0.809 → 0.887 | +0.078 |
+| long phrases, Edward | 0.730 → 0.775 | +0.045 (−0.027 to 0.119) | 0.665 → 0.735 | +0.070 (−0.002 to 0.141) |
+| long phrases, stand-in voice | 0.768 → 0.813 | +0.045 | 0.702 → 0.827 | +0.125 |
+
+- **The findings carry over:** our answers beat the community's by about as much.
+- Edward is harder to recognize overall, ours and theirs alike, by 0.04–0.09, so
+  predictions run higher against it. Long phrases on v2.5 vary most there
+  (standard deviation 0.076 between takes, against 0.046 on v2).
+
+Limits: seven long phrases, two takes each. The jamo-off answers weren't played
+in the Edward voice.
 
 Known limitations / next steps (in priority order after exp2; status as of exp9):
 
@@ -1930,7 +2215,8 @@ Known limitations / next steps (in priority order after exp2; status as of exp9)
    boundary, the reader was right about `& # = / ⅔`, and Flash v2.5 doesn't
    normalize by default. Small reader fixes it suggests, none searchable
    today: `½` → "half", `×` not "ex", `$`+digits → "dollars".
-7. **Supporting another model.** Multilingual v2 is done (exp11–exp14,
+7. **Supporting another model.** Flash v2 and Turbo v2 are in progress (track
+   `v2-models_20261228`; see "exp23 result"). Multilingual v2 is done (exp11–exp14,
    track `multilingual-v2_20261125`): its profile ships, level with Flash's
    answers on that model and ahead of the community's. Each further model
    needs:
@@ -2120,7 +2406,8 @@ letters and spaces. The long-form TTS still counts codepoints.
 **Decision.** `CountMode { Graphemes, Codepoints }` (`crates/core/src/count.rs`), default
 graphemes, in `SearchConfig`, the CLI (`--count`) and the binding (`count`). The budget
 (default 6) is in the active unit; `max_codepoints` (default 500, the long-form TTS's limit)
-caps both. Codepoint mode gives `main`'s answers before #98, byte for byte in `phono eval`.
+caps both. Codepoint mode gave `main`'s answers before #98, byte for byte in `phono eval`, until
+the exact tiler (#122, below) changed some.
 
 How the search uses it:
 - **Joining versions.** A chunk that can join the character before it (a combining Latin
@@ -2138,8 +2425,8 @@ How the search uses it:
   graphemes, then fewer codepoints. Codepoint mode keeps 0.005 per codepoint.
 - **Scripts** (exp22, see "exp22 result"): the main combining Latin block is on by default on
   Flash/Turbo v2.5 (risk 0.01). The supplement (U+1DD3–1DF4) is never said, so the search never
-  uses it. Conjoining jamo have no risk but stay off by default. Multilingual v2 hasn't been
-  measured on either.
+  uses it. Conjoining jamo have no risk, and are on by default on Flash and Turbo, v2 and v2.5,
+  since exp26 (#157). Multilingual v2 hasn't been measured on either.
 
 **Results.** `phono eval` on the library, predicted fidelity (default scripts, Flash v2.5):
 
@@ -2157,8 +2444,298 @@ to the predicted one (+0.098). For "where is the skip button" the top answer goe
 Cost: a grapheme-mode search takes 2–3.5× as long as a codepoint-mode one (the CLI e2e suite
 went from 56 s to 138 s).
 
-Follow-ups: other grapheme-joining sequences (#109), duplicate beam entries (#111), and pruning
-dominated partial tilings, which loses spellings when jamo are on (#122).
+Follow-ups: other grapheme-joining sequences (#109) and duplicate beam entries (#111).
+
+### The exact spelled tiler (#122, 2026-12-28)
+
+The spelled tiler used to walk tilings depth first and stop at a cap, so with several versions of
+each letter it never reached some spellings. It now finds the cheapest tiling of each spelling:
+
+- A backward pass tabulates the least cost of finishing from every state (position, join state,
+  edits, units left, and codepoints left where the cap can bind). A best-first search uses that
+  as an exact bound and returns up to 400 distinct spellings, fewest edits first. The cost is
+  the re-rank's own: script risk × `risk_scale`, plus the length costs. Ties go by text.
+- A test compares it with brute force on short words. The tiler takes about 20 ms of a search.
+- The table is limited to 256 MB. Only hundreds of letters with a budget of dozens of graphemes
+  need more, and those get generated answers only.
+
+`phono eval`, mean predicted fidelity over the 298 (in brackets: ours ≥ community), Flash v2.5:
+
+| | before | after | higher | lower |
+|---|---|---|---|---|
+| codepoint mode | 0.9545 (284) | 0.9555 (287) | 9 | 1 |
+| grapheme mode, default scripts | 0.9791 (291) | 0.9791 (291) | 2 | 3 |
+| grapheme mode, jamo on | 0.9878 (293) | 0.9890 (293) | 21 | 0 |
+
+- The plan expected codepoint mode to stay the same, but 12 answers differ. The one that is lower
+  is `u77e17fe6` (−0.008).
+- The three lower in grapheme mode are `91` (−0.008), `u3465cc0e` and `uc5e74541` (−0.006 each).
+  The last two save a grapheme for it. The likely cause of the drops is that a different 400
+  spellings get re-ranked; that wasn't traced.
+- With jamo on, the spellings #122 lost are back. Against the default scripts, one answer is still
+  lower (`132`, 1.0 → 0.976), as before.
+- exp23's `long1`–`long7` (numbers typed as words, jamo on) all fit 6 graphemes, at 0.855, 0.782,
+  0.905, 0.981, 0.819, 0.857 and 0.932. The prototype had 0.833, 0.715, 0.885, 0.962, 0.779,
+  0.844 and 0.899. (All before long runs were split, below.)
+
+Generation and re-ranking were most of a search's time, so they were made faster with the same
+answers: a cheaper hash and smaller keys for the beam's states, spelling options found once per
+position, the G2P's seen contexts looked up once per history, and the paths of rejected entries
+freed. Peak memory for a 25-letter phrase went from 267 to 184 MB. Seconds per search (one
+run each, three side by side on one machine):
+
+| letters | before, default scripts | after, default scripts | after, jamo on |
+|---|---|---|---|
+| 9 | 3.95 | 2.52 | 3.36 |
+| 21 | 9.03 | 5.84 | 6.69 |
+| 26 | 9.41 | 6.23 | 8.68 |
+| 31 | 10.86 | 7.08 | 10.59 |
+| 31 | 9.09 | 6.25 | 8.73 |
+
+### Splitting long runs (#159, 2026-12-28)
+
+`ModelProfile::max_run` is the longest run the model's normalization leaves whole: 31 on Flash and
+Turbo v2.5. Multilingual v2 has no limit set: its longest recorded run is 30. `Engine::latin`
+makes the cut (the rule is in "exp23 result"), so predictions, `phono read` and the re-rank all see
+it. The target phrase is never split.
+
+- On exp23's clips (all four models, scored with Flash v2.5's profile), the reading changes for 6 of
+  the 21 long answers. Their mean error goes from 0.063 to 0.055, and from 0.083 to 0.081 over all
+  21. `long7`'s prototype was predicted 0.899, now 0.837; it was heard at 0.842.
+- The prototype's scores with the split, `long1` to `long7`: 0.811, 0.691, 0.885, 0.962, 0.771,
+  0.844, 0.837. The search's (numbers typed as words, jamo on): 0.855, 0.790, 0.905, 0.981, 0.808,
+  0.857, 0.918. In `long1` the cut falls between words, and `long7` drops a letter to stay whole.
+- The tiler doesn't track runs. Re-ranking 8,000 spellings instead of 400 moved no cut to a better
+  place, at 6 or 8 graphemes, so ranking them by where the cut falls would change nothing. (At 8,
+  `long5` gains 0.03 from the extra spellings, with the same cut.)
+- `phono eval` is unchanged in codepoint mode and in grapheme mode, with jamo off and on: the same 298
+  answers and scores. Only one library phrase has 30 letters or more, and its cut falls after `*`,
+  where the reader separates words anyway.
+
+### Respellings (#150, 2026-12-29)
+
+The tiler now walks each word as a small lattice of letters, so an edit can change how many there
+are: `f` → `ph`, `y` → `ee` and `ck` → `k` join the existing `cks`/`ks`/`cs` → `x` and the
+single-letter swaps (`y` → `i` was one). The letters of a rewrite can fall in different chunks (a
+jamo `p`, then a combining `h`). The edit limit is still 2 up to 44 letters, then one per 15, at
+most 6. No archaic jamo is left out: exp23 heard none misread.
+
+`phono eval`, mean predicted fidelity over the 298 (in brackets: ours ≥ community):
+
+| | before | after | higher | lower |
+|---|---|---|---|---|
+| codepoint mode | 0.9555 (287) | 0.9556 (287) | 7 | 0 |
+| grapheme mode, default scripts | 0.9791 (291) | 0.9791 (291) | 5 | 2 |
+| grapheme mode, jamo on | 0.9890 (293) | 0.9891 (293) | 2 | 0 |
+
+- The two lower are `u1d9839b1` (−0.010) and `uf22edbf7` (−0.006).
+- Of the long phrases only `long2` changes, 0.790 → 0.801, and it needs 3 edits for it. All seven
+  stay above the prototype's scores.
+- With jamo on a search still takes no longer than the default did before #122: 3.68 s against
+  4.26 s at 9 letters, 10.06 against 10.36 at 31, 14.12 against 18.68 at 61.
+
+Tried and not kept:
+- **Charging edits by how much they change the sound** (a lost letter more than a swapped vowel,
+  `y` → `i` nothing) found no better answers. What makes a respelling read well is how the reader
+  takes the whole string.
+- **Re-ranking more spellings.** With 4 edits, 2,500 spellings instead of 400 give `long1` 0.875
+  (from 0.855), `long2` 0.808 and `long5` 0.811 (from 0.808), and the other four at most 0.002 even
+  with 10,000. It takes 2–5 s longer, which makes `long2` and `long3` slower than the old default.
+  2,000 give `long1` nothing.
+
+### Numbers as words (#151, 2026-12-29)
+
+A number used to be spelled only by a chunk with the same digits (`҈` for `100,000`); without one
+the phrase got no spelled candidates at all, and digits inside a word (`mp3`) were skipped. The
+tiler now splits a token where the reader does, and spells a number as the words the reader says
+(`82` → "eighty two"). A chunk for the whole number is still tried, in place of all its words. A
+symbol the model reads aloud is spelled too (`100%` → "one hundred percent"; `@` on Flash, not on
+Multilingual v2), and these letters count towards the edit limit.
+
+`phono eval`, mean predicted fidelity over the 298 (in brackets: ours ≥ community):
+
+| | before | after | higher | lower |
+|---|---|---|---|---|
+| codepoint mode | 0.9556 (287) | 0.9556 (287) | 0 | 0 |
+| grapheme mode, default scripts | 0.9791 (291) | 0.9806 (294) | 3 | 0 |
+| grapheme mode, jamo on | 0.9891 (293) | 0.9912 (296) | 3 | 0 |
+
+- Only entries with digits can change. There are 29, and their mean goes from 0.9651 to 0.9803 with
+  the default scripts and from 0.9728 to 0.9940 with jamo on.
+- `long1` with its digits typed goes from 0.586 to 0.855, the same as with the number typed as
+  words (its bar is 0.833, or 0.811 with long runs split). The other six are unchanged.
+- At 6 graphemes with the default scripts: `17 cats` 0.846 → 0.994, `mp3 player` 0.830 → 0.949,
+  `top 10 anime betrayals` 0.717 → 0.956, `i am 100% real` 0.812 → 0.911.
+- A year is still long: `1984` is read "one thousand nine hundred eighty four", as the reader has
+  it, so `it is 1984 again` stays at 0.560 in 6 graphemes and needs 8 for 0.847 (jamo on). (Flash
+  and Turbo say "nineteen eighty four", exp24–exp26, and the reader now does too: see below.)
+
+### Provisional v2 profile (#152, 2026-12-29)
+
+Finished in #155: see "The v2 profile" below.
+
+`eleven_flash_v2` and `eleven_turbo_v2` now have a profile, shared because exp23 heard them alike. It
+is Flash v2.5's except where exp0 or exp23 heard v2 differ:
+
+- **Devanagari and Cyrillic** are transliterated, so they are searched by default. Their risk starts
+  at 0.01, like v2.5's other scripts that read well; there are too few clips to measure it.
+- **A digit glued to letters** is always read: 12 of 12 clips (`3the` ×6, and `8i2` inside a run ×6),
+  against about half on v2.5.
+- `@` "at" and `+` "plus" were read in 6 of 6 clips each, as v2.5's reader already has them.
+
+Baseline for #155, `phono calibrate` on exp23's 234 v2 clips (39 texts, so the ranking has only 14
+pairs that differ clearly):
+
+| profile | clips | pearson | spearman | pairs ordered right |
+|---|---|---|---|---|
+| Flash v2.5's | both v2 models | 0.540 | 0.598 | 13 of 14 |
+| v2 | both v2 models | 0.562 | 0.632 | 13 of 14 |
+| v2 | Flash v2 | 0.572 | 0.633 | 14 of 15 |
+| v2 | Turbo v2 | 0.553 | 0.634 | 13 of 14 |
+
+- Most misses are probes of odd words (`tisle`, `geuph`), not misread characters.
+- The close-enough cut is still v2.5's 0.90. These clips would put it at 0.84, but 39 texts, 18 of
+  them probes, are too few to move it.
+
+`phono eval` in grapheme mode with the default scripts: 0.9826 over the 298 on v2 (294 at or above the
+community's), against 0.9806 on v2.5. 45 answers differ, 28 score higher and none lower. v2.5's own
+answers are unchanged.
+
+**Nearly all of that rests on one character that no clip had tested then.** 44 answers use a newly
+searchable character: `ѯ` "ks" in 43, `ञ` in 2, `҂` "*1000*" and `ट` in 1 each. exp0 and exp23 only
+heard `Ж`, `ж`, `и`, `क`, `श` and `ि`. Since then exp24 heard `ѯ` as "ks" in 12 of 12 clips, and `ञ`
+and `ट` as intended; `҂` glued to a word only in 2 of 4 (see "exp24 result").
+
+### The v2 profile (#155, 2026-12-29)
+
+Flash v2 and Turbo v2 share one profile, calibrated on the 1230 clips of exp23–exp25. No credits.
+Two things about how v2 reads changed; everything else measured stays as it was.
+
+**Changed:**
+
+- **Four-digit numbers are read in pairs** (`ReaderParams::four_digit_pairs`): "nineteen eighty
+  four", "fifteen hundred", "twenty twenty four", but "two thousand five" and "three thousand". The
+  phrase's numbers follow the same rule, so they are also spelled that way: `back in 1984` finds
+  0.865 in 6 graphemes. `1905` "nineteen oh five" and `1066` "ten sixty six" are assumed. v2.5
+  does the same (exp26, #157). Multilingual v2 keeps "one thousand nine hundred eighty four" until
+  it is measured, which is probably wrong for it too.
+- **`@` is not "at" inside a run:** 0 of 20 v2 clips (5 texts), where v2.5 says it nearly every time.
+  `chuxdung@joMama` comes out as "Dunga Joe Mama". Between plain letters (`look@me`) ElevenLabs'
+  normalization writes "at" for v2, but the search puts it between other scripts, so v2's reader
+  takes it as silent. `&` is "and" there too, so it stays.
+
+Because of `@`, a symbol in the *phrase* is now always its word. Before, it was left out on models that
+don't read it, so on Multilingual v2 `me @ you` was compressed as "me you".
+
+**Kept, with the check that says so:**
+
+| what | result on the v2 clips |
+|---|---|
+| weights (`phono fit`) | held-out ranking 74.6–75.3% against 75.1% |
+| every script's risk refitted | held-out ranking 74.9% against 75.1% |
+| split costs, each moved down and up | 135–139 of 181 pairs against 137; the best (`split_g2p_letter` 0.2) drops v2.5's exp1–exp9 clips from 84.6% to 79.6% |
+| `glued_number_drop` 0 | 137 of 181 at 0, 0.1 and 1; pearson best at 0 |
+| capitals | only `PC` heard ("PC", 4 of 4) |
+| close-enough cut 0.90 | Youden's J 0.32, against 0.31–0.35 from 0.88 to 0.94: too flat to move |
+
+Tried and undone:
+
+- **Devanagari risk 0** (the fit gives −0.079): the search swapped it for plain letters with the same
+  score, and two answers got worse (`ua7fe923c` 0.995 → 0.898).
+- **A risk for `҈`** (the fit gives +0.172, but the 90% interval starts at 0): it changed no answer
+  and only lowered 26 predictions.
+- **A higher Cyrillic risk** (the fit gives +0.066): 133–134 of 181 pairs. `ѯ` is heard level with
+  `ks`; it is the phrases that use it that are over-predicted.
+- `҂` is left alone too: "thousand" in 8 of 8 clips inside library answers, although only 6 of 12
+  next to "cats". It counts as Cyrillic, so v2.5 doesn't search it, but v2.5 reads it well (6 of 6
+  clips): a possible gain there.
+
+`phono calibrate` on those clips, provisional → finished: pearson 0.515 → 0.512,
+spearman 0.513 → 0.506, 136 → 137 of 181 pairs ordered right (Flash v2 142 of 190, Turbo v2 139 of
+184). So on these clips the changes are a wash; they matter for phrases with numbers or `@`.
+
+`phono eval` in grapheme mode with the default scripts, over the 298: 0.9823 on v2 (294 at or
+above the community's), against 0.9826 with the provisional profile. Two answers changed, the two that
+used `@` (`85`, `u39c62440`): they now spell "at" and are predicted about 0.045 lower. exp25 heard
+`85` with `@` at only 0.72, against 0.94 predicted. v2.5 (0.9806) and Multilingual v2 (0.9451) give
+the same 298 answers as before.
+
+`calibrate --fit-risks` also learned which exp23 and exp25 cases are our answers: it had counted them
+as community messages and probes.
+
+### Jamo on by default (#157, 2026-12-29)
+
+`hangul-jamo` is a default script on Flash and Turbo, v2 and v2.5, because exp26 met both of its
+conditions: long phrases are heard 0.20–0.23 better and the 74 keys the same. It stays off on
+Multilingual v2, where grapheme answers with it haven't been heard. `--scripts` (or
+`allowedScripts`) without it gives the old set.
+
+`phono eval` over the 298, before → after:
+
+| | mean | at or above the community's | answers changed | predicted lower |
+|---|---|---|---|---|
+| Flash v2.5 | 0.9806 → 0.9913 | 294 → 296 | 237 | 0 |
+| Flash v2 | 0.9823 → 0.9909 | 294 → 296 | 237 | 0 |
+| Flash v2.5, counting codepoints | 0.9556 → 0.9598 | 287 → 288 | 84 | 0 |
+| Multilingual v2 | 0.9451 | 287 | 0 | 0 |
+
+exp26 heard no gain on short phrases, so the higher means there are not a gain to expect.
+Codepoint mode gets the jamo that stand for several letters. Those answers weren't played.
+
+Seconds per search, Flash v2.5 (three side by side on one machine; best of two up to 31 letters,
+one run for the longer ones):
+
+| letters | before the track | jamo off | jamo on (now the default) |
+|---|---|---|---|
+| 8 | 6.00 | 3.54 | 4.71 |
+| 14 | 10.30 | 6.22 | 7.15 |
+| 23 | 10.80 | 7.42 | 9.17 |
+| 31 | 13.59 | 8.27 | 11.28 |
+| 40 | 22.22 | 10.48 | 14.48 |
+| 61 | 17.21 | 10.97 | 14.82 |
+
+Two fixes came with it:
+
+- **Answers that differ only in case are no longer all the same answer.** The search kept the
+  shortest of those, but a capital that ends a word is read as its letter's name: `노 리ᇫ` "no riZ"
+  (3 graphemes, 0.793) replaced `노 리z` "no riz" (4, 1.000), so `132` lost its best answer. Now
+  they count as the same only if the reader says them alike (`reading::reading_key`). With the old
+  scripts this changes 2 of the 298. Three answers (`ub59cc996`, `ub2f0ea65`, `u0e0888f4`) now write
+  a word's "a" as `吖` "A " at the end of the one before, which was "a" in all 8 clips on record that
+  do it (4 texts, Flash v2.5). The jamo read as a capital `Z`, `N` or `U` are mostly unheard:
+  only `ᅙ` "Q" and `ᆢ` "UU" have been in a clip.
+- **v2.5 reads four-digit numbers in pairs,** as v2 does. The reader's words for exp26's six number
+  phrases are now what all 24 clips said.
+
+### The v2 models in the package and the web tool (#158, 2026-12-29)
+
+- The package's parity test has a case for each v2 model (`eleven_flash_v2`; `eleven_turbo_v2` with a
+  year). The packed binding gives the CLI's guesses on every case.
+- The web tool's form has a model select with all five calibrated models, listed in
+  `web/src/lib/models.ts`, and the results say which model they are for. Checked in headless Chrome
+  on the built app: for "me @ you" each model's ten guesses are the CLI's.
+- `?bench` on the built app, all top guesses the CLI's: engine ready in 0.53 s, page usable in 0.71–0.77 s.
+
+| phrase | native | Chrome first | Chrome repeat |
+|---|---|---|---|
+| bad dream | 3.9–4.2 s | 5.2 s | 3.5–4.0 s |
+| hundred thousand apartments | 11.1–11.7 s | 11.7–13.1 s | 10.1–10.7 s |
+| good morning everyone | 9.0–9.6 s | 9.6–9.7 s | 7.0–7.6 s |
+| zorblax is here | 8.1 s | 8.2 s | 5.8–6.0 s |
+
+The machine was loaded (Windows at 59% CPU, which WSL's own load average doesn't show), so these are
+too high and don't compare with Phase 3's. Under the same load, natively, one search at a time (the
+last commit before #98 built from source; best of 2, of 3 for the last row; seconds):
+
+| phrase | before grapheme counting | before this track | now | now, counting codepoints |
+|---|---|---|---|---|
+| bad dream | 2.53 | 5.24 | 4.08 | 1.57 |
+| good morning everyone | 3.47 | 11.14 | 6.50 | 3.20 |
+| hundred thousand apartments | 4.18 | 11.36 | 10.46 | 3.04 (one run) |
+
+So the load made searches 1.1–1.7 times slower than Phase 3's native times, and the engine itself is
+1.6–2.5 times slower than before grapheme counting, but faster than before this track. Scaled to
+Phase 3's machine that is about 2–8 s natively.
 
 ## Data and licenses
 

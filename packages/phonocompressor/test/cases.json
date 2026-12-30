@@ -48,6 +48,8 @@
       "phrase": "bad dream",
       "options": { "model": "eleven_turbo_v2_5", "allowedScripts": ["latin", "yi"] }
     },
+    { "phrase": "shipping is free", "options": { "model": "eleven_flash_v2" } },
+    { "phrase": "back in 1984", "options": { "model": "eleven_turbo_v2", "topN": 5 } },
     { "phrase": "you and me at home", "options": { "model": "eleven_multilingual_v2" } },
     {
       "phrase": "hundred thousand apartments",
