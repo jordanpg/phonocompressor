@@ -30,7 +30,7 @@
 
 use crate::chunks::{BOUNDARY, ChunkKind, ChunkSet, Trie, symbol_word};
 use crate::model::ModelProfile;
-use crate::reading::{number_end, number_token_words};
+use crate::reading::{number_end, number_token_words, reading_key};
 use crate::search::{Join, Limits};
 use std::cmp::Reverse;
 use std::collections::{BinaryHeap, HashMap, HashSet};
@@ -554,7 +554,8 @@ struct Partial {
     /// The cost so far plus the least cost of finishing.
     total: u32,
     text: String,
-    /// The letters `text` spells, with its boundaries as spaces.
+    /// The letters `text` spells, with its boundaries as spaces, and the capitals that may
+    /// change how it is read.
     spelled: String,
     cost: u32,
     state: State,
@@ -587,7 +588,7 @@ pub(crate) fn tile(
         cheapest(chunks, &g, &finish, edits as u32, &mut |text, spelled| {
             // Tilings that spell the same words read alike, so the first is enough. (Dropping a
             // whole word can leave two spaces.)
-            let words = spelled.split_whitespace().collect::<Vec<_>>().join(" ");
+            let words = reading_key(&spelled.split_whitespace().collect::<Vec<_>>().join(" "));
             if !words.is_empty() && spellings.insert(words) {
                 out.push((text, edits));
             }
@@ -595,6 +596,20 @@ pub(crate) fn tile(
         });
     }
     out
+}
+
+/// Append a chunk's letters to the letters spelled so far. A lone capital that a lowercase letter
+/// follows is inside a word, where its case isn't heard, so it is lowered: tilings that will read
+/// alike then count as the same.
+fn push_cased(spelled: &mut String, letters: &str) {
+    let mut last = spelled.bytes().rev();
+    let lone = last.next().is_some_and(|c| c.is_ascii_uppercase())
+        && !last.next().is_some_and(|c| c.is_ascii_uppercase());
+    if lone && letters.starts_with(|c: char| c.is_ascii_lowercase()) {
+        let capital = spelled.pop().expect("it ends in a capital");
+        spelled.push(capital.to_ascii_lowercase());
+    }
+    spelled.push_str(letters);
 }
 
 /// Give `keep` the tilings with exactly `edits` edits (text, letters spelled), cheapest first,
@@ -647,7 +662,7 @@ fn cheapest(
             if let Some(chunk) = arc.chunk {
                 let chunk = chunks.get(chunk);
                 text.push(chunk.ch);
-                spelled.push_str(&chunk.latin);
+                push_cased(&mut spelled, &chunk.cased);
             }
             queue.push(Reverse(Partial {
                 total: p.cost + c + rest,
@@ -674,6 +689,18 @@ mod tests {
             unit: 0.005,
             codepoint: if graphemes { 0.001 } else { 0.0 },
         }
+    }
+
+    #[test]
+    fn capitals_count_only_where_they_are_heard() {
+        let spell = |parts: &[&str]| {
+            let mut s = String::new();
+            parts.iter().for_each(|p| push_cased(&mut s, p));
+            s
+        };
+        assert_eq!(spell(&["ri", "Z", "e"]), "rize");
+        assert_eq!(spell(&["ri", "Z", " ", "e"]), "riZ e");
+        assert_eq!(spell(&["ri", "Z", "N", "e"]), "riZNe");
     }
 
     /// Tilings counted in codepoints, as before grapheme counting.

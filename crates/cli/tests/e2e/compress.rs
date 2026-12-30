@@ -25,9 +25,10 @@ fn check(
     assert!(guesses.len() <= top, "{} results, top {top}", guesses.len());
     let mut readings = HashSet::new();
     for g in guesses {
-        // Strings that transliterate alike read alike; the search keeps only the first.
+        // Strings that transliterate alike read alike, unless a capital is said as a letter; the
+        // search keeps only the first.
         assert!(
-            readings.insert(g.latin.to_lowercase()),
+            readings.insert((g.latin.to_lowercase(), g.phones.clone())),
             "{g:?}: a second string reading {:?}",
             g.latin
         );
@@ -259,6 +260,19 @@ fn familiar_phrases_get_a_close_enough_answer() {
             guesses[0]
         );
     }
+}
+
+/// `노 리ᇫ` "no riZ" is a grapheme shorter than `노 리z` but says the letter's name: it must not
+/// stand in for it (exp26).
+#[test]
+#[ignore = "needs phono.bin: mise run //crates/cli:e2e"]
+fn a_capital_that_is_heard_is_another_answer() {
+    let top = &compress("no rizz", &[])[0];
+    assert_eq!(
+        (top.text.as_str(), top.latin.as_str()),
+        ("노 리z", "no riz")
+    );
+    assert!(top.score > 0.99, "{top:?}");
 }
 
 #[test]

@@ -21,7 +21,7 @@ use crate::chunks::{BOUNDARY, Chunk, ChunkKind, ChunkSet, Hangul, Script, Trie};
 use crate::count::{self, CountMode};
 use crate::fasthash::FastMap;
 use crate::phone::{PHONE_CODES, Phone};
-use crate::reading::Word;
+use crate::reading::{Word, reading_key};
 use crate::score::{Scorer, TargetPhone};
 use std::collections::HashMap;
 
@@ -652,11 +652,12 @@ impl<'a> Searcher<'a> {
         cfg: &SearchConfig,
     ) -> (Option<usize>, usize) {
         let target = self.engine.target_of(phrase);
-        let want = self.engine.translit.latin(text).to_lowercase();
-        let generated = self.generate_traced(&target.phones, cfg, Some(&want));
+        let latin = self.engine.translit.latin(text);
+        let want = reading_key(&latin);
+        let generated = self.generate_traced(&target.phones, cfg, Some(&latin.to_lowercase()));
         let rank = generated
             .iter()
-            .position(|(t, _)| self.engine.translit.latin(t).to_lowercase() == want);
+            .position(|(t, _)| reading_key(&self.engine.translit.latin(t)) == want);
         (rank, generated.len())
     }
 
@@ -697,7 +698,7 @@ impl<'a> Searcher<'a> {
         let mut by_latin: HashMap<String, usize> = HashMap::new();
         let mut out: Vec<(String, f32)> = Vec::new();
         for (text, cost) in all {
-            let key = self.engine.translit.latin(&text).to_lowercase();
+            let key = reading_key(&self.engine.translit.latin(&text));
             match by_latin.get(&key) {
                 Some(&i) if cfg.size(&out[i].0) > cfg.size(&text) => out[i].0 = text,
                 Some(_) => {}
@@ -940,7 +941,7 @@ impl<'a> Searcher<'a> {
             if text.is_empty() {
                 continue;
             }
-            let key = self.engine.translit.latin(&text).to_lowercase();
+            let key = reading_key(&self.engine.translit.latin(&text));
             match by_latin.get(&key) {
                 Some(&i) if cfg.size(&out[i].0) > cfg.size(&text) => out[i].0 = text,
                 Some(_) => {}
@@ -1039,9 +1040,9 @@ impl<'a> Searcher<'a> {
                 .then(a.gen_cost.total_cmp(&b.gen_cost))
                 .then_with(|| a.text.cmp(&b.text))
         });
-        // Strings with the same transliteration read identically; keep the shortest.
+        // Strings that differ only in case that isn't heard read identically; keep the shortest.
         let mut readings = std::collections::HashSet::new();
-        out.retain(|c| readings.insert(c.latin.to_lowercase()));
+        out.retain(|c| readings.insert(reading_key(&c.latin)));
         out.truncate(cfg.top_n);
         out
     }
@@ -1086,6 +1087,7 @@ mod tests {
         let chunk = |ch: char| Chunk {
             ch,
             latin: String::new(),
+            cased: String::new(),
             script: Script::of(ch),
             kind: ChunkKind::Spelling,
             joins: Script::of(ch).has_joining_versions(),

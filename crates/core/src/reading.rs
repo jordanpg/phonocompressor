@@ -87,6 +87,35 @@ fn split_caps(run: &[char]) -> Vec<(usize, usize, bool)> {
     out
 }
 
+/// `latin` without the differences in case that don't change its reading ([`split_caps`]): two
+/// strings with the same key are read alike.
+pub(crate) fn reading_key(latin: &str) -> String {
+    let chars: Vec<char> = latin.chars().collect();
+    let letter = |c: char| c.is_ascii_alphabetic() || c == '\'';
+    let mut out = String::with_capacity(latin.len());
+    let mut i = 0;
+    while i < chars.len() {
+        if !letter(chars[i]) {
+            out.push(chars[i]);
+            i += 1;
+            continue;
+        }
+        let start = i;
+        while i < chars.len() && letter(chars[i]) {
+            i += 1;
+        }
+        for (a, b, caps) in split_caps(&chars[start..i]) {
+            let piece = chars[start + a..start + b].iter();
+            if caps {
+                out.extend(piece);
+            } else {
+                out.extend(piece.map(char::to_ascii_lowercase));
+            }
+        }
+    }
+    out
+}
+
 /// The end of the number starting at `chars[start]`: digits, with `.` or `,` between them.
 pub(crate) fn number_end(chars: &[char], start: usize) -> usize {
     let mut i = start;
@@ -717,6 +746,27 @@ mod tests {
             toks("*100.000*apartment's @ x-y"),
             ["N:100.000", "L:apartment's", "S:@", "L:x", "L:y"]
         );
+    }
+
+    #[test]
+    fn reading_keys_differ_only_where_the_reading_does() {
+        // A capital inside a word, or after one letter, is read like a lowercase one.
+        for (a, b) in [
+            ("no riz", "No Riz"),
+            ("the", "tHe"),
+            ("no", "nO"),
+            ("you're", "yOu're"),
+        ] {
+            assert_eq!(reading_key(a), reading_key(b), "{a} / {b}");
+        }
+        // At the end of a longer word it is its letter's name, and a run of them is a word.
+        for (a, b) in [
+            ("no riz", "no riZ"),
+            ("checkpc", "checkPC"),
+            ("riz", "ri z"),
+        ] {
+            assert_ne!(reading_key(a), reading_key(b), "{a} / {b}");
+        }
     }
 
     #[test]

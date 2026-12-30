@@ -367,6 +367,9 @@ pub struct Chunk {
     pub ch: char,
     /// Normalized Latin: lowercase letters, `' '` for any boundary; or the raw text for phonetic chunks.
     pub latin: String,
+    /// `latin` with the model's capitals: a jamo's `Z` can end a word, where it is read as the
+    /// letter's name ([`crate::reading::reading_key`]).
+    pub(crate) cased: String,
     pub script: Script,
     pub kind: ChunkKind,
     /// A joining version of its Latin string: `ch` joins the character before it into one
@@ -385,7 +388,8 @@ pub fn symbol_word(c: char) -> Option<&'static str> {
     SYMBOL_WORDS.iter().find(|&&(s, _)| s == c).map(|&(_, w)| w)
 }
 
-/// Normalize a raw transliteration. Returns None for chunks the search can't use.
+/// Normalize a raw transliteration, keeping its capitals. Returns None for chunks the search
+/// can't use.
 fn normalize(raw: &str) -> Option<(String, ChunkKind)> {
     if raw
         .chars()
@@ -396,7 +400,7 @@ fn normalize(raw: &str) -> Option<(String, ChunkKind)> {
     let mut out = String::new();
     for c in raw.chars() {
         if c.is_ascii_alphabetic() {
-            out.push(c.to_ascii_lowercase());
+            out.push(c);
         } else if c == '\'' {
             // Apostrophes don't change the reading.
         } else if !out.ends_with(' ') {
@@ -554,8 +558,12 @@ impl ChunkSet {
             {
                 continue;
             }
-            let Some((latin, kind)) = normalize(raw) else {
+            let Some((cased, kind)) = normalize(raw) else {
                 continue;
+            };
+            let latin = match kind {
+                ChunkKind::Spelling => cased.to_ascii_lowercase(),
+                ChunkKind::Phonetic => cased.clone(),
             };
             if script.has_joining_versions() && kind != ChunkKind::Spelling {
                 continue;
@@ -569,6 +577,7 @@ impl ChunkSet {
                 let cand = Chunk {
                     ch,
                     latin: latin.clone(),
+                    cased: cased.clone(),
                     script,
                     kind,
                     joins,
