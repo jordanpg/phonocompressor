@@ -4,7 +4,11 @@ The [phonocompressor](https://github.com/jordanpg/phonocompressor) engine for we
 
 The engine is Rust compiled to WebAssembly. `EngineClient` runs it in a module Web Worker, so a search, which takes seconds, never blocks the page. Results are guesses: the TTS doesn't read a string the same way every time, so you get the top few, ranked by predicted fidelity.
 
-Two ElevenLabs models are calibrated: `eleven_flash_v2_5` (the default; `eleven_turbo_v2_5` reads the same way) and `eleven_multilingual_v2`. Other models are rejected.
+Five ElevenLabs models are calibrated; others are rejected:
+
+- `eleven_flash_v2_5` (the default) and `eleven_turbo_v2_5`, which read alike;
+- `eleven_flash_v2` and `eleven_turbo_v2`, the English-only models, which also read alike;
+- `eleven_multilingual_v2`.
 
 ## Install
 
@@ -46,16 +50,16 @@ engine.terminate(); // stops the Worker; later requests reject
 
 Each `Guess` has:
 
-| Field                     | Meaning                                                                                                                                                 |
-| ------------------------- | ------------------------------------------------------------------------------------------------------------------------------------------------------- |
-| `text`                    | The string to send to the TTS                                                                                                                           |
-| `latin`                   | Its transliteration, which the TTS reads as English                                                                                                     |
-| `phones`                  | The predicted reading in ARPAbet, word by word (`B AE1 D \| D R IY1 M`)                                                                                 |
-| `score`                   | Predicted fidelity to the phrase, 0–1; guesses are ranked by it                                                                                         |
-| `closeEnough`             | `score` reaches the model's cut, measured on recorded clips (0.90 on Flash v2.5). If no guess is close enough, tell the user that no result scores well |
-| `graphemes`, `codepoints` | Its length in each unit                                                                                                                                 |
+| Field                     | Meaning                                                                                                                                                      |
+| ------------------------- | ------------------------------------------------------------------------------------------------------------------------------------------------------------ |
+| `text`                    | The string to send to the TTS                                                                                                                                |
+| `latin`                   | Its transliteration, which the TTS reads as English                                                                                                          |
+| `phones`                  | The predicted reading in ARPAbet, word by word (`B AE1 D \| D R IY1 M`)                                                                                      |
+| `score`                   | Predicted fidelity to the phrase, 0–1; guesses are ranked by it                                                                                              |
+| `closeEnough`             | `score` reaches the model's cut, measured on recorded clips (0.90 on Flash and Turbo). If no guess is close enough, tell the user that no result scores well |
+| `graphemes`, `codepoints` | Its length in each unit                                                                                                                                      |
 
-`ready` resolves to a `Startup` with the engine's version, start-up timings (fetch, compile, decode) and download sizes. A first search takes a few seconds. Searching the same phrase again is faster, since the engine caches its pronunciation guesses.
+`ready` resolves to a `Startup` with the engine's version, start-up timings (fetch, compile, decode) and download sizes. A first search takes about 5–13 seconds for a phrase of 8–24 letters, and longer for a sentence. Searching the same phrase again is faster, since the engine caches its pronunciation guesses.
 
 ## Host the data file
 

@@ -7,6 +7,7 @@
   import { BenchState } from "./lib/bench.svelte";
   import { EngineState } from "./lib/engine-state.svelte";
   import { secs, size } from "./lib/format";
+  import { DEFAULT_MODEL } from "./lib/models";
 
   // Resolved against the page, so it works at / and under a sub-path.
   const engine = new EngineState("phono.bin");
@@ -18,8 +19,8 @@
     ? new BenchState(engine)
     : undefined;
 
-  /** The last successful search, and the unit it counted in. Replaced, never mutated. */
-  let result = $state.raw<(CompressResult & { count: CountUnit }) | undefined>();
+  /** The last successful search, its model and the unit it counted in. Replaced, never mutated. */
+  let result = $state.raw<(CompressResult & { count: CountUnit; model: string }) | undefined>();
   let requestError = $state<string | undefined>();
   let searching = $state(false);
 
@@ -42,7 +43,11 @@
     engine.status = "Searching…";
     try {
       const answer = await engine.client.request(phrase, options);
-      result = { ...answer, count: options.count ?? "graphemes" };
+      result = {
+        ...answer,
+        count: options.count ?? "graphemes",
+        model: options.model ?? DEFAULT_MODEL,
+      };
       engine.status = `Searched in ${secs(result.ms)}.`;
     } catch (e) {
       result = undefined; // the previous search's guesses don't answer this one
@@ -77,7 +82,7 @@
   {#if bench}
     <Bench {bench} />
   {:else if result && !error}
-    <Results guesses={result.guesses} ms={result.ms} count={result.count} />
+    <Results guesses={result.guesses} ms={result.ms} count={result.count} model={result.model} />
   {/if}
 </main>
 

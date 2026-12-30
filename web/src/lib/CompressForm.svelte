@@ -1,5 +1,6 @@
 <script lang="ts">
   import type { CompressOptions, CountUnit } from "phonocompressor";
+  import { DEFAULT_MODEL, MODELS, type ModelId } from "./models";
 
   interface Props {
     /** True while the engine is loading or a search is running. */
@@ -12,6 +13,7 @@
 
   // Kept as they are after a failed search, so the input can be corrected.
   let phrase = $state("hundred thousand apartments");
+  let model = $state<ModelId>(DEFAULT_MODEL);
   let count = $state<CountUnit>("graphemes");
   let max = $state<number | null>(6);
   let top = $state<number | null>(10);
@@ -22,7 +24,7 @@
   function submit(event: SubmitEvent): void {
     event.preventDefault();
     if (disabled) return;
-    onsearch(phrase, { count, budget: option(max), topN: option(top) });
+    onsearch(phrase, { model, count, budget: option(max), topN: option(top) });
   }
 </script>
 
@@ -31,6 +33,14 @@
   <label>
     Phrase
     <input class="phrase" autocomplete="off" bind:value={phrase} />
+  </label>
+  <label>
+    Model
+    <select bind:value={model}>
+      {#each MODELS as { id, name } (id)}
+        <option value={id}>{name}</option>
+      {/each}
+    </select>
   </label>
   <label>
     Count
