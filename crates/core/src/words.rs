@@ -181,7 +181,7 @@ pub fn spelling(target: &[TargetWord], cand: &[Word]) -> Option<(f32, f32)> {
     // A word costs at most its length (delete it all), so the letter-weighted mean of the
     // per-word similarities 1 − edits/len is 1 − total edits / real letters.
     let edits = best.last().copied().unwrap_or(0);
-    (real > 0).then(|| (1.0 - edits as f32 / real as f32, real as f32 / total as f32))
+    (real > 0).then_some((1.0 - edits as f32 / real as f32, real as f32 / total as f32))
 }
 
 #[cfg(test)]
