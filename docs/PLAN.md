@@ -2707,6 +2707,25 @@ Two fixes came with it:
 - **v2.5 reads four-digit numbers in pairs,** as v2 does. The reader's words for exp26's six number
   phrases are now what all 24 clips said.
 
+### The v2 models in the package and the web tool (#158, 2026-12-29)
+
+- The package's parity test has a case for each v2 model (`eleven_flash_v2`; `eleven_turbo_v2` with a
+  year). The packed binding gives the CLI's guesses on every case.
+- The web tool's form has a model select with all five calibrated models, listed in
+  `web/src/lib/models.ts`, and the results say which model they are for. Checked in headless Chrome
+  on the built app: for "me @ you" each model's ten guesses are the CLI's.
+- `?bench` on the built app, all top guesses the CLI's: engine ready in 0.53 s, page usable in 0.71–0.77 s.
+
+| phrase | native | Chrome first | Chrome repeat |
+|---|---|---|---|
+| bad dream | 3.9–4.2 s | 5.2 s | 3.5–4.0 s |
+| hundred thousand apartments | 11.1–11.7 s | 11.7–13.1 s | 10.1–10.7 s |
+| good morning everyone | 9.0–9.6 s | 9.6–9.7 s | 7.0–7.6 s |
+| zorblax is here | 8.1 s | 8.2 s | 5.8–6.0 s |
+
+These are 2–5 times the times in Phase 3, which were measured before the search counted graphemes and
+used combining letters and jamo. A repeat used to save about half the time and now saves less.
+
 ## Data and licenses
 
 | Source | Used for | License |

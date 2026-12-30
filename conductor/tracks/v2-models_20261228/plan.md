@@ -92,12 +92,14 @@ Credit estimates (upper bounds: 0.5 × codepoints per clip, rounded up; exp22 wa
 - [x] Task 4.2: Set the jamo default for v2.5 and v2 from exp26: on only if long phrases are heard better and the 74 keys no worse. `phono eval` and search times before and after; change file. ([#157](https://github.com/jordanpg/phonocompressor/issues/157))
   - Done: on by default on Flash and Turbo, v2 and v2.5; off on Multilingual v2. Library means 0.9806 → 0.9913 (v2.5) and 0.9823 → 0.9909 (v2), no answer predicted lower. Searches take 1.15–1.4× as long as with jamo off, and less time than before the track.
   - Also fixed: a shorter answer that differs only in a capital the model says no longer replaces the better one (`132`), and v2.5 reads four-digit numbers in pairs. Results in PLAN.md, "Jamo on by default".
-- [ ] Task 4.3: Integration and docs: a v2 case in the package's parity test, a model select in the web tool (it has none today), a change file, and PLAN.md, README, package README, product.md, tech-stack.md and the conductor index. ([#158](https://github.com/jordanpg/phonocompressor/issues/158))
+- [~] Task 4.3: Integration and docs: a v2 case in the package's parity test, a model select in the web tool (it has none today), a change file, and PLAN.md, README, package README, product.md, tech-stack.md and the conductor index. ([#158](https://github.com/jordanpg/phonocompressor/issues/158))
+  - Done: two v2 parity cases, a model select in the web tool with the results naming their model, and the docs. Checked in headless Chrome: each model's guesses are the CLI's, and `?bench` matches on all four phrases.
+  - Deviations: no new change file, since `flash-and-turbo-v2.md` and `jamo-by-default.md` already cover what the package ships. The docs' search times were corrected too: they dated from before grapheme counting.
 
 ### Verification
 
-- [ ] Package parity and smoke tests pass; the web tool searches with each model in a browser
-- [ ] The docs name every calibrated model and the jamo default
+- [x] Package parity and smoke tests pass; the web tool searches with each model in a browser
+- [x] The docs name every calibrated model and the jamo default
 
 ## Final Verification
 

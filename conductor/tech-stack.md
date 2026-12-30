@@ -192,6 +192,16 @@ An aube project in the workspace (`web/package.json`, `web/aube-lock.yaml`), wit
 
 **Consequences:** `ReaderParams` carries the per-model symbol table (`symbol_words`), and `phono fit --prior profile` can start a new model from an existing profile. The capital-letter and plural rules stay shared, since Multilingual v2's clips agree with them. Its live answers beat the community's on that model but don't beat Flash's answers there.
 
+### Add the English-only Flash v2 and Turbo v2 as a third profile
+
+**Date:** 2026-12-29 · **Status:** accepted
+
+**Context:** The community reported that the v2 models read long messages more reliably. exp23–exp26 (about 4,650 credits) found that Flash v2 and Turbo v2 read alike, and mostly as v2.5 does: they transliterate Cyrillic and Devanagari, which v2.5 reads natively, say every glued digit, and don't say `@` between other scripts. They are steadier only on hand-made long messages; our answers are heard about equally well on both generations.
+
+**Decision:** Ship `FLASH_V2` in `PROFILES`, covering both models, with its own script table, symbol words and `glued_number_drop`, and Flash v2.5's weights, risks and close-enough cut: refitting them gave no held-out gain. Flash v2.5 stays the default. Turn conjoining jamo on by default on Flash and Turbo, v2 and v2.5: exp26 heard long phrases 0.20–0.23 better with it and short ones the same.
+
+**Consequences:** `ReaderParams` also carries `four_digit_pairs` (off only on Multilingual v2, not measured there), and `ModelProfile` carries `max_run`. Most default answers changed. The web tool lists the models by hand (`web/src/lib/models.ts`), so a new profile has to be added there.
+
 ### Transliteration table from `deunicode`, not `unidecode`
 
 **Date:** 2026-11-25 · **Status:** accepted

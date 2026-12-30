@@ -51,7 +51,7 @@ Each guide starts with a "phonocompressor overrides" section; the repo's tool co
 
 ## Project Status
 
-- Phases 0–1 done: native CLI works end to end on `eleven_flash_v2_5`; `eleven_multilingual_v2` has a calibrated profile too (`--model`).
+- Phases 0–1 done: native CLI works end to end on `eleven_flash_v2_5`; `eleven_turbo_v2_5`, `eleven_flash_v2`, `eleven_turbo_v2` and `eleven_multilingual_v2` are calibrated too (`--model`).
 - Phase 2 partly done (KN G2P shipped; reading model N not started).
 - Phase 3: WASM binding built (`wasm-binding_20261125`); front end scaffolded (`web-scaffold_20261129`, #88); the engine is the `phonocompressor` npm package (`engine-package_20261213`, #112), publish-ready; the real UI follows.
 - Data format 3 (`shrink-data_20261128`, #3): `phono.bin` is 5.8 MB, 3.0 MB gzipped (was 12.6 / 7.0), using a G2P context trie with 10-bit quantized values. Released as [`phono-data/v3.0.0`](https://github.com/jordanpg/phonocompressor/releases/tag/phono-data/v3.0.0) and served by Pages.
